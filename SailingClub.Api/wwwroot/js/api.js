@@ -10,7 +10,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(cookie('XSRF-TOKEN')),
-      // An Admin acting for a member: portal calls are about that member. The server ignores this unless the user is an Admin.
+      // An Admin or Secretary acting for a member: portal calls are about that member. The server ignores this for other roles.
       ...(store.actAs && (path === '/me' || path.startsWith('/me/')) ? { 'X-Act-As-Member': String(store.actAs) } : {})
     },
     body: body === undefined ? undefined : JSON.stringify(body)

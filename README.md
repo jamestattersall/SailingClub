@@ -7,21 +7,19 @@
 feed has it, otherwise the newest 11.0 preview. Pin an exact version once you've settled on one.
 
 ## First run
+The solution (`SailingClub.slnx`) and the `Initial` migration are already in the repo, so just run:
 ```bash
-dotnet new sln -n SailingClub
-dotnet sln add SailingClub.Domain SailingClub.Infrastructure SailingClub.Api
-dotnet tool install --global dotnet-ef        # once
-dotnet ef migrations add Initial -p SailingClub.Infrastructure -s SailingClub.Api
 dotnet run --project SailingClub.Api --launch-profile https
 ```
-Startup applies migrations, seeds roles, membership types, a 2027 season, and (Development only)
+To create or apply migrations by hand, install the EF tool once: `dotnet tool install --global dotnet-ef`.
+Startup applies migrations, seeds roles, membership types, the current membership year, and (Development only)
 an admin `admin@club.test` / `Change-me-123!` plus three demo members. Change the admin password and move
 `SeedAdmin` to user-secrets or environment variables before deploying anywhere real.
 
 Edit the `Club` connection string in `appsettings.json` if you are not using LocalDB.
 
 ## .NET 11 / EF Core 11 notes
-- EF Core 11 throws if the assembly has no migrations, so run `dotnet ef migrations add Initial` before the first launch.
+- EF Core 11 throws if the assembly has no migrations. The repo includes `Initial`, so don't delete it without adding another.
 - `UseSqlServer` now defaults to SQL Server 2022 compatibility (level 160). On an older server or LocalDB, add
   `s => s.UseCompatibilityLevel(150)` to `UseSqlServer(...)` in `Program.cs`.
 - EF Core 11 uses Microsoft.Data.SqlClient 7, which dropped the built-in Azure/Entra auth. For Azure SQL with Entra ID,
@@ -44,13 +42,6 @@ Edit the `Club` connection string in `appsettings.json` if you are not using Loc
 - **A family always lives at one address.** Changing a family member's address moves the whole family. To move one person alone, remove them
   from the family first. Adding a member who lives elsewhere asks you to confirm they move to the family's address.
 - Addresses nobody lives at any more are deleted automatically.
-
-**After pulling this update, create a migration before running:**
-```bash
-dotnet ef migrations add MemberAddresses -p SailingClub.Infrastructure -s SailingClub.Api
-```
-It creates the `Addresses` table, adds `Members.AddressId`, and **drops the old address columns from `Households`**. Check the generated file; if you
-had typed real family addresses into the previous version, copy them out of the database first (the demo data has none).
 
 ## Renewals
 Renewals screen > pick a season > preview > create invoices. The run is one transaction, so it is all or nothing, and running it twice creates
@@ -128,7 +119,6 @@ Configure the `Email` section of appsettings (keep the password in user-secrets:
 `Host`, `Port` (587), `EnableSsl` (STARTTLS; implicit TLS on port 465 is not supported), `User`, `Password`, `FromAddress`, `FromName`,
 `BaseUrl` (public site address, e.g. `https://www.example.org`; required outside Development so links cannot be forged via the Host header).
 In Development with no `Host`, the email is written to the console log so you can copy the link.
-Add a migration: `dotnet ef migrations add PendingSignups -p SailingClub.Infrastructure -s SailingClub.Api`.
 
 ## Home page: coming events
 The public home page has a "Coming events" side panel (next 8 events within 120 days; `GET /api/upcoming-events`, anonymous). Visitors see
@@ -147,10 +137,7 @@ Admin/Secretary run the club calendar at **Events calendar** (`#/duties`): a mon
 - Deleting an event removes its duties and assignments. An event type with events cannot be deleted; mark it inactive instead.
 Members see their events' duties under My duties, and can sign up to open duties, drop out (at least 2 days ahead), or offer a duty for cover
 which another member can take over. Capacity checks on sign-up are best effort, so two people signing up at the same moment could over-fill a duty.
-
-**Upgrading from the old duty rota:** duties used to have their own date and now belong to an event. Before applying the migration
-(`dotnet ef migrations add EventsCalendar -p SailingClub.Infrastructure -s SailingClub.Api`, then update the database) clear the old duties:
-`DELETE FROM DutyAssignments; DELETE FROM DutySlots;` then re-create them as events. In Development a fresh set of demo race days is seeded.
+In Development a set of demo race days is seeded.
 
 ## A member's page (office view)
 There is one page per member. In the Members list (or Families list) clicking a member opens `#/as/{id}/me`: the member's own pages, used on
@@ -179,12 +166,6 @@ Admin creates a login on the member's page: a one-time temporary password is sho
 Demo data (Development only) includes the login `callum@example.org` / `Change-me-123!`.
 
 **Before real use:** change or remove the seeded admin and demo logins.
-
-## New migration for this release
-```
-dotnet ef migrations add BoatTypesAndSignup -p SailingClub.Infrastructure -s SailingClub.Api
-```
-(The earlier BoatsDutiesDiscounts migration comes first.) Adds BoatTypes and BoatStorageCharges, Boat.BoatTypeId/InsurerName/InsurancePolicyNumber, and drops StorageSpace.AnnualFee and StorageAllocation.InvoiceLineId.
 
 ## Not yet built
 Audit interceptor, automatic discounts from attendance, online payments, tests.
