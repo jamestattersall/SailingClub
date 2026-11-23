@@ -1,0 +1,88 @@
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SailingClub.Api;
+using SailingClub.Infrastructure;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContext<ClubDbContext>(o => o.UseSqlServer(
+    builder.Configuration.GetConnectionString("Club"),
+    sql => sql.MigrationsAssembly("SailingClub.Infrastructure")));
+
+builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
+{
+    o.User.RequireUniqueEmail = true;
+    o.Password.RequiredLength = 10;
+    o.Lockout.MaxFailedAccessAttempts = 5;
+    o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+}).AddEntityFrameworkStores<ClubDbContext>().AddDefaultTokenProviders();
+
+// Cookie auth for an API: answer 401/403 instead of redirecting to a login page.
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.Cookie.Name = "club.auth";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.ExpireTimeSpan = TimeSpan.FromHours(8);
+    o.SlidingExpiration = true;
+    o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
+});
+
+// Secure by default: every endpoint needs a signed-in user unless marked [AllowAnonymous].
+builder.Services.AddAuthorization(o =>
+    o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+// Double-submit pattern: SPA reads the XSRF-TOKEN cookie and echoes it in X-XSRF-TOKEN.
+builder.Services.AddAntiforgery(o =>
+{
+    o.HeaderName = "X-XSRF-TOKEN";
+    o.Cookie.Name = "club.csrf";
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = 429;
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("signup", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
+});
+
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddScoped<Mailer>();
+builder.Services.AddScoped<RenewalService>();
+builder.Services.AddProblemDetails();
+builder.Services.AddControllers(o => o.Filters.Add<AntiforgeryFilter>())
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.UseHttpsRedirection();
+app.UseDefaultFiles();
+// "no-cache" means the browser keeps its copy but asks the server whether it changed before using it (a cheap 304 when
+// it has not), so updated scripts and templates are picked up without a hard refresh.
+var staticFiles = new StaticFileOptions
+{
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache"
+};
+app.UseStaticFiles(staticFiles);
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.MapFallbackToFile("index.html", staticFiles).AllowAnonymous();
+
+await Seeder.RunAsync(app.Services, app.Configuration, demoData: app.Environment.IsDevelopment());
+app.Run();

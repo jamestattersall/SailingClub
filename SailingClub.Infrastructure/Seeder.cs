@@ -1,0 +1,182 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using SailingClub.Domain;
+namespace SailingClub.Infrastructure;
+
+public static class Seeder
+{
+    public static async Task RunAsync(IServiceProvider sp, IConfiguration cfg, bool demoData)
+    {
+        using var scope = sp.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClubDbContext>();
+        await db.Database.MigrateAsync();
+
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        foreach (var r in new[] { "Admin", "Treasurer", "Secretary", "Member" })
+            if (!await roles.RoleExistsAsync(r)) await roles.CreateAsync(new IdentityRole(r));
+
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var email = cfg["SeedAdmin:Email"]; var pw = cfg["SeedAdmin:Password"];
+        if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(pw) && await users.FindByEmailAsync(email) is null)
+        {
+            var u = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
+            if ((await users.CreateAsync(u, pw)).Succeeded) await users.AddToRoleAsync(u, "Admin");
+        }
+
+        if (!await db.MembershipTypes.AnyAsync())
+            db.MembershipTypes.AddRange(
+                new MembershipType { Name = "Full", AnnualFee = 240m },
+                new MembershipType { Name = "Family", AnnualFee = 380m, IsHousehold = true },
+                new MembershipType { Name = "Junior", AnnualFee = 60m, MaxAge = 17 },
+                new MembershipType { Name = "Social", AnnualFee = 80m });
+        if (!await db.Seasons.AnyAsync())
+        {
+            // Membership years run 1 February to 31 January. Seed the one we are in now.
+            var t = DateOnly.FromDateTime(DateTime.Today);
+            var start = t >= new DateOnly(t.Year, 2, 1) ? new DateOnly(t.Year, 2, 1) : new DateOnly(t.Year - 1, 2, 1);
+            db.Seasons.Add(new Season
+            {
+                Name = $"{start.Year}/{(start.Year + 1) % 100:00}", StartsOn = start,
+                EndsOn = start.AddYears(1).AddDays(-1), RenewalOpensOn = start.AddMonths(-3)
+            });
+        }
+        // Placeholder fees: the treasurer sets the real ones on the Boat types screen.
+        if (!await db.BoatTypes.AnyAsync())
+            db.BoatTypes.AddRange(
+                new BoatType { Name = "Sailing dinghy", AnnualStorageFee = 55m },
+                new BoatType { Name = "Paddleboard", AnnualStorageFee = 25m },
+                new BoatType { Name = "Kayak", AnnualStorageFee = 30m },
+                new BoatType { Name = "Canoe", AnnualStorageFee = 30m },
+                new BoatType { Name = "Skull", AnnualStorageFee = 80m });
+        await db.SaveChangesAsync();
+
+        if (demoData && !await db.Members.AnyAsync())
+        {
+            var season = await db.Seasons.FirstAsync();
+            var full = await db.MembershipTypes.FirstAsync(t => t.Name == "Full");
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            Member Make(string f, string l, string e) => new()
+            {
+                FirstName = f, LastName = l, Email = e, JoinedOn = today.AddYears(-3),
+                Memberships = [new Membership { Season = season, MembershipType = full, Status = MembershipStatus.Active }]
+            };
+            var a = Make("Morwenna", "Trevithick", "morwenna@example.org");
+            var b = Make("Callum", "Ainsley", "callum@example.org");
+            var c = Make("Priya", "Raman", "priya@example.org");
+            db.Members.AddRange(a, b, c);
+            db.Invoices.AddRange(
+                new Invoice { Member = a, SeasonId = season.SeasonId, IssuedOn = today.AddDays(-60), DueOn = today.AddDays(-30), Status = InvoiceStatus.Issued,
+                              Lines = [new() { Description = "Full membership 2027", Amount = 240m }] },
+                new Invoice { Member = b, SeasonId = season.SeasonId, IssuedOn = today.AddDays(-5), DueOn = today.AddDays(25), Status = InvoiceStatus.Issued,
+                              Lines = [new() { Description = "Full membership 2027", Amount = 240m }, new() { Description = "Dinghy park space D12", Amount = 55m }] });
+            await db.SaveChangesAsync();
+        }
+
+        if (demoData && !await db.Households.AnyAsync())
+        {
+            var callum = await db.Members.Include(m => m.Memberships).FirstOrDefaultAsync(m => m.Email == "callum@example.org");
+            if (callum is not null)
+            {
+                var family = await db.MembershipTypes.FirstAsync(t => t.Name == "Family");
+                var season = await db.Seasons.OrderBy(s => s.StartsOn).FirstAsync();
+                var hh = new Household { Name = "Ainsley family" };
+                callum.Household = hh; callum.IsBillingContact = true;
+                foreach (var ms in callum.Memberships.Where(x => x.SeasonId == season.SeasonId)) ms.MembershipTypeId = family.MembershipTypeId;
+                Member Relative(string first, DateOnly dob) => new()
+                {
+                    FirstName = first, LastName = "Ainsley", JoinedOn = DateOnly.FromDateTime(DateTime.Today).AddYears(-3),
+                    DateOfBirth = dob, Household = hh,
+                    Memberships = [new Membership { Season = season, MembershipType = family, Status = MembershipStatus.Active }]
+                };
+                db.Members.AddRange(Relative("Rowan", new(1985, 3, 2)), Relative("Isla", new(2014, 5, 1)));
+                await db.SaveChangesAsync();
+            }
+        }
+
+        if (demoData && !await db.Addresses.AnyAsync())
+        {
+            var home = new Address { Line1 = "14 Harbour View", City = "Seaford", Postcode = "ZZ1 1AA" };
+            var flat = new Address { Line1 = "Flat 3, 8 Quay Street", City = "Seaford", Postcode = "ZZ1 2BB" };
+            foreach (var m in await db.Members.ToListAsync())
+            {
+                if (m.LastName == "Ainsley") m.Address = home;                                   // the whole family
+                else if (m.Email is "morwenna@example.org" or "priya@example.org") m.Address = flat; // two individuals sharing
+            }
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.DiscountCategories.AnyAsync())
+        {
+            db.DiscountCategories.AddRange(
+                new DiscountCategory { Name = "Work party: 1 attended", Kind = DiscountKind.Fixed, Amount = 20m },
+                new DiscountCategory { Name = "Work party: 2 attended", Kind = DiscountKind.Fixed, Amount = 40m });
+            await db.SaveChangesAsync();
+        }
+
+        if (demoData && !await db.StorageSpaces.AnyAsync())
+        {
+            for (var n = 1; n <= 12; n++) db.StorageSpaces.Add(new StorageSpace { Code = $"D{n}", Area = "Dinghy park" });
+            for (var n = 1; n <= 4; n++) db.StorageSpaces.Add(new StorageSpace { Code = $"B{n}", Area = "Boat store" });
+            var owner = await db.Members.FirstOrDefaultAsync(m => m.Email == "callum@example.org");
+            if (owner is not null)
+                db.Boats.Add(new Boat { Owner = owner, Name = "Kittiwake", SailNumber = "4521", BoatClass = "Wayfarer",
+                                        BoatType = await db.BoatTypes.FirstAsync(t => t.Name == "Sailing dinghy"),
+                                        InsurerName = "Demo Marine Insurance", InsurancePolicyNumber = "DM-12345",
+                                        InsuranceExpiresOn = DateOnly.FromDateTime(DateTime.Today).AddMonths(5) });
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.EventTypes.AnyAsync())
+        {
+            // Starting event types and their usual duties. The club edits these to suit.
+            db.EventTypes.AddRange(
+                new EventType { Name = "Club race day", Description = "Sunday and Saturday club racing", DefaultDuties =
+                    [new() { Role = "Officer of the day", RequiredCount = 1 }, new() { Role = "Safety boat", RequiredCount = 2 }, new() { Role = "Galley", RequiredCount = 1 }] },
+                new EventType { Name = "Work party", Description = "Maintenance and clean-up", DefaultDuties =
+                    [new() { Role = "Work party lead", RequiredCount = 1 }, new() { Role = "Volunteers", RequiredCount = 6 }] },
+                new EventType { Name = "Social event", Description = "Club socials and dinners", DefaultDuties =
+                    [new() { Role = "Bar", RequiredCount = 2 }, new() { Role = "Catering", RequiredCount = 2 }] },
+                new EventType { Name = "Training", Description = "Courses and coaching", DefaultDuties =
+                    [new() { Role = "Instructor", RequiredCount = 2 }, new() { Role = "Safety boat", RequiredCount = 1 }] });
+            await db.SaveChangesAsync();
+        }
+
+        if (demoData && !await db.ClubEvents.AnyAsync())
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var saturday = today.AddDays(((int)DayOfWeek.Saturday - (int)today.DayOfWeek + 7) % 7);
+            var raceDay = await db.EventTypes.Include(t => t.DefaultDuties).FirstAsync(t => t.Name == "Club race day");
+            for (var week = 0; week < 6; week++)
+                db.ClubEvents.Add(new ClubEvent
+                {
+                    Title = "Club race day", Date = saturday.AddDays(7 * week), StartTime = "13:00", EventTypeId = raceDay.EventTypeId,
+                    Duties = raceDay.DefaultDuties.Select(d => new DutySlot { Role = d.Role, RequiredCount = d.RequiredCount, Notes = d.Notes }).ToList()
+                });
+            await db.SaveChangesAsync();
+        }
+
+        if (demoData) // demo boats made before boat types existed get the dinghy type so they can be billed
+        {
+            var dinghy = await db.BoatTypes.FirstAsync(t => t.Name == "Sailing dinghy");
+            foreach (var boat in await db.Boats.Where(b => b.BoatTypeId == null).ToListAsync()) boat.BoatTypeId = dinghy.BoatTypeId;
+            await db.SaveChangesAsync();
+        }
+
+        if (demoData) // a login for one demo member so the member screens can be tried
+        {
+            var member = await db.Members.FirstOrDefaultAsync(m => m.Email == "callum@example.org" && m.IdentityUserId == null);
+            if (member is not null && await users.FindByEmailAsync(member.Email!) is null)
+            {
+                var login = new IdentityUser { UserName = member.Email, Email = member.Email, EmailConfirmed = true };
+                if ((await users.CreateAsync(login, "Change-me-123!")).Succeeded)
+                {
+                    await users.AddToRoleAsync(login, "Member");
+                    member.IdentityUserId = login.Id;
+                    await db.SaveChangesAsync();
+                }
+            }
+        }
+    }
+}

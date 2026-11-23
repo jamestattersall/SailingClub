@@ -1,0 +1,260 @@
+using System.ComponentModel.DataAnnotations;
+namespace SailingClub.Domain;
+
+public enum MemberStatus : byte { Active = 1, Lapsed = 2, Resigned = 3 }
+public enum MembershipStatus : byte { Pending = 1, Active = 2, Expired = 3, Cancelled = 4 }
+public enum InvoiceStatus : byte { Draft = 1, Issued = 2, PartPaid = 3, Paid = 4, Void = 5 }
+public enum PaymentMethod : byte { Cash = 1, Bacs = 2, Card = 3, Cheque = 4 }
+public enum DutyStatus : byte { Assigned = 1, Offered = 2, Completed = 3, NoShow = 4 }
+public enum DiscountKind : byte { Fixed = 1, Percent = 2 }
+
+public class Household
+{
+    public int HouseholdId { get; set; }
+    public string Name { get; set; } = "";
+    public List<Member> Members { get; set; } = [];
+}
+
+/// <summary>A place people live. Shared: several members (flatmates, a family, a couple on separate memberships) can point at one row.</summary>
+public class Address
+{
+    public int AddressId { get; set; }
+    public string Line1 { get; set; } = "";
+    public string? Line2 { get; set; }
+    public string? City { get; set; }
+    public string? Postcode { get; set; }
+    public List<Member> Members { get; set; } = [];
+}
+
+public class Member
+{
+    public int MemberId { get; set; }
+    public int? HouseholdId { get; set; }
+    public Household? Household { get; set; }
+    public int? AddressId { get; set; }
+    public Address? Address { get; set; }
+    public string? IdentityUserId { get; set; }
+    public string FirstName { get; set; } = "";
+    public string LastName { get; set; } = "";
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
+    public DateOnly JoinedOn { get; set; }
+    public MemberStatus Status { get; set; } = MemberStatus.Active;
+    public string? EmergencyContactName { get; set; }
+    public string? EmergencyContactPhone { get; set; }
+    public string? MedicalNotes { get; set; }
+    // One per household: the person invoiced for household memberships.
+    public bool IsBillingContact { get; set; }
+    [Timestamp] public byte[] RowVersion { get; set; } = [];
+    public List<Membership> Memberships { get; set; } = [];
+}
+
+public class MembershipType
+{
+    public int MembershipTypeId { get; set; }
+    public string Name { get; set; } = "";
+    public decimal AnnualFee { get; set; }
+    public byte? MinAge { get; set; }
+    public byte? MaxAge { get; set; }
+    public bool IsHousehold { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class Season
+{
+    public int SeasonId { get; set; }
+    public string Name { get; set; } = "";
+    public DateOnly StartsOn { get; set; }
+    public DateOnly EndsOn { get; set; }
+    public DateOnly? RenewalOpensOn { get; set; }
+}
+
+public class Membership
+{
+    public int MembershipId { get; set; }
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    public int SeasonId { get; set; }
+    public Season Season { get; set; } = null!;
+    public int MembershipTypeId { get; set; }
+    public MembershipType MembershipType { get; set; } = null!;
+    public MembershipStatus Status { get; set; }
+    // The invoice that bills this membership (shared by everyone on a household membership).
+    public int? InvoiceId { get; set; }
+    public Invoice? Invoice { get; set; }
+}
+
+public class Invoice
+{
+    public int InvoiceId { get; set; }
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    public int? SeasonId { get; set; }
+    public DateOnly IssuedOn { get; set; }
+    public DateOnly DueOn { get; set; }
+    public InvoiceStatus Status { get; set; } = InvoiceStatus.Issued;
+    public string? VoidReason { get; set; }
+    public DateOnly? VoidedOn { get; set; }
+    public List<InvoiceLine> Lines { get; set; } = [];
+    public List<Payment> Payments { get; set; } = [];
+    // Computed, never stored: avoids drift between lines, payments and balance.
+    public decimal Total => Lines.Sum(l => l.Amount);
+    public decimal Paid => Payments.Sum(p => p.Amount);
+    public decimal Balance => Total - Paid;
+}
+
+public class InvoiceLine
+{
+    public int InvoiceLineId { get; set; }
+    public int InvoiceId { get; set; }
+    public string Description { get; set; } = "";
+    public decimal Amount { get; set; }
+}
+
+public class Payment
+{
+    public int PaymentId { get; set; }
+    public int InvoiceId { get; set; }
+    public DateOnly PaidOn { get; set; }
+    public decimal Amount { get; set; }
+    public PaymentMethod Method { get; set; }
+    public string? Reference { get; set; }
+}
+
+public class DiscountCategory
+{
+    public int DiscountCategoryId { get; set; }
+    public string Name { get; set; } = "";
+    public DiscountKind Kind { get; set; }
+    /// <summary>Pounds when Fixed, percent (0-100) when Percent.</summary>
+    public decimal Amount { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>Sailing dinghy, paddleboard, kayak, canoe, skull. Each type carries the yearly storage fee charged for a boat of that type.</summary>
+public class BoatType
+{
+    public int BoatTypeId { get; set; }
+    public string Name { get; set; } = "";
+    public decimal AnnualStorageFee { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class Boat
+{
+    public int BoatId { get; set; }
+    public int OwnerMemberId { get; set; }
+    public Member Owner { get; set; } = null!;
+    public string Name { get; set; } = "";
+    public string? SailNumber { get; set; }
+    public string? BoatClass { get; set; }
+    /// <summary>Null only for boats that existed before types were introduced; staff are asked to set it.</summary>
+    public int? BoatTypeId { get; set; }
+    public BoatType? BoatType { get; set; }
+    // Each boat carries its own insurance.
+    public string? InsurerName { get; set; }
+    public string? InsurancePolicyNumber { get; set; }
+    public DateOnly? InsuranceExpiresOn { get; set; }
+}
+
+/// <summary>Records that a boat's storage fee for a season is on an invoice line, so it is never billed twice.</summary>
+public class BoatStorageCharge
+{
+    public int BoatStorageChargeId { get; set; }
+    public int BoatId { get; set; }
+    public Boat Boat { get; set; } = null!;
+    public int SeasonId { get; set; }
+    public Season Season { get; set; } = null!;
+    public int InvoiceLineId { get; set; }
+    public InvoiceLine InvoiceLine { get; set; } = null!;
+}
+
+public class StorageSpace
+{
+    public int StorageSpaceId { get; set; }
+    public string Code { get; set; } = "";
+    public string? Area { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class StorageAllocation
+{
+    public int StorageAllocationId { get; set; }
+    public int StorageSpaceId { get; set; }
+    public StorageSpace Space { get; set; } = null!;
+    public int BoatId { get; set; }
+    public Boat Boat { get; set; } = null!;
+    public int SeasonId { get; set; }
+    public Season Season { get; set; } = null!;
+}
+
+/// <summary>A kind of event (club race day, work party, social...) with the duties it normally needs.</summary>
+public class EventType
+{
+    public int EventTypeId { get; set; }
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public bool IsActive { get; set; } = true;
+    public List<EventTypeDuty> DefaultDuties { get; set; } = [];
+}
+
+/// <summary>A duty an event type needs by default. Copied onto each event when it is scheduled; later changes here do not touch existing events.</summary>
+public class EventTypeDuty
+{
+    public int EventTypeDutyId { get; set; }
+    public int EventTypeId { get; set; }
+    public EventType EventType { get; set; } = null!;
+    public string Role { get; set; } = "";
+    public int RequiredCount { get; set; } = 1;
+    public string? Notes { get; set; }
+}
+
+/// <summary>An event on the club calendar, on one day. Its Duties start as a copy of the event type's defaults and can then be changed freely.</summary>
+public class ClubEvent
+{
+    public int ClubEventId { get; set; }
+    public string Title { get; set; } = "";
+    public DateOnly Date { get; set; }
+    /// <summary>Optional start time as HH:mm.</summary>
+    public string? StartTime { get; set; }
+    public string? Notes { get; set; }
+    public int EventTypeId { get; set; }
+    public EventType EventType { get; set; } = null!;
+    public List<DutySlot> Duties { get; set; } = [];
+}
+
+/// <summary>A duty needed at one event.</summary>
+public class DutySlot
+{
+    public int DutySlotId { get; set; }
+    public int ClubEventId { get; set; }
+    public ClubEvent ClubEvent { get; set; } = null!;
+    public string Role { get; set; } = "";
+    public int RequiredCount { get; set; } = 1;
+    public string? Notes { get; set; }
+    public List<DutyAssignment> Assignments { get; set; } = [];
+}
+
+public class DutyAssignment
+{
+    public int DutySlotId { get; set; }
+    public DutySlot Slot { get; set; } = null!;
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    public DutyStatus Status { get; set; } = DutyStatus.Assigned;
+}
+
+/// <summary>A sign-up waiting for its email address to be confirmed. Nothing else is created until the link is used.</summary>
+public class PendingSignup
+{
+    public int PendingSignupId { get; set; }
+    public string Email { get; set; } = "";
+    /// <summary>SHA-256 of the emailed token; the token itself is never stored.</summary>
+    public string TokenHash { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    /// <summary>The sign-up form (without the password) as JSON.</summary>
+    public string PayloadJson { get; set; } = "";
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime LastSentAtUtc { get; set; }
+}

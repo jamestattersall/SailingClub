@@ -1,0 +1,191 @@
+# Sailing club membership (scaffold)
+
+.NET 11 Web API (EF Core 11) (cookie auth via ASP.NET Core Identity) + SQL Server + Vue 3 SPA (no build step) served from `wwwroot`.
+
+## Requirements
+.NET 11 SDK. Packages use the floating range `11.0.*-*`: it resolves to the stable 11.0.x release if your NuGet
+feed has it, otherwise the newest 11.0 preview. Pin an exact version once you've settled on one.
+
+## First run
+```bash
+dotnet new sln -n SailingClub
+dotnet sln add SailingClub.Domain SailingClub.Infrastructure SailingClub.Api
+dotnet tool install --global dotnet-ef        # once
+dotnet ef migrations add Initial -p SailingClub.Infrastructure -s SailingClub.Api
+dotnet run --project SailingClub.Api --launch-profile https
+```
+Startup applies migrations, seeds roles, membership types, a 2027 season, and (Development only)
+an admin `admin@club.test` / `Change-me-123!` plus three demo members. Change the admin password and move
+`SeedAdmin` to user-secrets or environment variables before deploying anywhere real.
+
+Edit the `Club` connection string in `appsettings.json` if you are not using LocalDB.
+
+## .NET 11 / EF Core 11 notes
+- EF Core 11 throws if the assembly has no migrations, so run `dotnet ef migrations add Initial` before the first launch.
+- `UseSqlServer` now defaults to SQL Server 2022 compatibility (level 160). On an older server or LocalDB, add
+  `s => s.UseCompatibilityLevel(150)` to `UseSqlServer(...)` in `Program.cs`.
+- EF Core 11 uses Microsoft.Data.SqlClient 7, which dropped the built-in Azure/Entra auth. For Azure SQL with Entra ID,
+  add the `Microsoft.Data.SqlClient.Extensions.Azure` package.
+- Synchronous EF I/O now always throws. This code is async throughout, so keep it that way.
+
+## How cookie auth + CSRF work here
+- Login sets an HttpOnly, Secure, SameSite=Strict `club.auth` cookie. Unauthenticated calls get 401, not a redirect.
+- Every endpoint requires sign-in by default (fallback policy); roles are applied per controller.
+- Mutating requests need the `X-XSRF-TOKEN` header, copied from the `XSRF-TOKEN` cookie by `js/api.js`.
+  The token is tied to the signed-in identity, so the SPA re-fetches it after login and logout.
+
+## Memberships, families and addresses
+- **Individual membership:** one member, invoiced on their own.
+- **Family membership:** several members at one address. The **lead member** is invoiced for the whole family (one invoice, one membership row per person).
+  In the code and database a family is a `Household` and the lead member is `IsBillingContact`; the screens say Family and Lead member.
+- **Addresses** belong to the member, not the family, and are shared rows: several people can point at one address
+  (flatmates, a couple on separate individual memberships, a family). On a member's page choose *Same address as someone else*,
+  *Enter a new address*, or *Correct this address* (a correction changes it for everyone living there).
+- **A family always lives at one address.** Changing a family member's address moves the whole family. To move one person alone, remove them
+  from the family first. Adding a member who lives elsewhere asks you to confirm they move to the family's address.
+- Addresses nobody lives at any more are deleted automatically.
+
+**After pulling this update, create a migration before running:**
+```bash
+dotnet ef migrations add MemberAddresses -p SailingClub.Infrastructure -s SailingClub.Api
+```
+It creates the `Addresses` table, adds `Members.AddressId`, and **drops the old address columns from `Households`**. Check the generated file; if you
+had typed real family addresses into the previous version, copy them out of the database first (the demo data has none).
+
+## Renewals
+Renewals screen > pick a season > preview > create invoices. The run is one transaction, so it is all or nothing, and running it twice creates
+nothing the second time. New memberships start as Pending and become Active when their invoice is paid in full.
+
+**Choosing each person's type** (`PricingRules.cs`): keep last season's type if it still fits their age; otherwise the best-fitting individual
+type (age-banded types such as Junior first, then the dearer one, so a Junior turning 18 becomes Full). Members with no date of birth are never
+moved into an age-banded type. Anyone no type fits appears under "Needs attention" and is left out of the run.
+
+Demo data (Development only) adds an "Ainsley family" at one address, and two individual members sharing a flat.
+
+## Public home page
+`#/home` is the landing page for anyone not signed in (and for `/` itself): Combs Sailing Club, a header menu that follows the club's existing website
+(Club, Sailing, Paddling & Swimming, Calendar, Members, Weather, Contact us), cards for Sailing, Paddling & Swimming and Race results, and
+Sign in / Join buttons. Pages that still live on combssailingclub.co.uk (history, constitution, results, weather and so on) link to that site;
+Join the club, Register and Login open this app. Edit the menu and cards in `wwwroot/js/siteMenu.js` and the wording in the `home-tpl` template
+in `index.html`. The logo is a simple placeholder drawn in the header SVG; swap in the club's own artwork there. The sign-in and join pages
+share the same header. Staff and members land on their own screens after signing in, and "Club website" in the side menu returns to the home page.
+
+## Front end (Vue 3, no build step)
+The SPA is plain ES modules in `wwwroot`, so F5 in Visual Studio is all you need: no Node, npm or bundler.
+- `index.html` has an import map that loads **Vue 3.5.13** and **Vue Router 4.5.0** from unpkg (pinned versions), the layout (public site header,
+  staff/member side menu, "acting for" banner) and every screen's markup as `<template id="...-tpl">`.
+- `js/router.js` is Vue Router with hash URLs (`#/members`, `#/me/invoices`, `#/as/12/me`): routes, role guards (`meta.roles`) and the act-as logic.
+- `js/views/*.js` are the screens. Each is `defineView('#template-id', () => ({ state..., methods... }))` from `js/defineView.js`, which makes a Vue
+  component, binds the methods, and calls `load()` when the screen opens. Route parameters arrive as props (`['id']`).
+- `js/main.js` boots the app and registers helpers every template can use: `store`, `money`, `fmtDate`, `fmtDay`, `can`.
+- To add a screen: add a `<template id>`, a view file, and a route in `router.js`; add a menu link in `index.html`.
+
+Templates are compiled in the browser, which needs the full Vue build (the `esm-browser` file, as used here) and, if you ever add a strict
+Content-Security-Policy, `'unsafe-eval'`. The import map points at Vue's **development** builds, which print helpful warnings in the console;
+for production change `vue.esm-browser.js` to `vue.esm-browser.prod.js`.
+**Offline / no CDN:** save `https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js` and
+`https://unpkg.com/vue-router@4.5.0/dist/vue-router.esm-browser.js` into `wwwroot/lib/` and change the two paths in the import map to `/lib/...`.
+(The third import-map entry, `@vue/devtools-api`, already points at a local stub, `js/devtools-stub.js`, which Vue Router's browser build needs.)
+
+## Discounts
+Treasurer/Admin define **discount categories** (Discounts screen): a fixed amount or a percentage, e.g. "One work party" or "Two work parties".
+Pick one per invoice, either in the renewals preview (a Discount column per row; the To pay column updates) or on an existing open invoice.
+The discount is a negative invoice line, one per invoice, never bigger than what is still owed. A fully discounted renewal invoice is created
+Paid, so those memberships go Active straight away. Attendance is not tracked: the treasurer chooses the category. (Counting work-party
+attendance automatically would be a separate feature.)
+
+## Void invoices
+Invoices > select > Void, with a reason. Only unpaid invoices can be voided. Pending memberships and storage allocations on it are removed.
+
+## Membership years
+A membership year (season) runs 1 February to 31 January, e.g. "2026/27". The Renewals screen only lets you create seasons that end on
+31 January. Fresh databases are seeded with the year we are in; an existing database needs the current year added there (Renewals >
+New season), otherwise online sign-up reports that it is closed.
+
+## Boats, insurance and storage fees
+Each boat has a **boat type** (Sailing dinghy, Paddleboard, Kayak, Canoe, Skull; edit on the Boat types screen, Admin/Treasurer) and its own
+insurance: insurer, policy number and expiry date. Each type has an **annual storage fee**. Every boat is charged its type's fee once per
+season on an invoice line: at renewal (one invoice per family/individual), at sign-up, or when staff add a boat (added to the owner's open
+invoice for the current season, or a new one; the family lead pays for a family). A record per boat and season stops double billing, and
+voiding an invoice clears its charges. Seeded fees are placeholders, so set the real ones. Boats that existed before types were introduced
+show "Set type"; they are billed as soon as staff give them a type.
+Storage **spaces** now only record where a boat is kept and carry no fee.
+
+## Sign-up
+`#/signup` (linked from the sign-in page) is public. A new member enters name, contact details and address, picks a membership type, sets a
+password and lists any boats (type and insurance for each). One transaction creates the login (Member role), the member and address, a Pending
+membership, the boats, and the invoice, then signs them in. A family membership also creates the family with the new member as lead.
+For the year of joining the membership line is **annual fee / 365 x days remaining until the season ends on 31 January** (rounded to the
+penny, never more than the annual fee); the line text shows the working. Boat storage fees are not pro-rated. Discounts are not offered at
+sign-up; the treasurer can apply one on the invoice afterwards. The membership becomes Active when the invoice is paid in full.
+### Email verification
+Submitting the form does not create anything: the details are parked in `PendingSignups` (password stored only as a hash, link token stored only
+as a SHA-256 hash) and a confirmation link (`#/verify?token=...`) is emailed. Opening it, within 48 hours, creates the login (email confirmed),
+member, boats, invoice and membership, and signs the person in. The pro-rata fee is worked out on the day of confirming. The sign-up page has a
+"send again" button; unconfirmed sign-ups are deleted after 7 days. Sign-up, resend and verify are rate limited per IP.
+
+Configure the `Email` section of appsettings (keep the password in user-secrets: `dotnet user-secrets set "Email:Password" "..." --project SailingClub.Api`):
+`Host`, `Port` (587), `EnableSsl` (STARTTLS; implicit TLS on port 465 is not supported), `User`, `Password`, `FromAddress`, `FromName`,
+`BaseUrl` (public site address, e.g. `https://www.example.org`; required outside Development so links cannot be forged via the Host header).
+In Development with no `Host`, the email is written to the console log so you can copy the link.
+Add a migration: `dotnet ef migrations add PendingSignups -p SailingClub.Infrastructure -s SailingClub.Api`.
+
+## Home page: coming events
+The public home page has a "Coming events" side panel (next 8 events within 120 days; `GET /api/upcoming-events`, anonymous). Visitors see
+date, time and title. When an active member is signed in, an event with unfilled duty places is annotated "n duties need people"; the
+annotation links to **My duties**, where they can sign up. An event they are already on shows "You are on duty".
+
+## Events calendar and duties
+Admin/Secretary run the club calendar at **Events calendar** (`#/duties`): a month grid with the events on each day; click a day's **+** or
+**Schedule an event** to add one, and click an event to open it.
+- **Event types** (`#/event-types`) are kinds of event (Club race day, Work party, Social event, Training are seeded). Each lists the duties it
+  needs by default (role, people needed, notes).
+- **Scheduling** an event picks a type, a date, optional start time and notes, and optionally repeats it weekly until a date. The type's default
+  duties are *copied* onto the event.
+- On the event, duties can be added, removed or have their people-needed changed, and members assigned (Completed / No show). This affects that
+  event only. Editing an event type's defaults affects events scheduled afterwards, never existing ones.
+- Deleting an event removes its duties and assignments. An event type with events cannot be deleted; mark it inactive instead.
+Members see their events' duties under My duties, and can sign up to open duties, drop out (at least 2 days ahead), or offer a duty for cover
+which another member can take over. Capacity checks on sign-up are best effort, so two people signing up at the same moment could over-fill a duty.
+
+**Upgrading from the old duty rota:** duties used to have their own date and now belong to an event. Before applying the migration
+(`dotnet ef migrations add EventsCalendar -p SailingClub.Infrastructure -s SailingClub.Api`, then update the database) clear the old duties:
+`DELETE FROM DutyAssignments; DELETE FROM DutySlots;` then re-create them as events. In Development a fresh set of demo race days is seeded.
+
+## A member's page (office view)
+There is one page per member. In the Members list (or Families list) clicking a member opens `#/as/{id}/me`: the member's own pages, used on
+their behalf by an **Admin or Secretary**. A yellow banner shows who is being acted for and links to the pages: Member details and boats, Family,
+Invoices (Admin only), Duties.
+- **Member details and boats** starts with the office record (name, email, phone, date of birth, status, emergency and medical details, address, and
+  for Admins the member's login: create it or reset the password), then the member's own sections: memberships and boats and insurance (add/edit).
+  New members are added from the Members list (`#/members/new`) and open on their own page afterwards. The old `#/members/{id}` address redirects here.
+- **Family, Duties** are the same screens members use (add family members, sign up for duties).
+- **Invoices** is read-only and Admin only; payments, discounts and voiding stay on the Invoices screen for the Admin and Treasurer.
+How it works: those pages call `/api/me/*` with an `X-Act-As-Member` header, which the server honours only for the Admin and Secretary roles
+(`ActingMember.cs`), and the invoice endpoints refuse a Secretary acting. For everyone else the header is ignored. Password change is hidden while
+acting (use Reset password). Members add and look after their own boats too (type is set once because it sets the storage fee; later changes go
+through the club).
+
+## Family members adding family
+The lead member of a family sees **My family** in the portal: the family's people and their membership status for the current season, and an
+**Add a family member** form (name, date of birth, phone, optional email, emergency and medical details). New people live at the lead's address and
+join the family membership the lead holds this season, on the same invoice, with no extra charge because the family fee is flat. Their membership
+is Pending until that invoice is paid, then Active. If the lead has no membership this season yet, the person is simply added and picked up at
+renewal. Other family members can see the list but not add anyone; removing or editing family members stays with the secretary.
+
+## Member portal
+Members with a login see My details (edit phone, emergency contact and medical notes; change password), My invoices (read only) and My duties.
+Admin creates a login on the member's page: a one-time temporary password is shown, and the same button resets it.
+Demo data (Development only) includes the login `callum@example.org` / `Change-me-123!`.
+
+**Before real use:** change or remove the seeded admin and demo logins.
+
+## New migration for this release
+```
+dotnet ef migrations add BoatTypesAndSignup -p SailingClub.Infrastructure -s SailingClub.Api
+```
+(The earlier BoatsDutiesDiscounts migration comes first.) Adds BoatTypes and BoatStorageCharges, Boat.BoatTypeId/InsurerName/InsurancePolicyNumber, and drops StorageSpace.AnnualFee and StorageAllocation.InvoiceLineId.
+
+## Not yet built
+Audit interceptor, automatic discounts from attendance, online payments, tests.
+Services are inline in controllers for now; extract to an Application project when it grows.

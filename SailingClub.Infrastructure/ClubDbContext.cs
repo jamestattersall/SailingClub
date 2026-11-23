@@ -1,0 +1,143 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using SailingClub.Domain;
+namespace SailingClub.Infrastructure;
+
+public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDbContext<IdentityUser>(options)
+{
+    public DbSet<Household> Households => Set<Household>();
+    public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<Boat> Boats => Set<Boat>();
+    public DbSet<BoatType> BoatTypes => Set<BoatType>();
+    public DbSet<BoatStorageCharge> BoatStorageCharges => Set<BoatStorageCharge>();
+    public DbSet<PendingSignup> PendingSignups => Set<PendingSignup>();
+    public DbSet<StorageSpace> StorageSpaces => Set<StorageSpace>();
+    public DbSet<StorageAllocation> StorageAllocations => Set<StorageAllocation>();
+    public DbSet<EventType> EventTypes => Set<EventType>();
+    public DbSet<EventTypeDuty> EventTypeDuties => Set<EventTypeDuty>();
+    public DbSet<ClubEvent> ClubEvents => Set<ClubEvent>();
+    public DbSet<DutySlot> DutySlots => Set<DutySlot>();
+    public DbSet<DutyAssignment> DutyAssignments => Set<DutyAssignment>();
+    public DbSet<DiscountCategory> DiscountCategories => Set<DiscountCategory>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<MembershipType> MembershipTypes => Set<MembershipType>();
+    public DbSet<Season> Seasons => Set<Season>();
+    public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        base.OnModelCreating(b);
+        b.Entity<Member>(e =>
+        {
+            e.Property(x => x.FirstName).HasMaxLength(80);
+            e.Property(x => x.LastName).HasMaxLength(80);
+            e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.MedicalNotes).HasMaxLength(1000);
+            e.HasIndex(x => new { x.LastName, x.FirstName });
+            e.HasIndex(x => x.Email);
+        });
+        b.Entity<Address>(e =>
+        {
+            e.Property(x => x.Line1).HasMaxLength(150);
+            e.Property(x => x.Line2).HasMaxLength(150);
+            e.Property(x => x.City).HasMaxLength(80);
+            e.Property(x => x.Postcode).HasMaxLength(12);
+            e.HasIndex(x => x.Postcode);
+        });
+        b.Entity<Membership>().HasIndex(x => new { x.MemberId, x.SeasonId }).IsUnique();
+        b.Entity<Membership>().HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId)
+            .OnDelete(DeleteBehavior.NoAction); // avoids multiple cascade paths via Member
+        b.Entity<Season>().HasIndex(x => x.Name).IsUnique();
+        b.Entity<Invoice>().Property(x => x.VoidReason).HasMaxLength(200);
+        b.Entity<DiscountCategory>().Property(x => x.Name).HasMaxLength(60);
+        b.Entity<Boat>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.SailNumber).HasMaxLength(20);
+            e.Property(x => x.BoatClass).HasMaxLength(60);
+            e.Property(x => x.InsurerName).HasMaxLength(80);
+            e.Property(x => x.InsurancePolicyNumber).HasMaxLength(40);
+            e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerMemberId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.BoatType).WithMany().HasForeignKey(x => x.BoatTypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<BoatType>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(40);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+        b.Entity<PendingSignup>(e =>
+        {
+            e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.HasIndex(x => x.Email).IsUnique();
+            e.HasIndex(x => x.TokenHash).IsUnique();
+        });
+        b.Entity<BoatStorageCharge>(e =>
+        {
+            e.HasIndex(x => new { x.BoatId, x.SeasonId }).IsUnique(); // a boat is charged once per season
+            e.HasOne(x => x.Boat).WithMany().HasForeignKey(x => x.BoatId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Season).WithMany().HasForeignKey(x => x.SeasonId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.InvoiceLine).WithMany().HasForeignKey(x => x.InvoiceLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<StorageSpace>(e =>
+        {
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Area).HasMaxLength(40);
+            e.HasIndex(x => x.Code).IsUnique();
+        });
+        b.Entity<StorageAllocation>(e =>
+        {
+            e.HasIndex(x => new { x.StorageSpaceId, x.SeasonId }).IsUnique(); // one boat per space per season
+            e.HasIndex(x => new { x.BoatId, x.SeasonId }).IsUnique();         // one space per boat per season
+        });
+        b.Entity<EventType>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.Property(x => x.Description).HasMaxLength(200);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+        b.Entity<EventTypeDuty>(e =>
+        {
+            e.Property(x => x.Role).HasMaxLength(40);
+            e.Property(x => x.Notes).HasMaxLength(200);
+            e.HasIndex(x => new { x.EventTypeId, x.Role }).IsUnique();
+            e.HasOne(x => x.EventType).WithMany(t => t.DefaultDuties).HasForeignKey(x => x.EventTypeId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<ClubEvent>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(100);
+            e.Property(x => x.StartTime).HasMaxLength(5);
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.HasIndex(x => x.Date);
+            // An event type with events cannot be deleted (deactivate it instead).
+            e.HasOne(x => x.EventType).WithMany().HasForeignKey(x => x.EventTypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<DutySlot>(e =>
+        {
+            e.Property(x => x.Role).HasMaxLength(40);
+            e.Property(x => x.Notes).HasMaxLength(200);
+            e.HasIndex(x => new { x.ClubEventId, x.Role }).IsUnique(); // a role appears once per event
+            e.HasOne(x => x.ClubEvent).WithMany(v => v.Duties).HasForeignKey(x => x.ClubEventId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<DutyAssignment>(e =>
+        {
+            e.HasKey(x => new { x.DutySlotId, x.MemberId });
+            e.HasOne(x => x.Slot).WithMany(s => s.Assignments).HasForeignKey(x => x.DutySlotId);
+            e.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId);
+        });
+        b.Entity<Invoice>().HasIndex(x => new { x.MemberId, x.Status });
+        b.Entity<InvoiceLine>().Property(x => x.Description).HasMaxLength(200);
+        b.Entity<Payment>().Property(x => x.Reference).HasMaxLength(100);
+        foreach (var p in b.Model.GetEntityTypes().SelectMany(t => t.GetProperties())
+                     .Where(p => p.ClrType == typeof(decimal)))
+            p.SetPrecision(9); // scale 2 set below
+        foreach (var p in b.Model.GetEntityTypes().SelectMany(t => t.GetProperties())
+                     .Where(p => p.ClrType == typeof(decimal)))
+            p.SetScale(2);
+    }
+}

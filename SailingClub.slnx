@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="SailingClub.Api/SailingClub.Api.csproj" />
+  <Project Path="SailingClub.Domain/SailingClub.Domain.csproj" />
+  <Project Path="SailingClub.Infrastructure/SailingClub.Infrastructure.csproj" />
+</Solution>

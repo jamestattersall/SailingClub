@@ -1,0 +1,169 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SailingClub.Domain;
+using SailingClub.Infrastructure;
+namespace SailingClub.Api.Controllers;
+
+[ApiController, Route("api/members"), Authorize(Roles = "Admin,Secretary")]
+public class MembersController(ClubDbContext db, UserManager<IdentityUser> users) : ControllerBase
+{
+    [HttpGet]
+    public async Task<PagedResult<MemberListItem>> List(string? search, MemberStatus? status, bool? noHousehold, int page = 1, int pageSize = 25)
+    {
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+        var q = db.Members.AsNoTracking().AsQueryable();
+        if (status is not null) q = q.Where(m => m.Status == status);
+        if (noHousehold == true) q = q.Where(m => m.HouseholdId == null);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            q = q.Where(m => m.LastName.Contains(s) || m.FirstName.Contains(s) || (m.Email != null && m.Email.Contains(s))
+                || (m.Address != null && m.Address.Postcode != null && m.Address.Postcode.Contains(s)));
+        }
+        var total = await q.CountAsync();
+        var items = await q.OrderBy(m => m.LastName).ThenBy(m => m.FirstName)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(m => new MemberListItem(m.MemberId, m.FirstName, m.LastName, m.Email, m.Status,
+                m.Memberships.OrderByDescending(x => x.SeasonId).Select(x => x.MembershipType.Name).FirstOrDefault(),
+                m.AddressId,
+                m.Address == null ? null : m.Address.Line1,
+                m.Address == null ? null : m.Address.Postcode))
+            .ToListAsync();
+        return new(items, total, page, pageSize);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<MemberDetail>> Get(int id)
+    {
+        var m = await db.Members.AsNoTracking().Include(x => x.Household).FirstOrDefaultAsync(x => x.MemberId == id);
+        if (m is null) return NotFound();
+        return ToDetail(m, await AddressQueries.GetAsync(db, m.AddressId));
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<MemberDetail>> Create(MemberInput input)
+    {
+        var m = new Member { JoinedOn = input.JoinedOn ?? DateOnly.FromDateTime(DateTime.Today) };
+        Apply(m, input);
+        var problem = await ApplyAddressAsync(m, input);
+        if (problem is not null) return problem;
+        db.Members.Add(m);
+        await db.SaveChangesAsync();
+        return CreatedAtAction(nameof(Get), new { id = m.MemberId }, ToDetail(m, await AddressQueries.GetAsync(db, m.AddressId)));
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<MemberDetail>> Update(int id, MemberInput input)
+    {
+        var m = await db.Members.Include(x => x.Household).FirstOrDefaultAsync(x => x.MemberId == id);
+        if (m is null) return NotFound();
+        if (string.IsNullOrEmpty(input.RowVersion)) return Problem("RowVersion is required.", statusCode: 400);
+        db.Entry(m).Property(x => x.RowVersion).OriginalValue = Convert.FromBase64String(input.RowVersion);
+        Apply(m, input);
+        var problem = await ApplyAddressAsync(m, input);
+        if (problem is not null) return problem;
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
+        { return Problem("Someone else changed this member. Reload the page and re-apply your edits.", statusCode: 409); }
+        await AddressQueries.PruneAsync(db);
+        return ToDetail(m, await AddressQueries.GetAsync(db, m.AddressId));
+    }
+
+    /// <summary>
+    /// Gives a member a login (or resets it) and returns a one-time temporary password for the admin to pass on.
+    /// The login is linked to the member and gets the Member role, which only reaches their own details.
+    /// </summary>
+    [HttpPost("{id:int}/login"), Authorize(Roles = "Admin")]
+    public async Task<ActionResult<LoginCreated>> CreateLogin(int id)
+    {
+        var m = await db.Members.FindAsync(id);
+        if (m is null) return NotFound();
+        if (string.IsNullOrWhiteSpace(m.Email)) return Problem("Add an email address to this member first.", statusCode: 400);
+
+        var password = TemporaryPassword();
+        var user = m.IdentityUserId is null ? null : await users.FindByIdAsync(m.IdentityUserId);
+        if (user is null)
+        {
+            if (await users.FindByEmailAsync(m.Email) is not null)
+                return Problem("A login with this email already exists and is not linked to this member.", statusCode: 409);
+            user = new IdentityUser { UserName = m.Email, Email = m.Email, EmailConfirmed = true };
+            var created = await users.CreateAsync(user, password);
+            if (!created.Succeeded) return Problem(string.Join(" ", created.Errors.Select(e => e.Description)), statusCode: 400);
+            await users.AddToRoleAsync(user, "Member");
+            m.IdentityUserId = user.Id;
+            await db.SaveChangesAsync();
+        }
+        else
+        {
+            var reset = await users.ResetPasswordAsync(user, await users.GeneratePasswordResetTokenAsync(user), password);
+            if (!reset.Succeeded) return Problem(string.Join(" ", reset.Errors.Select(e => e.Description)), statusCode: 400);
+            await users.SetLockoutEndDateAsync(user, null); // also clears a lockout
+        }
+        return new LoginCreated(user.Email ?? m.Email, password);
+    }
+
+    private static string TemporaryPassword()
+    {
+        const string lower = "abcdefghijkmnpqrstuvwxyz", upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", digits = "23456789", symbols = "!@#$%*?";
+        static char Pick(string s) => s[RandomNumberGenerator.GetInt32(s.Length)];
+        var chars = new List<char> { Pick(lower), Pick(upper), Pick(digits), Pick(symbols) };
+        while (chars.Count < 14) chars.Add(Pick(lower + upper + digits + symbols));
+        for (var i = chars.Count - 1; i > 0; i--)
+        {
+            var j = RandomNumberGenerator.GetInt32(i + 1);
+            (chars[i], chars[j]) = (chars[j], chars[i]);
+        }
+        return new string(chars.ToArray());
+    }
+
+    /// <summary>
+    /// Sets where the member lives. A member of a family always lives where the family lives,
+    /// so a change moves every family member; to move one person alone, take them out of the family first.
+    /// </summary>
+    private async Task<ObjectResult?> ApplyAddressAsync(Member m, MemberInput i)
+    {
+        Address? target;
+        if (i.NewAddress is { } na)
+        {
+            target = new Address();
+            AddressQueries.Apply(target, na);
+            db.Addresses.Add(target);
+        }
+        else if (i.AddressId is int id)
+        {
+            target = await db.Addresses.FindAsync(id);
+            if (target is null) return Problem("That address no longer exists. Search again.", statusCode: 400);
+        }
+        else
+        {
+            if (m.AddressId is null) return null;
+            if (m.HouseholdId is not null)
+                return Problem("Family members share the family's address. Remove them from the family first, or choose a different address.", statusCode: 400);
+            m.Address = null; m.AddressId = null;
+            return null;
+        }
+
+        m.Address = target;
+        if (m.HouseholdId is int familyId)
+            foreach (var other in await db.Members.Where(x => x.HouseholdId == familyId && x.MemberId != m.MemberId).ToListAsync())
+                other.Address = target;
+        return null;
+    }
+
+    private static void Apply(Member m, MemberInput i)
+    {
+        m.FirstName = i.FirstName.Trim(); m.LastName = i.LastName.Trim();
+        m.Email = i.Email; m.Phone = i.Phone; m.DateOfBirth = i.DateOfBirth;
+        if (i.JoinedOn is not null) m.JoinedOn = i.JoinedOn.Value;
+        m.Status = i.Status;
+        m.EmergencyContactName = i.EmergencyContactName; m.EmergencyContactPhone = i.EmergencyContactPhone;
+        m.MedicalNotes = i.MedicalNotes;
+    }
+
+    private static MemberDetail ToDetail(Member m, AddressDto? address) => new(m.MemberId, m.FirstName, m.LastName, m.Email, m.Phone,
+        m.DateOfBirth, m.JoinedOn, m.Status, m.EmergencyContactName, m.EmergencyContactPhone, m.MedicalNotes,
+        Convert.ToBase64String(m.RowVersion), m.HouseholdId, m.Household?.Name, address, m.IdentityUserId != null);
+}

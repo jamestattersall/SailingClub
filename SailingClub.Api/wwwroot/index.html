@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Combs Sailing Club</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <!-- Vue 3 and Vue Router, pinned. For offline use save these two files under /lib and point the paths there (see README). -->
+  <script type="importmap">
+  { "imports": {
+      "vue": "https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.js",
+      "vue-router": "https://unpkg.com/vue-router@4.5.0/dist/vue-router.esm-browser.js",
+      "@vue/devtools-api": "/js/devtools-stub.js"
+  } }
+  </script>
+</head>
+<body>
+<div id="app" v-cloak>
+  <div v-if="isPublic" class="site-page">
+    <header class="site">
+      <a class="site-brand" href="#/home">
+        <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M16 3 L16 22 L5 22 Z" fill="#fff"/><path d="M18 8 L18 22 L27 22 Z" fill="#fff" opacity=".75"/><path d="M3 25 q3.25 -3 6.5 0 t6.5 0 t6.5 0 t6.5 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Combs Sailing Club</span>
+      </a>
+      <button class="site-toggle" type="button" :aria-expanded="String(menuOpen)" aria-controls="site-menu" @click="menuOpen = !menuOpen">Menu</button>
+      <nav class="site-nav" id="site-menu" :class="{ open: menuOpen }" aria-label="Main">
+        <ul>
+          <li v-for="item in siteMenu()" :key="item.label" :class="{ dd: item.children }">
+            <a v-if="!item.children" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null" @click="menuOpen = false">{{ item.label }}</a>
+            <button v-else type="button" aria-haspopup="true">{{ item.label }}</button>
+            <ul v-if="item.children">
+              <li v-for="c in item.children" :key="c.label">
+                <a :href="c.href" :target="c.external ? '_blank' : null" :rel="c.external ? 'noopener' : null" @click="menuOpen = false">{{ c.label }}</a>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+      <div class="site-account">
+        <span v-if="store.user"><a class="btn" :href="homeLink()">My account</a> <button class="link light" @click="logout()">Sign out</button></span>
+        <span v-else><a class="btn" href="#/login">Sign in</a> <a class="btn primary" href="#/signup">Join</a></span>
+      </div>
+    </header>
+
+    <router-view :key="route.fullPath"></router-view>
+
+    <footer class="site-foot">Combs Sailing Club, in the High Peak</footer>
+  </div>
+
+  <div v-else class="shell">
+    <nav class="side">
+      <strong class="brand">{{ can('Member') && !can('Admin', 'Secretary', 'Treasurer') ? 'My club' : 'Club office' }}</strong>
+      <a v-if="can('Admin', 'Secretary')" href="#/members" :class="{ on: page.startsWith('member') || !!store.actAs }">Members</a>
+      <a v-if="can('Admin', 'Secretary')" href="#/households" :class="{ on: page.startsWith('household') }">Families</a>
+      <a v-if="can('Admin', 'Treasurer')" href="#/invoices" :class="{ on: page === 'invoices' }">Invoices</a>
+      <a v-if="can('Admin', 'Treasurer')" href="#/renewals" :class="{ on: page === 'renewals' }">Renewals</a>
+      <a v-if="can('Admin', 'Treasurer')" href="#/discounts" :class="{ on: page === 'discounts' }">Discounts</a>
+      <a v-if="can('Admin', 'Treasurer')" href="#/boat-types" :class="{ on: page === 'boatTypes' }">Boat types</a>
+      <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/boats" :class="{ on: page === 'boats' }">Boats</a>
+      <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/storage" :class="{ on: page === 'storage' }">Storage</a>
+      <a v-if="can('Admin', 'Secretary')" href="#/duties" :class="{ on: page === 'duties' }">Events calendar</a>
+      <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
+      <a v-if="can('Member')" href="#/me" :class="{ on: page === 'me' }">My details</a>
+      <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
+      <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
+      <a v-if="can('Member')" href="#/me/duties" :class="{ on: page === 'meDuties' }">My duties</a>
+      <div class="who">
+        <a href="#/home">Club website</a>
+        <span>{{ store.user?.email }}</span>
+        <button class="link" @click="logout()">Sign out</button>
+      </div>
+    </nav>
+    <main>
+      <div class="acting" v-if="store.actAs">
+        <strong>Acting for {{ store.actAsName || 'member' }}</strong>
+        <a :href="'#/as/' + store.actAs + '/me'" :class="{ on: page === 'me' }">Member details and boats</a>
+        <a :href="'#/as/' + store.actAs + '/family'" :class="{ on: page === 'meFamily' }">Family</a>
+        <a v-if="can('Admin')" :href="'#/as/' + store.actAs + '/invoices'" :class="{ on: page === 'meInvoices' }">Invoices</a>
+        <a :href="'#/as/' + store.actAs + '/duties'" :class="{ on: page === 'meDuties' }">Duties</a>
+        <a href="#/members">Back to members</a>
+      </div>
+      <router-view :key="route.fullPath"></router-view>
+    </main>
+  </div>
+
+  <div class="toast" :class="store.toast.kind" v-if="store.toast.msg" role="status">{{ store.toast.msg }}</div>
+</div>
+
+<template id="login-tpl">
+  <form class="login" @submit.prevent="submit()">
+    <h1>Sign in</h1>
+    <label>Email <input type="email" v-model="email" autocomplete="username" required></label>
+    <label>Password <input type="password" v-model="password" autocomplete="current-password" required></label>
+    <label class="inline"><input type="checkbox" v-model="remember"> Keep me signed in</label>
+    <p class="err" v-if="error">{{ error }}</p>
+    <button class="primary" :disabled="busy">Sign in</button>
+    <p class="hint">New to the club? <a href="#/signup">Join online</a></p>
+  </form>
+</template>
+
+<template id="members-tpl">
+  <header class="bar">
+    <h1>Members <small>{{ total }}</small></h1>
+    <a class="btn primary" href="#/members/new">Add member</a>
+  </header>
+  <div class="filters">
+    <input type="search" v-model.lazy="search" @change="page = 1; load()" placeholder="Search name, email or postcode">
+    <select v-model="status" @change="page = 1; load()">
+      <option value="Active">Active</option><option value="Lapsed">Lapsed</option>
+      <option value="Resigned">Resigned</option><option value="">All</option>
+    </select>
+  </div>
+  <table>
+    <thead><tr><th>Name</th><th>Email</th><th>Address</th><th>Membership</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr v-for="m in items" :key="m.memberId" class="click" @click="open(m.memberId)">
+        <td><a :href="'#/as/' + m.memberId + '/me'" @click.stop>{{ m.lastName }}, {{ m.firstName }}</a></td>
+        <td>{{ m.email }}</td>
+        <td>{{ [m.addressLine1, m.addressPostcode].filter(Boolean).join(', ') || '–' }}</td>
+        <td>{{ m.membershipType ?? '–' }}</td>
+        <td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status }}</span></td>
+      </tr>
+      <tr v-if="!loading && !items.length"><td colspan="5" class="empty">No members match. Try a different search or status.</td></tr>
+    </tbody>
+  </table>
+  <div class="pager" v-if="total > pageSize">
+    <button :disabled="page <= 1" @click="page--; load()">Previous</button>
+    <span>Page {{ page }} of {{ Math.ceil(total / pageSize) }}</span>
+    <button :disabled="page * pageSize >= total" @click="page++; load()">Next</button>
+  </div>
+</template>
+
+<template id="member-edit-tpl">
+  <header class="bar" v-if="isNew"><h1>New member</h1></header>
+  <h2 v-else>{{ form.firstName }} {{ form.lastName }}</h2>
+  <p class="hint" v-if="form.householdId">Family: <a :href="'#/households/' + form.householdId">{{ form.householdName }}</a></p>
+  <form class="grid" @submit.prevent="save()">
+    <label>First name <input v-model="form.firstName" required maxlength="80"></label>
+    <label>Last name <input v-model="form.lastName" required maxlength="80"></label>
+    <label>Email <input type="email" v-model="form.email"></label>
+    <label>Phone <input v-model="form.phone"></label>
+    <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
+    <label>Status
+      <select v-model="form.status"><option>Active</option><option>Lapsed</option><option>Resigned</option></select>
+    </label>
+    <label>Emergency contact <input v-model="form.emergencyContactName"></label>
+    <label>Emergency phone <input v-model="form.emergencyContactPhone"></label>
+    <label class="wide">Medical notes <textarea v-model="form.medicalNotes" rows="3" maxlength="1000"></textarea></label>
+    <fieldset class="wide addr">
+      <legend>Address</legend>
+      <div v-if="!addrMode">
+        <p class="addr-text" v-if="form.address">{{ addrText(form.address) }}</p>
+        <p class="hint" v-else>No address yet.</p>
+        <p class="hint" v-if="form.address && others().length">Also lives here: {{ others().join(', ') }}</p>
+        <p class="hint" v-if="form.householdId">This member is in a family, so changing the address moves the whole family.</p>
+        <div class="row-actions">
+          <button type="button" class="small" v-if="form.address" @click="startEdit()">Correct this address</button>
+          <button type="button" class="small" @click="addrMode = 'existing'">Same address as someone else</button>
+          <button type="button" class="small" @click="startNew()">Enter a new address</button>
+          <button type="button" class="small" v-if="form.address && !form.householdId" @click="clearAddress()">Remove address</button>
+        </div>
+      </div>
+
+      <div v-if="addrMode === 'existing'">
+        <p class="hint">Search by street, town, postcode or the name of someone who lives there.</p>
+        <div class="filters">
+          <input type="search" v-model="addrSearch" @keydown.enter.prevent="findAddresses()" placeholder="Search addresses">
+          <button type="button" @click="findAddresses()">Search</button>
+        </div>
+        <table v-if="addrResults.length">
+          <tbody>
+            <tr v-for="r in addrResults" :key="r.addressId" :class="{ sel: chosen?.addressId === r.addressId }">
+              <td>{{ r.text }}<br><span class="hint">Lives here: {{ r.occupants.join(', ') }}</span></td>
+              <td class="num"><button type="button" class="small" @click="chosen = r">{{ chosen?.addressId === r.addressId ? 'Selected' : 'Use this address' }}</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="hint" v-else-if="addrSearched">No address matches. Enter a new address instead.</p>
+        <p class="hint" v-if="chosen">Save changes to use {{ chosen.text }}.</p>
+      </div>
+
+      <div v-if="addrMode === 'edit' || addrMode === 'new'">
+        <p class="hint" v-if="addrMode === 'edit'">Correcting this address changes it for everyone who lives there{{ others().length ? ' (' + others().join(', ') + ')' : '' }}.</p>
+        <div class="grid">
+          <label class="wide">Address line 1 <input v-model="addrForm.line1" maxlength="150"></label>
+          <label class="wide">Address line 2 <input v-model="addrForm.line2" maxlength="150"></label>
+          <label>Town or city <input v-model="addrForm.city" maxlength="80"></label>
+          <label>Postcode <input v-model="addrForm.postcode" maxlength="12"></label>
+        </div>
+      </div>
+
+      <p class="actions" v-if="addrMode"><button type="button" class="small" @click="cancelAddr()">Cancel address change</button></p>
+    </fieldset>
+    <fieldset class="wide addr" v-if="!isNew && can('Admin')">
+      <legend>Member login</legend>
+      <p class="hint" v-if="!form.email">Add an email address and save before creating a login.</p>
+      <p class="hint" v-else>{{ form.hasLogin ? 'This member can sign in to see their details, invoices and duties.' : 'This member has no login yet.' }}</p>
+      <div class="login-made" v-if="login">
+        <p>Temporary password for <strong>{{ login.email }}</strong>:</p>
+        <p><code>{{ login.temporaryPassword }}</code></p>
+        <p class="hint">This is shown once. Pass it on securely; the member can change it under My details.</p>
+      </div>
+      <p class="actions" v-if="form.email"><button type="button" class="small" @click="makeLogin()">{{ form.hasLogin ? 'Reset password' : 'Create login' }}</button></p>
+    </fieldset>
+    <p class="err wide" v-if="error">{{ error }}</p>
+    <div class="wide actions">
+      <button class="primary" :disabled="busy">{{ isNew ? 'Add member' : 'Save changes' }}</button>
+      <a class="btn" href="#/members" v-if="isNew">Cancel</a>
+    </div>
+  </form>
+</template>
+
+<template id="invoices-tpl">
+  <header class="bar"><h1>Invoices <small>{{ total }}</small></h1></header>
+  <div class="filters">
+    <select v-model="filter" @change="page = 1; load()">
+      <option value="">All</option><option value="overdue">Overdue</option>
+      <option value="Issued">Issued</option><option value="PartPaid">Part paid</option><option value="Paid">Paid</option><option value="Void">Void</option>
+    </select>
+  </div>
+  <table>
+    <thead><tr><th>Billed to</th><th>Due</th><th>Status</th><th class="num">Total</th><th class="num">Balance</th></tr></thead>
+    <tbody>
+      <tr v-for="i in items" :key="i.invoiceId" class="click" :class="{ sel: detail?.invoiceId === i.invoiceId }" @click="select(i.invoiceId)">
+        <td>{{ i.memberName }}</td>
+        <td>{{ fmtDate(i.dueOn) }}</td>
+        <td><span class="pennant" :class="i.status.toLowerCase()">{{ i.status }}</span></td>
+        <td class="num">{{ money(i.total) }}</td>
+        <td class="num">{{ money(i.balance) }}</td>
+      </tr>
+      <tr v-if="!loading && !items.length"><td colspan="5" class="empty">No invoices in this view.</td></tr>
+    </tbody>
+  </table>
+
+  <section class="detail" v-if="detail">
+    <h2>{{ detail.memberName }}, issued {{ fmtDate(detail.issuedOn) }} <span class="pennant" :class="detail.status.toLowerCase()">{{ detail.status }}</span></h2>
+    <p class="err" v-if="detail.status === 'Void'">Void{{ detail.voidReason ? ': ' + detail.voidReason : '' }}</p>
+    <table class="slim">
+      <tr v-for="l in detail.lines"><td>{{ l.description }}</td><td class="num">{{ l.amount < 0 ? '−' + money(-l.amount) : money(l.amount) }}</td></tr>
+      <tr v-for="p in detail.payments" class="paid"><td>Paid {{ fmtDate(p.paidOn) }} by {{ p.method }} {{ p.reference }}</td><td class="num">−{{ money(p.amount) }}</td></tr>
+      <tr class="total"><td>Balance</td><td class="num">{{ money(detail.balance) }}</td></tr>
+    </table>
+
+    <form class="pay" v-if="canPay()" @submit.prevent="pay()">
+      <input type="date" v-model="payment.paidOn" required>
+      <input type="number" step="0.01" min="0.01" :max="detail.balance" v-model.number="payment.amount" required>
+      <select v-model="payment.method"><option>Bacs</option><option>Cash</option><option>Cheque</option><option>Card</option></select>
+      <input v-model="payment.reference" placeholder="Reference">
+      <button class="primary" :disabled="busy">Record payment</button>
+    </form>
+
+    <div class="pay" v-if="canAdjust() && !hasDiscount() && discounts.length">
+      <select v-model="discountId">
+        <option value="">Apply a discount...</option>
+        <option v-for="d in discounts" :value="d.discountCategoryId">{{ d.name }} ({{ d.kind === 'Percent' ? d.amount + '%' : money(d.amount) }})</option>
+      </select>
+      <button :disabled="busy || !discountId" @click="applyDiscount()">Apply discount</button>
+    </div>
+    <p class="actions" v-if="canAdjust() && hasDiscount()"><button class="small" :disabled="busy" @click="removeDiscount()">Remove discount</button></p>
+
+    <div v-if="canVoid()">
+      <p class="actions" v-if="!voiding"><button class="small" @click="voiding = true">Void this invoice</button></p>
+      <form class="pay" v-else @submit.prevent="voidInvoice()">
+        <input v-model="voidReason" placeholder="Reason for voiding" maxlength="200" required>
+        <button class="primary" :disabled="busy">Void invoice</button>
+        <button type="button" @click="voiding = false">Cancel</button>
+      </form>
+      <p class="hint" v-if="voiding">Voiding removes any pending memberships and storage spaces on this invoice. Nothing has been paid on it.</p>
+    </div>
+    <p class="err" v-if="error">{{ error }}</p>
+  </section>
+</template>
+
+<template id="households-tpl">
+  <header class="bar">
+    <h1>Families <small>{{ total }}</small></h1>
+    <a class="btn primary" href="#/households/new">Add family</a>
+  </header>
+  <div class="filters">
+    <input type="search" v-model.lazy="search" @change="page = 1; load()" placeholder="Search family name or postcode">
+  </div>
+  <table>
+    <thead><tr><th>Family</th><th>Address</th><th class="num">Members</th></tr></thead>
+    <tbody>
+      <tr v-for="h in items" :key="h.householdId" class="click" @click="open(h.householdId)">
+        <td>{{ h.name }}</td>
+        <td>{{ h.address || '–' }}</td>
+        <td class="num">{{ h.memberCount }}</td>
+      </tr>
+      <tr v-if="!loading && !items.length"><td colspan="3" class="empty">No families yet. Add one, then put its members in it.</td></tr>
+    </tbody>
+  </table>
+  <div class="pager" v-if="total > pageSize">
+    <button :disabled="page <= 1" @click="page--; load()">Previous</button>
+    <span>Page {{ page }} of {{ Math.ceil(total / pageSize) }}</span>
+    <button :disabled="page * pageSize >= total" @click="page++; load()">Next</button>
+  </div>
+</template>
+
+<template id="household-edit-tpl">
+  <header class="bar"><h1>{{ isNew ? 'New family' : savedName }}</h1></header>
+  <form class="grid" @submit.prevent="save()">
+    <label class="wide">Family name <input v-model="name" required maxlength="100" placeholder="e.g. Ainsley family"></label>
+    <div class="wide actions">
+      <button class="primary" :disabled="busy">Save changes</button>
+      <a class="btn" href="#/households">Back to families</a>
+    </div>
+  </form>
+  <p class="err section" v-if="error">{{ error }}</p>
+
+  <section class="section" v-if="!isNew">
+    <h2>Members</h2>
+    <p class="hint">The lead member is invoiced for the whole family and receives one invoice for the family membership.</p>
+    <table>
+      <thead><tr><th>Name</th><th>Membership</th><th>Status</th><th>Role</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="m in members" :key="m.memberId">
+          <td><a :href="'#/as/' + m.memberId + '/me'">{{ m.name }}</a></td>
+          <td>{{ m.membershipType ?? '–' }}</td>
+          <td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status }}</span></td>
+          <td>
+            <strong v-if="m.isBillingContact">Lead member</strong>
+            <button class="small" v-else @click="setLead(m.memberId)">Make lead member</button>
+          </td>
+          <td class="num"><button class="small" @click="removeMember(m.memberId)">Remove</button></td>
+        </tr>
+        <tr v-if="!members.length"><td colspan="5" class="empty">No members yet. Search below to add people.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="section">Address</h2>
+    <p class="err" v-if="mismatch">Members of this family have different addresses. Save an address below to give everyone the same one.</p>
+    <p class="hint" v-if="outsiders().length">Also lives here, outside this family: {{ outsiders().join(', ') }}. Correcting this address changes it for them too.</p>
+    <p class="hint" v-if="!members.length">Add members first, then set the family's address.</p>
+    <form class="grid" v-if="members.length" @submit.prevent="saveAddress()">
+      <label class="wide">Address line 1 <input v-model="addr.line1" required maxlength="150"></label>
+      <label class="wide">Address line 2 <input v-model="addr.line2" maxlength="150"></label>
+      <label>Town or city <input v-model="addr.city" maxlength="80"></label>
+      <label>Postcode <input v-model="addr.postcode" maxlength="12"></label>
+      <div class="wide actions"><button class="primary" :disabled="busy">Save address</button></div>
+    </form>
+
+    <h2 class="section">Add a member</h2>
+    <form class="filters" @submit.prevent="findMembers()">
+      <input type="search" v-model="search" placeholder="Search active members who are not in a family">
+      <button>Search</button>
+    </form>
+    <table v-if="candidates.length">
+      <tbody>
+        <tr v-for="c in candidates" :key="c.memberId">
+          <td>{{ c.lastName }}, {{ c.firstName }}<br>
+            <span class="hint" v-if="differs(c)">Lives at {{ c.addressLine1 }}. Adding them moves them to the family's address.</span>
+            <span class="hint" v-else-if="c.addressLine1">{{ c.addressLine1 }}</span>
+          </td>
+          <td>{{ c.email }}</td>
+          <td class="num"><button class="small primary" @click="addMember(c)">Add to family</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="hint" v-else-if="searched">No active members outside a family match that search.</p>
+
+    <p class="section" v-if="!members.length"><button class="small" @click="removeFamily()">Delete family</button></p>
+  </section>
+</template>
+
+<template id="renewals-tpl">
+  <header class="bar">
+    <h1>Renewals</h1>
+    <button @click="showNew = !showNew">{{ showNew ? 'Cancel new season' : 'New season' }}</button>
+  </header>
+
+  <form class="grid card" v-if="showNew" @submit.prevent="createSeason()">
+    <label>Season name <input v-model="form.name" required maxlength="30"></label>
+    <label>Renewals open on <input type="date" v-model="form.renewalOpensOn"></label>
+    <label>Starts on <input type="date" v-model="form.startsOn" required></label>
+    <label>Ends on <input type="date" v-model="form.endsOn" required></label>
+    <div class="wide actions"><button class="primary" :disabled="busy">Create season</button></div>
+  </form>
+
+  <div class="filters" v-if="seasons.length">
+    <label class="inline">Renew into
+      <select v-model.number="seasonId" @change="preview()">
+        <option v-for="s in seasons" :value="s.seasonId">{{ s.name }} ({{ s.membershipCount }} memberships)</option>
+      </select>
+    </label>
+  </div>
+  <p class="empty" v-else>No seasons yet. Create the first season to start.</p>
+
+  <p class="err" v-if="error">{{ error }}</p>
+  <p class="ok" v-if="result">Created {{ result.invoices }} invoice{{ result.invoices === 1 ? '' : 's' }} covering {{ result.memberships }} memberships, {{ money(result.total) }} in total. They become active when the invoice is paid.</p>
+
+  <section v-if="plan">
+    <p class="hint" v-if="plan.lines.length">
+      {{ plan.lines.length }} invoice{{ plan.lines.length === 1 ? '' : 's' }} for {{ membershipCount() }} memberships, {{ money(plan.total) }} to pay in total.
+    </p>
+    <table v-if="plan.lines.length">
+      <thead><tr><th>Who</th><th>Billed to</th><th>Type</th><th class="num">People</th><th class="num">Fee</th><th class="num">Boat storage</th><th>Discount</th><th class="num">To pay</th></tr></thead>
+      <tbody>
+        <tr v-for="l in plan.lines">
+          <td>{{ l.name }} <span class="pennant" :class="l.kind.toLowerCase()">{{ l.kind }}</span></td>
+          <td>{{ l.billTo }}</td>
+          <td>{{ l.typeName }}</td>
+          <td class="num">{{ l.memberCount }}</td>
+          <td class="num">{{ money(l.fee) }}</td>
+          <td class="num">{{ l.storage > 0 ? money(l.storage) : '' }}<span class="hint" v-if="l.boatCount"> ({{ l.boatCount }} boat{{ l.boatCount === 1 ? '' : 's' }})</span></td>
+          <td>
+            <select v-if="discounts.length" v-model.number="picks[l.billToMemberId]" @change="changed()">
+              <option :value="0">None</option>
+              <option v-for="d in discounts" :value="d.discountCategoryId">{{ d.name }}</option>
+            </select>
+            <span class="hint" v-if="l.discount > 0">−{{ money(l.discount) }}</span>
+          </td>
+          <td class="num">{{ money(l.net) }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="actions section" v-if="plan.lines.length">
+      <button class="primary" :disabled="busy" @click="run()">Create invoices for {{ plan.seasonName }}</button>
+    </p>
+
+    <div class="section" v-if="plan.skipped.length">
+      <h2>Needs attention</h2>
+      <p class="hint">These people are left out of the run. Fix the cause, then preview again.</p>
+      <table>
+        <tbody><tr v-for="s in plan.skipped"><td>{{ s.name }}</td><td>{{ s.reason }}</td></tr></tbody>
+      </table>
+    </div>
+
+    <p class="empty" v-if="!plan.lines.length && !plan.skipped.length && !loading">
+      Every active member already has a {{ plan.seasonName }} membership. Create the next season to renew again.
+    </p>
+  </section>
+</template>
+
+<template id="discounts-tpl">
+  <header class="bar">
+    <h1>Discounts</h1>
+    <button class="primary" @click="startNew()">Add discount</button>
+  </header>
+  <p class="hint">Discount categories are picked per invoice, on the renewals screen or on an existing invoice. For example "One work party" or "Two work parties".</p>
+  <table>
+    <thead><tr><th>Name</th><th>Reduces the invoice by</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      <tr v-for="d in items" :key="d.discountCategoryId">
+        <td>{{ d.name }}</td>
+        <td>{{ d.kind === 'Percent' ? d.amount + '%' : money(d.amount) }}</td>
+        <td><span class="pennant" :class="d.isActive ? 'active' : 'lapsed'">{{ d.isActive ? 'Active' : 'Retired' }}</span></td>
+        <td class="num"><button class="small" @click="edit(d)">Edit</button></td>
+      </tr>
+      <tr v-if="!items.length"><td colspan="4" class="empty">No discounts yet.</td></tr>
+    </tbody>
+  </table>
+  <form class="grid card section" v-if="editing" @submit.prevent="save()">
+    <label class="wide">Name <input v-model="form.name" required maxlength="60"></label>
+    <label>Type
+      <select v-model="form.kind"><option value="Fixed">Fixed amount (£)</option><option value="Percent">Percentage of the invoice</option></select>
+    </label>
+    <label>{{ form.kind === 'Percent' ? 'Percent off' : 'Amount off (£)' }}
+      <input type="number" step="0.01" min="0.01" :max="form.kind === 'Percent' ? 100 : null" v-model.number="form.amount" required>
+    </label>
+    <label class="check wide"><input type="checkbox" v-model="form.isActive"> Available to choose</label>
+    <p class="err wide" v-if="error">{{ error }}</p>
+    <div class="wide actions">
+      <button class="primary" :disabled="busy">Save discount</button>
+      <button type="button" @click="editing = false">Cancel</button>
+    </div>
+  </form>
+  <p class="err" v-if="error && !editing">{{ error }}</p>
+</template>
+
+<template id="boats-tpl">
+  <header class="bar">
+    <h1>Boats <small>{{ total }}</small></h1>
+    <button class="primary" v-if="can('Admin', 'Secretary')" @click="startNew()">Add boat</button>
+  </header>
+  <div class="filters">
+    <input type="search" v-model.lazy="search" @change="page = 1; load()" placeholder="Search boat, sail number or owner">
+  </div>
+  <table>
+    <thead><tr><th>Boat</th><th>Type</th><th>Owner</th><th>Insurance</th><th class="num">Storage</th><th></th></tr></thead>
+    <tbody>
+      <tr v-for="b in items" :key="b.boatId">
+        <td>{{ b.name }} <span class="hint">{{ b.sailNumber }} {{ b.boatClass }}</span></td>
+        <td>{{ b.boatTypeName }}<span class="pennant resigned" v-if="!b.boatTypeName">Set type</span></td>
+        <td>{{ b.ownerName }}</td>
+        <td>{{ b.insurerName }} <span class="hint">{{ b.insurancePolicyNumber }}</span><br>
+          <span v-if="b.insuranceExpiresOn">to {{ fmtDate(b.insuranceExpiresOn) }}</span>
+          <span class="pennant resigned" v-if="insuranceNote(b)">{{ insuranceNote(b) }}</span>
+          <span class="pennant resigned" v-if="!b.insuranceExpiresOn">No insurance</span></td>
+        <td class="num">{{ b.storageFee == null ? '' : money(b.storageFee) }}</td>
+        <td class="num"><button class="small" v-if="can('Admin', 'Secretary')" @click="edit(b)">Edit</button></td>
+      </tr>
+      <tr v-if="!loading && !items.length"><td colspan="6" class="empty">No boats found.</td></tr>
+    </tbody>
+  </table>
+  <form class="grid card section" v-if="editing" @submit.prevent="save()">
+    <label class="wide">Boat name <input v-model="form.name" required maxlength="80"></label>
+    <label>Boat type
+      <select v-model="form.boatTypeId" required>
+        <option value="">Choose...</option>
+        <option v-for="t in boatTypes.filter(t => t.isActive || t.boatTypeId === form.boatTypeId)" :value="t.boatTypeId">{{ t.name }}</option>
+      </select>
+    </label>
+    <span class="hint" v-if="typeFee() != null">Storage fee {{ money(typeFee()) }} a year, added to the owner's invoice.</span>
+    <label>Sail number <input v-model="form.sailNumber" maxlength="20"></label>
+    <label>Class <input v-model="form.boatClass" maxlength="60"></label>
+    <fieldset class="wide addr">
+      <legend>Insurance for this boat</legend>
+      <div class="grid">
+        <label>Insurer <input v-model="form.insurerName" maxlength="80"></label>
+        <label>Policy number <input v-model="form.insurancePolicyNumber" maxlength="40"></label>
+        <label>Expires on <input type="date" v-model="form.insuranceExpiresOn"></label>
+      </div>
+    </fieldset>
+    <div class="wide">
+      <p><strong>Owner:</strong> {{ form.ownerName || 'not chosen' }}</p>
+      <div class="filters">
+        <input type="search" v-model="ownerSearch" @keydown.enter.prevent="findOwners()" placeholder="Search for the owner">
+        <button type="button" @click="findOwners()">Search</button>
+      </div>
+      <table v-if="owners.length"><tbody>
+        <tr v-for="m in owners" :key="m.memberId"><td>{{ m.lastName }}, {{ m.firstName }}</td><td class="num"><button type="button" class="small" @click="chooseOwner(m)">Choose</button></td></tr>
+      </tbody></table>
+    </div>
+    <p class="err wide" v-if="error">{{ error }}</p>
+    <div class="wide actions">
+      <button class="primary" :disabled="busy">Save boat</button>
+      <button type="button" @click="editing = false">Cancel</button>
+      <button type="button" class="small" v-if="form.boatId" @click="remove()">Delete boat</button>
+    </div>
+  </form>
+</template>
+
+<template id="storage-tpl">
+  <header class="bar"><h1>Boat storage</h1></header>
+  <div class="filters" v-if="seasons.length">
+    <label class="inline">Season
+      <select v-model.number="seasonId" @change="picking = null; load()">
+        <option v-for="s in seasons" :value="s.seasonId">{{ s.name }}</option>
+      </select>
+    </label>
+    <span class="hint">{{ taken() }} of {{ spaces.length }} spaces allocated</span>
+  </div>
+  <p class="empty" v-else>No seasons yet. Create a season on the Renewals screen first.</p>
+  <p class="err" v-if="error">{{ error }}</p>
+  <table v-if="seasons.length">
+    <thead><tr><th>Space</th><th>Area</th><th>Boat</th><th>Owner</th><th></th></tr></thead>
+    <tbody>
+      <tr v-for="s in spaces" :key="s.storageSpaceId" :class="{ sel: picking?.storageSpaceId === s.storageSpaceId }">
+        <td>{{ s.code }}</td><td>{{ s.area }}</td>
+        <td>{{ s.boatName }}</td><td>{{ s.ownerName }}</td>
+        <td class="num">
+          <button class="small" v-if="!s.allocationId" @click="startPick(s)">Allocate</button>
+          <button class="small" v-else @click="release(s)">Release</button>
+        </td>
+      </tr>
+      <tr v-if="!spaces.length"><td colspan="5" class="empty">No storage spaces yet.</td></tr>
+    </tbody>
+  </table>
+  <section class="card section" v-if="picking">
+    <h2>Allocate {{ picking.code }} for {{ seasonName() }}</h2>
+    <p class="hint">This records where the boat is kept. Storage fees are charged by boat type, not by space.</p>
+    <div class="filters">
+      <input type="search" v-model="boatSearch" @keydown.enter.prevent="findBoats()" placeholder="Search boat, sail number or owner">
+      <button @click="findBoats()">Search</button>
+      <button @click="picking = null">Cancel</button>
+    </div>
+    <table v-if="boats.length"><tbody>
+      <tr v-for="b in boats" :key="b.boatId"><td>{{ b.name }} {{ b.sailNumber }}</td><td>{{ b.ownerName }}</td><td class="num"><button class="small" @click="allocate(b)">Allocate</button></td></tr>
+    </tbody></table>
+    <p class="hint" v-else-if="boatSearched">No boats match.</p>
+  </section>
+  <section class="card section" v-if="can('Admin', 'Secretary')">
+    <h2>Add a space</h2>
+    <form class="grid" @submit.prevent="addSpace()">
+      <label>Code <input v-model="space.code" required maxlength="20"></label>
+      <label>Area <input v-model="space.area" maxlength="40"></label>
+      <div class="actions"><button class="primary" :disabled="busy">Add space</button></div>
+    </form>
+  </section>
+</template>
+
+<template id="events-tpl">
+  <header class="bar">
+    <h1>Events calendar</h1>
+    <div>
+      <a href="#/event-types">Event types</a>
+      <button @click="showNew ? showNew = false : openNew()">{{ showNew ? 'Close' : 'Schedule an event' }}</button>
+    </div>
+  </header>
+  <p class="err" v-if="error">{{ error }}</p>
+
+  <form class="grid card" v-if="showNew" @submit.prevent="schedule()">
+    <label>Event type
+      <select v-model="form.eventTypeId" required @change="typeChanged()">
+        <option v-for="t in types" :key="t.eventTypeId" :value="t.eventTypeId">{{ t.name }}</option>
+      </select>
+    </label>
+    <label>Title <input v-model="form.title" required maxlength="100" @input="titleEdited = true"></label>
+    <label>Date <input type="date" v-model="form.date" required></label>
+    <label>Start time <input type="time" v-model="form.startTime"></label>
+    <label>Repeat weekly until <input type="date" v-model="form.repeatUntil" :min="form.date"></label>
+    <label class="wide">Notes <input v-model="form.notes" maxlength="500"></label>
+    <p class="hint wide">
+      <span v-if="typeDuties().length">Duties added from the event type: {{ typeDuties().map(d => d.role + ' × ' + d.requiredCount).join(', ') }}. You can change them on the event afterwards.</span>
+      <span v-else>This event type has no default duties. You can add duties to the event afterwards.</span>
+    </p>
+    <div class="wide actions"><button class="primary" :disabled="busy || !form.eventTypeId">Schedule</button></div>
+  </form>
+
+  <div class="cal-nav">
+    <button @click="shiftMonth(-1)" aria-label="Previous month">&larr;</button>
+    <strong>{{ monthLabel() }}</strong>
+    <button @click="shiftMonth(1)" aria-label="Next month">&rarr;</button>
+    <button class="small" @click="thisMonth()">Today</button>
+  </div>
+  <div class="cal">
+    <div class="cal-head" v-for="n in weekdayNames" :key="n">{{ n }}</div>
+    <div class="cal-day" v-for="c in cells()" :key="c.iso" :class="{ out: !c.inMonth, today: c.today }">
+      <div class="cal-num">
+        <span>{{ c.day }}</span>
+        <button class="cal-add" @click="openNew(c.iso)" :aria-label="'Schedule an event on ' + c.iso" title="Schedule an event">+</button>
+      </div>
+      <button class="cal-event" v-for="e in c.events" :key="e.clubEventId"
+              :class="{ sel: e.clubEventId === selectedId, short: needed(e) > 0 }" @click="select(e)">
+        <span v-if="e.startTime">{{ e.startTime }} </span>{{ e.title }}
+        <span class="cal-need" v-if="needed(e) > 0">{{ needed(e) }} needed</span>
+      </button>
+    </div>
+  </div>
+
+  <section class="card wide-card" v-if="selected">
+    <div class="bar">
+      <h2>{{ selected.title }}</h2>
+      <div>
+        <button class="small" @click="startEdit()">Edit event</button>
+        <button class="small" @click="deleteEvent()">Delete event</button>
+        <button class="small" @click="closeEvent()">Close</button>
+      </div>
+    </div>
+    <p class="hint">{{ fmtDay(selected.date) }}<span v-if="selected.startTime">, {{ selected.startTime }}</span> &middot; {{ selected.eventTypeName }}<span v-if="selected.notes"> &middot; {{ selected.notes }}</span></p>
+
+    <form class="grid" v-if="editing" @submit.prevent="saveEdit()">
+      <label>Title <input v-model="edit.title" required maxlength="100"></label>
+      <label>Date <input type="date" v-model="edit.date" required></label>
+      <label>Start time <input type="time" v-model="edit.startTime"></label>
+      <label class="wide">Notes <input v-model="edit.notes" maxlength="500"></label>
+      <div class="wide actions"><button class="primary">Save</button> <button type="button" @click="editing = false">Cancel</button></div>
+    </form>
+
+    <h3>Duties for this event</h3>
+    <p class="hint">Changes here apply to this event only. The event type's defaults are not changed.</p>
+    <table>
+      <thead><tr><th>Duty</th><th>People needed</th><th>Who</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="d in selected.duties" :key="d.dutySlotId">
+          <td>{{ d.role }}<br><span class="hint" v-if="d.notes">{{ d.notes }}</span></td>
+          <td>
+            <input type="number" class="count" min="1" max="20" :value="d.requiredCount" @change="setCount(d, $event.target.value)" :aria-label="'People needed for ' + d.role">
+            <span class="pennant resigned" v-if="dutyNeeded(d) > 0">{{ dutyNeeded(d) }} needed</span>
+          </td>
+          <td>
+            <div v-for="a in d.assignments" :key="a.memberId" class="who-row">
+              {{ a.name }}
+              <span class="pennant" :class="a.status.toLowerCase()">{{ statusText(a.status) }}</span>
+              <select :value="a.status" @change="setStatus(d, a, $event.target.value)">
+                <option value="Assigned">Assigned</option><option value="Offered">Offered for cover</option>
+                <option value="Completed">Completed</option><option value="NoShow">No show</option>
+              </select>
+              <button class="small" @click="unassign(d, a)">Remove</button>
+            </div>
+            <div v-if="assigning === d.dutySlotId">
+              <div class="filters">
+                <input type="search" v-model="memberSearch" @keydown.enter.prevent="findMembers()" placeholder="Search for a member">
+                <button @click="findMembers()">Search</button>
+                <button @click="assigning = null">Cancel</button>
+              </div>
+              <table v-if="memberResults.length"><tbody>
+                <tr v-for="m in memberResults" :key="m.memberId"><td>{{ m.lastName }}, {{ m.firstName }}</td><td class="num"><button class="small" @click="assign(m)">Assign</button></td></tr>
+              </tbody></table>
+            </div>
+          </td>
+          <td class="num">
+            <button class="small" @click="startAssign(d)">Assign</button>
+            <button class="small" @click="removeDuty(d)">Remove duty</button>
+          </td>
+        </tr>
+        <tr v-if="!selected.duties.length"><td colspan="4" class="empty">No duties for this event.</td></tr>
+      </tbody>
+    </table>
+    <form class="filters" @submit.prevent="addDuty()">
+      <input v-model="newDuty.role" required maxlength="40" placeholder="Add a duty, e.g. Race officer" aria-label="Duty">
+      <label class="inline">People <input type="number" class="count" min="1" max="20" v-model.number="newDuty.requiredCount" required></label>
+      <input v-model="newDuty.notes" maxlength="200" placeholder="Notes (optional)" aria-label="Notes">
+      <button class="primary">Add duty</button>
+    </form>
+  </section>
+</template>
+
+<template id="event-types-tpl">
+  <header class="bar">
+    <h1>Event types</h1>
+    <div><a href="#/duties">Calendar</a> <button @click="startNew()">Add an event type</button></div>
+  </header>
+  <p class="hint">Each event type lists the duties its events usually need. When you schedule an event, those duties are added to it. Changing a type later does not change events already scheduled.</p>
+  <p class="err" v-if="error">{{ error }}</p>
+
+  <form class="grid card" v-if="form" @submit.prevent="save()">
+    <label>Name <input v-model="form.name" required maxlength="60"></label>
+    <label>Description <input v-model="form.description" maxlength="200"></label>
+    <label class="check"><input type="checkbox" v-model="form.isActive"> Available when scheduling</label>
+    <div class="wide">
+      <strong>Default duties</strong>
+      <div class="who-row" v-for="(d, i) in form.duties" :key="i">
+        <input v-model="d.role" required maxlength="40" placeholder="Duty" aria-label="Duty">
+        <input type="number" class="count" min="1" max="20" v-model.number="d.requiredCount" required aria-label="People needed">
+        <input v-model="d.notes" maxlength="200" placeholder="Notes (optional)" aria-label="Notes">
+        <button type="button" class="small" @click="removeDuty(i)">Remove</button>
+      </div>
+      <button type="button" class="small" @click="addDuty()">Add a duty</button>
+    </div>
+    <p class="err wide" v-if="error">{{ error }}</p>
+    <div class="wide actions"><button class="primary" :disabled="busy">Save</button> <button type="button" @click="form = null">Cancel</button></div>
+  </form>
+
+  <table>
+    <thead><tr><th>Event type</th><th>Default duties</th><th>Events</th><th></th></tr></thead>
+    <tbody>
+      <tr v-for="t in types" :key="t.eventTypeId">
+        <td>{{ t.name }} <span class="pennant resigned" v-if="!t.isActive">Inactive</span><br><span class="hint" v-if="t.description">{{ t.description }}</span></td>
+        <td>{{ summary(t) }}</td>
+        <td class="num">{{ t.eventCount }}</td>
+        <td class="num"><button class="small" @click="startEdit(t)">Edit</button> <button class="small" @click="remove(t)">Delete</button></td>
+      </tr>
+      <tr v-if="!types.length"><td colspan="4" class="empty">No event types yet.</td></tr>
+    </tbody>
+  </table>
+</template>
+
+<template id="me-tpl">
+  <header class="bar"><h1>{{ store.actAs ? 'Member details' : 'My details' }}</h1></header>
+  <section class="card" v-if="store.actAs">
+    <member-record :id="String(store.actAs)"></member-record>
+  </section>
+  <p class="err" v-if="error && !p">{{ error }}</p>
+  <div v-if="p">
+    <section class="card" v-if="!store.actAs">
+      <h2>{{ p.firstName }} {{ p.lastName }}</h2>
+      <p class="hint">Member since {{ fmtDate(p.joinedOn) }}{{ p.familyName ? '. Family: ' + p.familyName + (p.isLeadMember ? ' (you are the lead member)' : '') : '' }}</p>
+      <p v-if="p.email">Email: {{ p.email }}</p>
+      <p v-if="p.address">Address: {{ addrText(p.address) }}</p>
+      <p class="hint" v-if="!store.actAs">To change your name, email or address, ask the membership secretary.</p>
+    </section>
+
+    <section class="card" v-if="p.memberships.length">
+      <h2>Memberships</h2>
+      <table class="slim">
+        <tr v-for="m in p.memberships"><td>{{ m.season }}</td><td>{{ m.type }}</td><td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status }}</span></td></tr>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>{{ store.actAs ? 'Boats' : 'My boats' }}</h2>
+      <table class="slim" v-if="p.boats.length">
+        <tr v-for="b in p.boats" :key="b.boatId">
+          <td>{{ b.name }} {{ b.sailNumber }}<br><span class="hint">{{ b.boatTypeName ?? 'No type set' }} {{ b.boatClass }}{{ b.storageFee != null ? ', storage ' + money(b.storageFee) + ' a year' : '' }}</span></td>
+          <td>{{ b.storageSpace ? 'Space ' + b.storageSpace : '' }}</td>
+          <td>{{ b.insurerName }} {{ b.insurancePolicyNumber }}<br>{{ b.insuranceExpiresOn ? 'Insured to ' + fmtDate(b.insuranceExpiresOn) : 'No insurance recorded' }}</td>
+          <td class="num"><button class="small" @click="editBoat(b)">Edit</button></td>
+        </tr>
+      </table>
+      <p class="hint" v-else>No boats yet.</p>
+      <p class="actions"><button class="small" @click="startAddBoat()">Add a boat</button></p>
+
+      <form class="grid" v-if="boat" @submit.prevent="saveBoat()">
+        <label class="wide">Boat name <input v-model="boat.name" required maxlength="80"></label>
+        <label>Boat type
+          <select v-model.number="boat.boatTypeId" :disabled="boat.typeLocked" required>
+            <option value="">Choose...</option>
+            <option v-for="t in boatTypes" :value="t.boatTypeId">{{ t.name }}: {{ money(t.annualStorageFee) }} a year</option>
+          </select>
+        </label>
+        <span class="hint" v-if="boat.typeLocked">To change the type, contact the club.</span>
+        <span class="hint" v-else-if="boatFee() != null">{{ money(boatFee()) }} storage a year is added to the invoice.</span>
+        <label>Sail number <input v-model="boat.sailNumber" maxlength="20"></label>
+        <label>Class <input v-model="boat.boatClass" maxlength="60"></label>
+        <label>Insurer <input v-model="boat.insurerName" maxlength="80"></label>
+        <label>Policy number <input v-model="boat.insurancePolicyNumber" maxlength="40"></label>
+        <label>Insurance expires on <input type="date" v-model="boat.insuranceExpiresOn"></label>
+        <p class="err wide" v-if="boatError">{{ boatError }}</p>
+        <div class="wide actions">
+          <button class="primary" :disabled="busy">Save boat</button>
+          <button type="button" @click="boat = null">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <form class="grid card" v-if="!store.actAs" @submit.prevent="save()">
+      <h2 class="wide">Contact and emergency details</h2>
+      <label>Phone <input v-model="form.phone" maxlength="30"></label>
+      <span></span>
+      <label>Emergency contact <input v-model="form.emergencyContactName" maxlength="100"></label>
+      <label>Emergency phone <input v-model="form.emergencyContactPhone" maxlength="30"></label>
+      <label class="wide">Medical notes <textarea v-model="form.medicalNotes" rows="3" maxlength="1000"></textarea></label>
+      <p class="err wide" v-if="error">{{ error }}</p>
+      <div class="wide actions"><button class="primary" :disabled="busy">Save details</button></div>
+    </form>
+
+    <form class="grid card" v-if="!store.actAs" @submit.prevent="changePassword()">
+      <h2 class="wide">Change password</h2>
+      <label>Current password <input type="password" v-model="pw.current" autocomplete="current-password" required></label>
+      <label>New password <input type="password" v-model="pw.next" autocomplete="new-password" required minlength="10"></label>
+      <p class="err wide" v-if="pwError">{{ pwError }}</p>
+      <div class="wide actions"><button class="primary" :disabled="busy">Change password</button></div>
+    </form>
+  </div>
+</template>
+
+<template id="me-invoices-tpl">
+  <header class="bar"><h1>{{ store.actAs ? 'Invoices' : 'My invoices' }}</h1></header>
+  <p class="err" v-if="error">{{ error }}</p>
+  <table>
+    <thead><tr><th>Billed to</th><th>Due</th><th>Status</th><th class="num">Total</th><th class="num">Balance</th></tr></thead>
+    <tbody>
+      <tr v-for="i in items" :key="i.invoiceId" class="click" :class="{ sel: detail?.invoiceId === i.invoiceId }" @click="select(i.invoiceId)">
+        <td>{{ i.memberName }}</td><td>{{ fmtDate(i.dueOn) }}</td>
+        <td><span class="pennant" :class="i.status.toLowerCase()">{{ i.status }}</span></td>
+        <td class="num">{{ money(i.total) }}</td><td class="num">{{ money(i.balance) }}</td>
+      </tr>
+      <tr v-if="!loading && !items.length"><td colspan="5" class="empty">You have no invoices.</td></tr>
+    </tbody>
+  </table>
+  <section class="detail" v-if="detail">
+    <h2>Invoice issued {{ fmtDate(detail.issuedOn) }}</h2>
+    <table class="slim">
+      <tr v-for="l in detail.lines"><td>{{ l.description }}</td><td class="num">{{ l.amount < 0 ? '−' + money(-l.amount) : money(l.amount) }}</td></tr>
+      <tr v-for="p in detail.payments" class="paid"><td>Paid {{ fmtDate(p.paidOn) }}</td><td class="num">−{{ money(p.amount) }}</td></tr>
+      <tr class="total"><td>Balance</td><td class="num">{{ money(detail.balance) }}</td></tr>
+    </table>
+    <p class="hint" v-if="detail.balance > 0 && detail.status !== 'Void' && !store.actAs">To pay, please contact the club treasurer. Payments are recorded here once received.</p>
+    <p class="hint" v-if="store.actAs">Payments, discounts and voiding are on the Invoices screen.</p>
+  </section>
+</template>
+
+<template id="me-duties-tpl">
+  <header class="bar"><h1>{{ store.actAs ? 'Duties' : 'My duties' }}</h1></header>
+  <p class="err" v-if="error">{{ error }}</p>
+
+  <h2>My duties</h2>
+  <table>
+    <tbody>
+      <tr v-for="d in duties.mine" :key="d.dutySlotId">
+        <td>{{ fmtDay(d.date) }}</td>
+        <td>{{ d.eventTitle }}</td>
+        <td>{{ d.role }}<br><span class="hint" v-if="d.notes">{{ d.notes }}</span></td>
+        <td><span class="pennant" :class="(d.myStatus || '').toLowerCase()">{{ statusText(d.myStatus) }}</span></td>
+        <td class="num">
+          <button class="small" v-if="future(d) && d.myStatus === 'Assigned'" @click="offer(d)">Can't make it: offer</button>
+          <button class="small" v-if="future(d) && d.myStatus === 'Offered'" @click="takeBack(d)">Keep this duty</button>
+          <button class="small" v-if="future(d) && d.myStatus === 'Assigned'" @click="withdraw(d)">Drop out</button>
+        </td>
+      </tr>
+      <tr v-if="!duties.mine.length"><td class="empty">You have no duties coming up.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="section" v-if="duties.needCover.length">
+    <h2>Cover wanted</h2>
+    <p class="hint">Other members cannot make these duties. Taking one over makes it yours.</p>
+    <table><tbody>
+      <tr v-for="c in duties.needCover" :key="c.dutySlotId + '-' + c.fromMemberId">
+        <td>{{ fmtDay(c.date) }}</td><td>{{ c.eventTitle }}</td><td>{{ c.role }}</td><td>{{ c.fromName }}</td>
+        <td class="num"><button class="small" @click="take(c)">Take over</button></td>
+      </tr>
+    </tbody></table>
+  </div>
+
+  <div class="section">
+    <h2>Duties that need people</h2>
+    <table><tbody>
+      <tr v-for="d in duties.open" :key="d.dutySlotId">
+        <td>{{ fmtDay(d.date) }}</td><td>{{ d.eventTitle }}</td><td>{{ d.role }}</td><td>{{ d.filled }}/{{ d.required }}</td>
+        <td class="num"><button class="small" @click="signUp(d)">Sign up</button></td>
+      </tr>
+      <tr v-if="!duties.open.length"><td class="empty">Every duty is covered.</td></tr>
+    </tbody></table>
+  </div>
+</template>
+
+<template id="boat-types-tpl">
+  <header class="bar">
+    <h1>Boat types</h1>
+    <button class="primary" @click="startNew()">Add boat type</button>
+  </header>
+  <p class="hint">Every boat is charged its type's storage fee once a year, on the owner's invoice (the family lead's, for a family). A changed fee applies to invoices raised from then on.</p>
+  <table>
+    <thead><tr><th>Type</th><th class="num">Storage fee a year</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      <tr v-for="t in items" :key="t.boatTypeId">
+        <td>{{ t.name }}</td><td class="num">{{ money(t.annualStorageFee) }}</td>
+        <td><span class="pennant" :class="t.isActive ? 'active' : 'lapsed'">{{ t.isActive ? 'Active' : 'Retired' }}</span></td>
+        <td class="num"><button class="small" @click="edit(t)">Edit</button></td>
+      </tr>
+      <tr v-if="!items.length"><td colspan="4" class="empty">No boat types yet.</td></tr>
+    </tbody>
+  </table>
+  <form class="grid card section" v-if="editing" @submit.prevent="save()">
+    <label>Name <input v-model="form.name" required maxlength="40"></label>
+    <label>Storage fee a year (£) <input type="number" step="0.01" min="0" v-model.number="form.annualStorageFee" required></label>
+    <label class="check wide"><input type="checkbox" v-model="form.isActive"> Available to choose</label>
+    <p class="err wide" v-if="error">{{ error }}</p>
+    <div class="wide actions">
+      <button class="primary" :disabled="busy">Save boat type</button>
+      <button type="button" @click="editing = false">Cancel</button>
+    </div>
+  </form>
+</template>
+
+<template id="verify-tpl">
+  <div class="signup">
+    <h1>Confirming your email</h1>
+    <p v-if="busy">One moment...</p>
+    <div v-if="error">
+      <p class="err">{{ error }}</p>
+      <p><a href="#/login">Sign in</a> &middot; <a href="#/signup">Sign up again</a></p>
+    </div>
+  </div>
+</template>
+
+<template id="signup-tpl">
+  <div class="signup">
+    <h1>Join the club</h1>
+    <p class="hint">Already a member? <a href="#/login">Sign in</a></p>
+    <p v-if="loading">Loading...</p>
+    <p class="err" v-if="options && !options.open">{{ options.message }}</p>
+    <p class="err" v-if="error && !options">{{ error }}</p>
+
+    <div class="card" v-if="sentTo">
+      <h2>Check your email</h2>
+      <p>We have sent a confirmation link to <strong>{{ sentTo }}</strong>. Open it to finish joining. Your invoice is created when you confirm.</p>
+      <p class="hint">The link works for 48 hours. Nothing in your inbox? Check your junk folder.</p>
+      <p class="ok" v-if="resent">Sent again.</p>
+      <p class="err" v-if="error">{{ error }}</p>
+      <div class="actions"><button type="button" :disabled="busy" @click="resend()">Send the email again</button></div>
+    </div>
+
+    <form class="grid" v-if="options && options.open && !sentTo" @submit.prevent="submit()">
+      <h2 class="wide">About you</h2>
+      <label>First name <input v-model="form.firstName" required maxlength="80" autocomplete="given-name"></label>
+      <label>Last name <input v-model="form.lastName" required maxlength="80" autocomplete="family-name"></label>
+      <label>Email (your sign-in) <input type="email" v-model="form.email" required autocomplete="username"></label>
+      <label>Phone <input v-model="form.phone" required maxlength="30" autocomplete="tel"></label>
+      <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
+      <span></span>
+      <label class="wide">Address line 1 <input v-model="form.addressLine1" required maxlength="150" autocomplete="address-line1"></label>
+      <label class="wide">Address line 2 <input v-model="form.addressLine2" maxlength="150" autocomplete="address-line2"></label>
+      <label>Town or city <input v-model="form.city" required maxlength="80" autocomplete="address-level2"></label>
+      <label>Postcode <input v-model="form.postcode" required maxlength="12" autocomplete="postal-code"></label>
+      <label>Emergency contact <input v-model="form.emergencyContactName" maxlength="100"></label>
+      <label>Emergency phone <input v-model="form.emergencyContactPhone" maxlength="30"></label>
+
+      <h2 class="wide">Membership</h2>
+      <label class="wide">Membership type
+        <select v-model.number="form.membershipTypeId" required>
+          <option value="">Choose...</option>
+          <option v-for="t in options.membershipTypes" :value="t.membershipTypeId">{{ t.name }}: {{ money(t.annualFee) }} a year</option>
+        </select>
+      </label>
+      <p class="hint wide" v-if="chosen()">
+        <span v-if="chosen().isHousehold">You will be the lead member of the family and pay for it. The club adds the rest of your family.</span>
+        <span v-if="chosen().minAge || chosen().maxAge"> A date of birth is needed ({{ chosen().minAge ? 'from ' + chosen().minAge : '' }} {{ chosen().maxAge ? 'up to ' + chosen().maxAge : '' }}).</span>
+      </p>
+      <p class="hint wide">Membership runs to {{ fmtDate(options.seasonEnds) }}. For the rest of this year you pay the annual cost ÷ 365 × the days remaining.</p>
+
+      <h2 class="wide">Your boats</h2>
+      <p class="hint wide">Add any boats you will keep at the club. Each boat is charged its type's annual storage fee and needs its own insurance details.</p>
+      <fieldset class="wide addr" v-for="(b, i) in form.boats" :key="i">
+        <legend>Boat {{ i + 1 }}</legend>
+        <div class="grid">
+          <label>Boat name <input v-model="b.name" required maxlength="80"></label>
+          <label>Type
+            <select v-model.number="b.boatTypeId" required>
+              <option value="">Choose...</option>
+              <option v-for="t in options.boatTypes" :value="t.boatTypeId">{{ t.name }}: {{ money(t.annualStorageFee) }} a year</option>
+            </select>
+          </label>
+          <label>Sail number <input v-model="b.sailNumber" maxlength="20"></label>
+          <label>Class <input v-model="b.boatClass" maxlength="60"></label>
+          <label>Insurer <input v-model="b.insurerName" maxlength="80"></label>
+          <label>Policy number <input v-model="b.insurancePolicyNumber" maxlength="40"></label>
+          <label>Insurance expires on <input type="date" v-model="b.insuranceExpiresOn"></label>
+        </div>
+        <p class="actions"><button type="button" class="small" @click="removeBoat(i)">Remove this boat</button></p>
+      </fieldset>
+      <p class="wide actions"><button type="button" @click="addBoat()">Add a boat</button></p>
+
+      <h2 class="wide">Choose a password</h2>
+      <label>Password (at least 10 characters) <input type="password" v-model="form.password" required minlength="10" autocomplete="new-password"></label>
+      <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+
+      <section class="card wide" v-if="chosen()">
+        <h2>Your invoice</h2>
+        <table class="slim">
+          <tr>
+            <td>{{ chosen().name }} membership<span v-if="chosen().daysToGo < 365" class="hint"><br>{{ money(chosen().annualFee) }} ÷ 365 × {{ chosen().daysToGo }} days to {{ fmtDate(options.seasonEnds) }}</span></td>
+            <td class="num">{{ money(chosen().feeToday) }}</td>
+          </tr>
+          <tr v-for="(b, i) in form.boats.filter(x => x.boatTypeId)" :key="i"><td>Boat storage: {{ b.name || 'your boat' }} ({{ boatTypeName(b) }})</td><td class="num">{{ money(boatFee(b)) }}</td></tr>
+          <tr class="total"><td>Total</td><td class="num">{{ money(total()) }}</td></tr>
+        </table>
+        <p class="hint">Your membership starts when this invoice is paid. You will see it as soon as you join.</p>
+      </section>
+
+      <p class="err wide" v-if="error">{{ error }}</p>
+      <div class="wide actions"><button class="primary" :disabled="busy">Continue</button></div>
+    </form>
+  </div>
+</template>
+
+<template id="me-family-tpl">
+  <header class="bar">
+    <h1>{{ store.actAs ? 'Family' : 'My family' }}</h1>
+    <button class="primary" v-if="family?.isLead" @click="startAdd()">Add a family member</button>
+  </header>
+  <p v-if="loading">Loading...</p>
+  <p class="err" v-if="error && !family">{{ error }}</p>
+  <p class="empty" v-if="family && !family.hasFamily">You are not part of a family membership. If you should be, please contact the club.</p>
+
+  <div v-if="family?.hasFamily">
+    <p class="hint">{{ family.name }}<span v-if="family.address">, living at {{ family.address }}</span>.
+      <span v-if="!family.isLead">Only the lead member can add family members.</span>
+      <span v-else>Everyone you add lives at your address and is covered by your family membership, so there is nothing extra to pay.</span></p>
+    <table>
+      <thead><tr><th>Name</th><th v-if="family.isLead">Date of birth</th><th>Membership</th></tr></thead>
+      <tbody>
+        <tr v-for="m in family.members" :key="m.memberId">
+          <td>{{ m.name }} <span class="pennant family" v-if="m.isLead">Lead</span></td>
+          <td v-if="family.isLead">{{ m.dateOfBirth ? fmtDate(m.dateOfBirth) : '' }}</td>
+          <td><span class="pennant" :class="(m.status || 'lapsed').toLowerCase()">{{ statusText(m.status) }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="hint">A membership shows Pending until the family's invoice is paid. Anyone not yet renewed this year is included at the next renewal.</p>
+
+    <form class="grid card section" v-if="adding" @submit.prevent="save()">
+      <h2 class="wide">Add a family member</h2>
+      <label>First name <input v-model="form.firstName" required maxlength="80"></label>
+      <label>Last name <input v-model="form.lastName" required maxlength="80"></label>
+      <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
+      <label>Phone <input v-model="form.phone" maxlength="30"></label>
+      <label class="wide">Email (optional) <input type="email" v-model="form.email"></label>
+      <label>Emergency contact <input v-model="form.emergencyContactName" maxlength="100"></label>
+      <label>Emergency phone <input v-model="form.emergencyContactPhone" maxlength="30"></label>
+      <label class="wide">Medical notes <textarea v-model="form.medicalNotes" rows="2" maxlength="1000"></textarea></label>
+      <p class="err wide" v-if="error">{{ error }}</p>
+      <div class="wide actions">
+        <button class="primary" :disabled="busy">Add to my family</button>
+        <button type="button" @click="adding = false">Cancel</button>
+      </div>
+    </form>
+  </div>
+</template>
+
+<template id="home-tpl">
+  <section class="hero">
+    <h1>Combs Sailing Club</h1>
+    <p class="tag">Combs sailing club in the High Peak</p>
+    <p>Set on a picturesque reservoir attracting sailors from far afield, with a warm, friendly, fun environment to enjoy sailing and paddling.</p>
+    <p class="hero-actions">
+      <a class="btn primary" href="#/signup">Join the club</a>
+      <a class="btn" href="#/login">Member sign in</a>
+    </p>
+  </section>
+  <div class="home-grid">
+    <div class="home-main">
+      <section class="cards">
+        <article class="card" v-for="c in cards" :key="c.title">
+          <h2>{{ c.title }}</h2>
+          <p>{{ c.text }}</p>
+          <p><a :href="c.href" target="_blank" rel="noopener">{{ c.label }}</a></p>
+        </article>
+      </section>
+      <section class="members-band">
+        <h2>Members</h2>
+        <p>Sign in to see your details, boats, invoices and duties, or sign up online to join the club.</p>
+        <p><a class="btn" href="#/login">Sign in</a> <a class="btn" href="#/signup">Join online</a></p>
+      </section>
+    </div>
+    <aside class="events-panel" aria-labelledby="coming-events">
+      <h2 id="coming-events">Coming events</h2>
+      <p class="hint" v-if="loading">Loading...</p>
+      <ul class="event-list" v-if="events.length">
+        <li v-for="e in events" :key="e.clubEventId">
+          <div class="event-date">{{ fmtDay(e.date) }}<span v-if="e.startTime">, {{ e.startTime }}</span></div>
+          <div class="event-title">{{ e.title }}</div>
+          <a class="pennant resigned duty-flag" v-if="e.unfilled > 0" href="#/me/duties"
+             :title="'Open my duties to help with ' + e.title">{{ e.unfilled }} {{ e.unfilled === 1 ? 'duty needs' : 'duties need' }} people</a>
+          <a class="pennant active duty-flag" v-else-if="e.onDuty" href="#/me/duties">You are on duty</a>
+        </li>
+      </ul>
+      <p class="hint" v-if="!loading && !events.length">No events are scheduled just now.</p>
+    </aside>
+  </div>
+</template>
+
+<script>
+  // Safety net: if the module graph fails to load (blocked CDN, syntax error) say so instead of showing a blank page.
+  setTimeout(function () {
+    var a = document.getElementById('app');
+    if (!window.__clubReady && a) {
+      a.removeAttribute('v-cloak');
+      a.innerHTML = '<p style="padding:2rem">The app did not start. Press F12 and check the Console tab for errors, and check that unpkg.com is reachable.</p>';
+    }
+  }, 5000);
+</script>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

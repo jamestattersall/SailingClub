@@ -1,0 +1,89 @@
+import { createRouter, createWebHashHistory } from 'vue-router';
+import { store, roleHas, homeFor } from './store.js';
+import { api } from './api.js';
+import { HomeView } from './views/home.js';
+import { LoginView } from './views/login.js';
+import { SignupView } from './views/signup.js';
+import { VerifyView } from './views/verify.js';
+import { MembersView } from './views/members.js';
+import { MemberEditView } from './views/memberEdit.js';
+import { HouseholdsView } from './views/households.js';
+import { HouseholdEditView } from './views/householdEdit.js';
+import { InvoicesView } from './views/invoices.js';
+import { RenewalsView } from './views/renewals.js';
+import { DiscountsView } from './views/discounts.js';
+import { BoatTypesView } from './views/boatTypes.js';
+import { BoatsView } from './views/boats.js';
+import { StorageView } from './views/storage.js';
+import { EventsView } from './views/events.js';
+import { EventTypesView } from './views/eventTypes.js';
+import { MeView } from './views/me.js';
+import { MeInvoicesView } from './views/meInvoices.js';
+import { MeDutiesView } from './views/meDuties.js';
+import { MeFamilyView } from './views/meFamily.js';
+
+const staff = ['Admin', 'Secretary'];
+const money = ['Admin', 'Treasurer'];
+const office = ['Admin', 'Secretary', 'Treasurer'];
+const member = ['Member'];
+const admin = ['Admin'];
+
+const NotFound = { template: '<p class="empty">Page not found. <a href="#/">Go to the start page</a></p>' };
+
+// meta.page is the name the menus use to highlight the current page; meta.roles who may open it (none = anyone);
+// meta.public pages use the club website layout; meta.acting pages are a member's own pages opened by an Admin (/as/{id}/...).
+const routes = [
+  { path: '/home', component: HomeView, meta: { page: 'home', public: true } },
+  { path: '/login', component: LoginView, meta: { page: 'login', public: true } },
+  { path: '/verify', component: VerifyView, props: r => ({ token: String(r.query.token ?? '') }), meta: { page: 'verify', public: true } },
+  { path: '/signup', component: SignupView, meta: { page: 'signup', public: true, guestOnly: true } },
+
+  { path: '/members', component: MembersView, meta: { page: 'members', roles: staff } },
+  { path: '/members/new', component: MemberEditView, props: { id: 'new' }, meta: { page: 'memberEdit', roles: staff } },
+  // There is no separate member record page any more: a member's own page (with the office fields on it) is the one place.
+  { path: '/members/:id(\\d+)', redirect: to => `/as/${to.params.id}/me` },
+  { path: '/households', component: HouseholdsView, meta: { page: 'households', roles: staff } },
+  { path: '/households/:id', component: HouseholdEditView, props: true, meta: { page: 'householdEdit', roles: staff } },
+  { path: '/invoices', component: InvoicesView, meta: { page: 'invoices', roles: money } },
+  { path: '/renewals', component: RenewalsView, meta: { page: 'renewals', roles: money } },
+  { path: '/discounts', component: DiscountsView, meta: { page: 'discounts', roles: money } },
+  { path: '/boat-types', component: BoatTypesView, meta: { page: 'boatTypes', roles: money } },
+  { path: '/boats', component: BoatsView, meta: { page: 'boats', roles: office } },
+  { path: '/storage', component: StorageView, meta: { page: 'storage', roles: office } },
+  { path: '/duties', component: EventsView, meta: { page: 'duties', roles: staff } },   // the events calendar (path kept for old bookmarks)
+  { path: '/event-types', component: EventTypesView, meta: { page: 'eventTypes', roles: staff } },
+
+  { path: '/me', component: MeView, meta: { page: 'me', roles: member } },
+  { path: '/me/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: member } },
+  { path: '/me/family', component: MeFamilyView, meta: { page: 'meFamily', roles: member } },
+  { path: '/me/duties', component: MeDutiesView, meta: { page: 'meDuties', roles: member } },
+
+  // An Admin or Secretary using a member's own pages on their behalf: the same screens, with portal calls made for that member.
+  // (Invoices are Admin only.)
+  { path: '/as/:id(\\d+)/me', component: MeView, meta: { page: 'me', roles: staff, acting: true } },
+  { path: '/as/:id(\\d+)/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: admin, acting: true } },
+  { path: '/as/:id(\\d+)/family', component: MeFamilyView, meta: { page: 'meFamily', roles: staff, acting: true } },
+  { path: '/as/:id(\\d+)/duties', component: MeDutiesView, meta: { page: 'meDuties', roles: staff, acting: true } },
+
+  { path: '/:pathMatch(.*)*', component: NotFound, meta: { page: 'notfound' } }
+];
+
+export const router = createRouter({ history: createWebHashHistory(), routes });
+
+function setActing(id) {
+  if (store.actAs === id) return;
+  store.actAs = id; store.actAsName = '';
+  if (id) api(`/members/${id}`).then(r => { if (store.actAs === id) store.actAsName = `${r.firstName} ${r.lastName}`; }).catch(() => {});
+}
+
+router.beforeEach(to => {
+  const home = homeFor(store.user).slice(1);
+  if (to.path === '/') return store.user ? home : '/home';
+  const { roles, guestOnly } = to.meta;
+  if (roles) {
+    if (!store.user) return '/login';
+    if (!roleHas(store.user, ...roles)) return home;
+  }
+  if (guestOnly && store.user) return home;   // already signed in
+  setActing(to.meta.acting ? Number(to.params.id) : null);
+});
