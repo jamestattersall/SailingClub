@@ -1,4 +1,4 @@
-import { homeFor } from './store.js';
+import { homeFor, roleHas } from './store.js';
 
 // The public menu follows the club's existing website. Pages that live there link to it; sign-in and joining are in this app.
 const SITE = 'https://www.combssailingclub.co.uk';
@@ -23,10 +23,8 @@ export function siteMenu(user) {
       ext('Paddling committee', '/paddling-committee/'), ext('Paddling and swimming FAQs', '/paddling-and-swimming-faqs/'),
       ext('Club paddleboards', '/club-paddleboards/')
     ] },
-    { label: 'Calendar', children: [ext('Calendar', '/calendar-2/'), ext('Duty swaps', '/duty-swaps/')] },
-    { label: 'Members', children: [...account, ext('News', '/posts/'), ext('Restricted content', '/guides-and-manuals/')] },
-    { ...ext('Weather', '/weather-at-combs-sailing-club/') },
-    { ...ext('Contact us', '/contact-us/') }
+    { ...ext('Contact us', '/contact-us/') },
+    ...(roleHas(user, 'Admin', 'Secretary', 'Treasurer') ? [{ label: 'Club office', href: homeFor(user) }] : [])
   ];
 }
 
