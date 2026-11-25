@@ -152,8 +152,11 @@ public class GoCardlessService(IOptions<GoCardlessOptions> options, IHttpClientF
 
     private async Task OnBillingRequestAsync(Event e)
     {
-        var row = await db.GoCardlessPayments.FirstOrDefaultAsync(p => p.BillingRequestId == e.Links.BillingRequest);
-        if (row is null) { log.LogInformation("Ignoring {Action} for unknown billing request {Id}", e.Action, e.Links.BillingRequest); return; }
+        var billingRequestId = e.Links.BillingRequest;
+        // Without an ID the lookup would match an attempt whose billing request was never created (BillingRequestId IS NULL).
+        if (string.IsNullOrEmpty(billingRequestId)) { log.LogInformation("Ignoring {Action} billing request event {EventId} with no ID", e.Action, e.Id); return; }
+        var row = await db.GoCardlessPayments.FirstOrDefaultAsync(p => p.BillingRequestId == billingRequestId);
+        if (row is null) { log.LogInformation("Ignoring {Action} for unknown billing request {Id}", e.Action, billingRequestId); return; }
 
         switch (e.Action)
         {
@@ -176,11 +179,22 @@ public class GoCardlessService(IOptions<GoCardlessOptions> options, IHttpClientF
     private async Task OnPaymentAsync(Event e)
     {
         var paymentId = e.Links.Payment;
+        // Without an ID the lookup below would match any attempt that has no payment yet (PaymentId IS NULL).
+        if (string.IsNullOrEmpty(paymentId)) { log.LogInformation("Ignoring {Action} payment event {EventId} with no payment ID", e.Action, e.Id); return; }
         var row = await db.GoCardlessPayments.FirstOrDefaultAsync(p => p.PaymentId == paymentId);
         if (row is null)
         {
             // A payment event arrived before (or without) the billing request's "fulfilled": find our row from the payment's metadata.
-            var payment = (await Client.Payments.GetAsync(paymentId)).Payment;
+            GoCardless.Resources.Payment payment;
+            try { payment = (await Client.Payments.GetAsync(paymentId)).Payment; }
+            catch (ApiException ex) when (ex.Code == 404)
+            {
+                // GoCardless does not know it: a dashboard "Send test webhook" (made-up IDs) or another account's payment.
+                // Answering 500 would make GoCardless retry it for days, so it is ignored instead. Other errors (network,
+                // GoCardless down) still throw, so the event is retried.
+                log.LogInformation("Ignoring {Action} for payment {PaymentId}: GoCardless does not know it", e.Action, paymentId);
+                return;
+            }
             if (payment.Metadata is not null && payment.Metadata.TryGetValue(RowKey, out var s) && int.TryParse(s, out var rowId))
                 row = await db.GoCardlessPayments.FirstOrDefaultAsync(p => p.GoCardlessPaymentId == rowId);
             if (row is null) { log.LogInformation("Ignoring {Action} for payment {PaymentId}, not one of ours", e.Action, paymentId); return; }
