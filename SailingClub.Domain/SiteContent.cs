@@ -1,0 +1,60 @@
+namespace SailingClub.Domain;
+
+/// <summary>Where a top-level menu sits on the public site. Sub-items follow their top-level menu.</summary>
+public enum MenuPlacement : byte { Top = 1, Left = 2 }
+
+/// <summary>What clicking a menu item does.</summary>
+public enum MenuItemKind : byte
+{
+    /// <summary>Nothing: it only opens its sub-menu.</summary>
+    None = 1,
+    /// <summary>Shows the item's own text as a page on the home page.</summary>
+    Page = 2,
+    /// <summary>Goes to a web address (another site, or a page of this app such as #/signup).</summary>
+    Url = 3,
+    /// <summary>Opens a document uploaded by an admin.</summary>
+    Document = 4
+}
+
+/// <summary>A public-site menu item. Items with no parent are the top-level menus; any item can have sub-items.</summary>
+public class SiteMenuItem
+{
+    public int SiteMenuItemId { get; set; }
+    public int? ParentId { get; set; }
+    public SiteMenuItem? Parent { get; set; }
+    public List<SiteMenuItem> Children { get; set; } = [];
+    public string Label { get; set; } = "";
+    /// <summary>Order among siblings, lowest first.</summary>
+    public int SortOrder { get; set; }
+    /// <summary>Only used on top-level items.</summary>
+    public MenuPlacement Placement { get; set; } = MenuPlacement.Top;
+    public bool IsVisible { get; set; } = true;
+    public MenuItemKind Kind { get; set; } = MenuItemKind.None;
+    public string? Url { get; set; }
+    public int? SiteDocumentId { get; set; }
+    public SiteDocument? Document { get; set; }
+    /// <summary>The page text (Kind = Page), in the site's simple formatting (headings, lists, bold, links). Never HTML.</summary>
+    public string? Content { get; set; }
+    /// <summary>At most one item: its page text is shown on the home page itself.</summary>
+    public bool ShowOnHomePage { get; set; }
+}
+
+/// <summary>A file an admin uploaded for the public site. The bytes live in <see cref="SiteDocumentFile"/> so lists stay light.</summary>
+public class SiteDocument
+{
+    public int SiteDocumentId { get; set; }
+    /// <summary>Used in the public link instead of the ID, so documents cannot be found by counting.</summary>
+    public Guid PublicId { get; set; }
+    public string Title { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long Size { get; set; }
+    public DateTime UploadedAt { get; set; } // UTC
+    public SiteDocumentFile File { get; set; } = null!;
+}
+
+public class SiteDocumentFile
+{
+    public int SiteDocumentId { get; set; }
+    public byte[] Data { get; set; } = [];
+}

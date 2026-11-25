@@ -7,8 +7,16 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SailingClub.Api;
 using SailingClub.Infrastructure;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Serilog replaces the built-in logging providers; sinks and levels come from the "Serilog" section of appsettings.
+// Existing ILogger<T> injections keep working unchanged.
+builder.Services.AddSerilog((services, lc) => lc
+    .ReadFrom.Configuration(builder.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext());
 
 builder.Services.AddDbContext<ClubDbContext>(o => o.UseSqlServer(
     builder.Configuration.GetConnectionString("Club"),
@@ -61,6 +69,13 @@ builder.Services.AddRateLimiter(o =>
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.AddScoped<Mailer>();
 builder.Services.AddScoped<RenewalService>();
+builder.Services.AddScoped<LoginInvites>();
+// "Choose your password" links (LoginInvites) carry a password-reset token; give people a few days to use them.
+builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = LoginInvites.LinkLife);
+// Online payments are off until GoCardless:AccessToken and GoCardless:WebhookSecret are set (in user-secrets, never appsettings).
+builder.Services.Configure<GoCardlessOptions>(builder.Configuration.GetSection("GoCardless"));
+builder.Services.AddHttpClient("GoCardless");
+builder.Services.AddScoped<GoCardlessService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers(o => o.Filters.Add<AntiforgeryFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -68,6 +83,8 @@ builder.Services.AddControllers(o => o.Filters.Add<AntiforgeryFilter>())
 var app = builder.Build();
 
 app.UseExceptionHandler();
+// One summary line per request (method, path, status, elapsed time). Placed before static files so page loads are logged too.
+app.UseSerilogRequestLogging();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseHttpsRedirection();
 app.UseDefaultFiles();

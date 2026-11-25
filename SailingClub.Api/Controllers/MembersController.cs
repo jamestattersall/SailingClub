@@ -43,17 +43,8 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
         return ToDetail(m, await AddressQueries.GetAsync(db, m.AddressId));
     }
 
-    [HttpPost]
-    public async Task<ActionResult<MemberDetail>> Create(MemberInput input)
-    {
-        var m = new Member { JoinedOn = input.JoinedOn ?? DateOnly.FromDateTime(DateTime.Today) };
-        Apply(m, input);
-        var problem = await ApplyAddressAsync(m, input);
-        if (problem is not null) return problem;
-        db.Members.Add(m);
-        await db.SaveChangesAsync();
-        return CreatedAtAction(nameof(Get), new { id = m.MemberId }, ToDetail(m, await AddressQueries.GetAsync(db, m.AddressId)));
-    }
+    // There is no "create member" here: new members are signed up (POST api/signup/office), which also creates their
+    // login, membership and invoice. Family members are added on the family's page (api/me/family).
 
     [HttpPut("{id:int}")]
     public async Task<ActionResult<MemberDetail>> Update(int id, MemberInput input)

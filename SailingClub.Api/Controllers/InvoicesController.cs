@@ -30,7 +30,8 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
     {
         var i = await db.Invoices.AsNoTracking().Include(x => x.Member).Include(x => x.Lines).Include(x => x.Payments)
             .FirstOrDefaultAsync(x => x.InvoiceId == id);
-        return i is null ? NotFound() : InvoiceRules.ToDetail(i);
+        if (i is null) return NotFound();
+        return InvoiceRules.ToDetail(i) with { OnlinePaymentPending = await InvoiceRules.OnlinePaymentInFlightAsync(db, id) };
     }
 
     [HttpPost("{id:int}/payments")]
@@ -38,6 +39,9 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
     {
         var i = await LoadAsync(id);
         if (i is null) return NotFound();
+        if (input.Method == PaymentMethod.GoCardless)
+            return Problem("GoCardless payments are recorded automatically when the money arrives.", statusCode: 400);
+        if (await InvoiceRules.OnlinePaymentInFlightAsync(db, id)) return Problem(InvoiceRules.InFlightMessage, statusCode: 409);
         if (i.Status is InvoiceStatus.Void or InvoiceStatus.Draft or InvoiceStatus.Paid)
             return Problem($"A {i.Status} invoice cannot take payments.", statusCode: 409);
         if (input.Amount > i.Balance)
@@ -59,6 +63,7 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
     {
         var i = await LoadAsync(id);
         if (i is null) return NotFound();
+        if (await InvoiceRules.OnlinePaymentInFlightAsync(db, id)) return Problem(InvoiceRules.InFlightMessage, statusCode: 409);
         if (i.Status == InvoiceStatus.Void) return Problem("This invoice is already void.", statusCode: 409);
         if (i.Payments.Count > 0)
             return Problem("This invoice has payments recorded, so it cannot be voided.", statusCode: 409);
@@ -80,6 +85,7 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
     {
         var i = await LoadAsync(id);
         if (i is null) return NotFound();
+        if (await InvoiceRules.OnlinePaymentInFlightAsync(db, id)) return Problem(InvoiceRules.InFlightMessage, statusCode: 409);
         if (i.Status is not (InvoiceStatus.Issued or InvoiceStatus.PartPaid))
             return Problem($"A {i.Status} invoice cannot take a discount.", statusCode: 409);
         if (i.Lines.Any(l => l.Amount < 0))
@@ -105,6 +111,7 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
     {
         var i = await LoadAsync(id);
         if (i is null) return NotFound();
+        if (await InvoiceRules.OnlinePaymentInFlightAsync(db, id)) return Problem(InvoiceRules.InFlightMessage, statusCode: 409);
         if (i.Status is not (InvoiceStatus.Issued or InvoiceStatus.PartPaid))
             return Problem($"A discount cannot be removed from a {i.Status} invoice.", statusCode: 409);
         var discountLines = i.Lines.Where(l => l.Amount < 0).ToList();

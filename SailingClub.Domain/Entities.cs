@@ -4,7 +4,12 @@ namespace SailingClub.Domain;
 public enum MemberStatus : byte { Active = 1, Lapsed = 2, Resigned = 3 }
 public enum MembershipStatus : byte { Pending = 1, Active = 2, Expired = 3, Cancelled = 4 }
 public enum InvoiceStatus : byte { Draft = 1, Issued = 2, PartPaid = 3, Paid = 4, Void = 5 }
-public enum PaymentMethod : byte { Cash = 1, Bacs = 2, Card = 3, Cheque = 4 }
+public enum PaymentMethod : byte { Cash = 1, Bacs = 2, Card = 3, Cheque = 4, GoCardless = 5 }
+/// <summary>
+/// Started: the member was sent to GoCardless. Submitted: they approved it and GoCardless is collecting it.
+/// Collected: the money arrived and a Payment was recorded. ChargedBack: collected, then reversed (the Payment was removed).
+/// </summary>
+public enum GoCardlessPaymentStatus : byte { Started = 1, Submitted = 2, Collected = 3, Failed = 4, Cancelled = 5, ChargedBack = 6 }
 public enum DutyStatus : byte { Assigned = 1, Offered = 2, Completed = 3, NoShow = 4 }
 public enum DiscountKind : byte { Fixed = 1, Percent = 2 }
 
@@ -120,6 +125,31 @@ public class Payment
     public decimal Amount { get; set; }
     public PaymentMethod Method { get; set; }
     public string? Reference { get; set; }
+    /// <summary>The payment provider's ID (e.g. GoCardless "PM..."). Unique, so a repeated webhook cannot record the same payment twice.</summary>
+    public string? ExternalId { get; set; }
+}
+
+/// <summary>One attempt to pay an invoice online through GoCardless (a billing request, then the payment it creates).</summary>
+public class GoCardlessPayment
+{
+    public int GoCardlessPaymentId { get; set; }
+    public int InvoiceId { get; set; }
+    public Invoice Invoice { get; set; } = null!;
+    public decimal Amount { get; set; }
+    public GoCardlessPaymentStatus Status { get; set; } = GoCardlessPaymentStatus.Started;
+    public string? BillingRequestId { get; set; }
+    public string? PaymentId { get; set; }
+    public DateTime CreatedAt { get; set; }   // UTC
+    public DateTime UpdatedAt { get; set; }   // UTC
+}
+
+/// <summary>A webhook event already handled. Providers may deliver the same event more than once.</summary>
+public class ProcessedWebhookEvent
+{
+    public string EventId { get; set; } = "";
+    public string ResourceType { get; set; } = "";
+    public string Action { get; set; } = "";
+    public DateTime ProcessedAt { get; set; } // UTC
 }
 
 public class DiscountCategory
@@ -252,7 +282,11 @@ public class PendingSignup
     public string Email { get; set; } = "";
     /// <summary>SHA-256 of the emailed token; the token itself is never stored.</summary>
     public string TokenHash { get; set; } = "";
-    public string PasswordHash { get; set; } = "";
+    /// <summary>
+    /// The hashed password from the public sign-up form. Null when staff signed the person up: the new member then chooses
+    /// a password when they open the emailed link.
+    /// </summary>
+    public string? PasswordHash { get; set; }
     /// <summary>The sign-up form (without the password) as JSON.</summary>
     public string PayloadJson { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }

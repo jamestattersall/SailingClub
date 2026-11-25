@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Combs Sailing Club</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" type="image/png" href="/img/logo.png">
   <!-- Vue 3 and Vue Router, pinned. For offline use save these two files under /lib and point the paths there (see README). -->
   <script type="importmap">
   { "imports": {
@@ -19,25 +20,17 @@
   <div v-if="isPublic" class="site-page">
     <header class="site">
       <a class="site-brand" href="#/home">
-        <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M16 3 L16 22 L5 22 Z" fill="#fff"/><path d="M18 8 L18 22 L27 22 Z" fill="#fff" opacity=".75"/><path d="M3 25 q3.25 -3 6.5 0 t6.5 0 t6.5 0 t6.5 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+        <img src="/img/logo.png" alt="" class="site-logo">
         <span>Combs Sailing Club</span>
       </a>
       <button class="site-toggle" type="button" :aria-expanded="String(menuOpen)" aria-controls="site-menu" @click="menuOpen = !menuOpen">Menu</button>
+      <!-- Menus along the top are edited on the Website menus screen; Club office is added for staff. -->
       <nav class="site-nav" id="site-menu" :class="{ open: menuOpen }" aria-label="Main">
-        <ul>
-          <li v-for="item in siteMenu()" :key="item.label" :class="{ dd: item.children }">
-            <a v-if="!item.children" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null" @click="menuOpen = false">{{ item.label }}</a>
-            <button v-else type="button" aria-haspopup="true">{{ item.label }}</button>
-            <ul v-if="item.children">
-              <li v-for="c in item.children" :key="c.label">
-                <a :href="c.href" :target="c.external ? '_blank' : null" :rel="c.external ? 'noopener' : null" @click="menuOpen = false">{{ c.label }}</a>
-              </li>
-            </ul>
-          </li>
-        </ul>
+        <menu-items :items="site.top" mode="bar"></menu-items>
+        <ul v-if="can('Admin', 'Secretary', 'Treasurer')" class="site-office"><li><a :href="homeLink()">Club office</a></li></ul>
       </nav>
       <div class="site-account">
-        <span v-if="store.user"><a class="btn" :href="homeLink()">My account</a> <button class="link light" @click="logout()">Sign out</button></span>
+        <span v-if="store.user"><a class="btn" :href="accountLink()">My account</a> <button class="link light" @click="logout()">Sign out</button></span>
         <span v-else><a class="btn" href="#/login">Sign in</a> <a class="btn primary" href="#/signup">Join</a></span>
       </div>
     </header>
@@ -49,7 +42,7 @@
 
   <div v-else class="shell">
     <nav class="side">
-      <strong class="brand">{{ can('Member') && !can('Admin', 'Secretary', 'Treasurer') ? 'My club' : 'Club office' }}</strong>
+      <strong class="brand"><img src="/img/logo.png" alt="" class="site-logo"><span>{{ can('Member') && !can('Admin', 'Secretary', 'Treasurer') ? 'My club' : 'Club office' }}</span></strong>
       <a v-if="can('Admin', 'Secretary')" href="#/members" :class="{ on: page.startsWith('member') || !!store.actAs }">Members</a>
       <a v-if="can('Admin', 'Secretary')" href="#/households" :class="{ on: page.startsWith('household') }">Families</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/invoices" :class="{ on: page === 'invoices' }">Invoices</a>
@@ -60,7 +53,8 @@
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/storage" :class="{ on: page === 'storage' }">Storage</a>
       <a v-if="can('Admin', 'Secretary')" href="#/duties" :class="{ on: page === 'duties' }">Events calendar</a>
       <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
-      <a v-if="can('Member')" href="#/me" :class="{ on: page === 'me' }">My details</a>
+      <a v-if="can('Admin')" href="#/website" :class="{ on: page === 'website' }">Website menus</a>
+      <a v-if="store.user" href="#/me" :class="{ on: page === 'me' }">My details</a>
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
       <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
       <a v-if="can('Member')" href="#/me/duties" :class="{ on: page === 'meDuties' }">My duties</a>
@@ -131,7 +125,6 @@
 </template>
 
 <template id="member-edit-tpl">
-  <header class="bar" v-if="isNew"><h1>New member</h1></header>
   <h2 v-else>{{ form.firstName }} {{ form.lastName }}</h2>
   <p class="hint" v-if="form.householdId">Family: <a :href="'#/households/' + form.householdId">{{ form.householdName }}</a></p>
   <form class="grid" @submit.prevent="save()">
@@ -191,7 +184,7 @@
 
       <p class="actions" v-if="addrMode"><button type="button" class="small" @click="cancelAddr()">Cancel address change</button></p>
     </fieldset>
-    <fieldset class="wide addr" v-if="!isNew && can('Admin')">
+    <fieldset class="wide addr" v-if="can('Admin')">
       <legend>Member login</legend>
       <p class="hint" v-if="!form.email">Add an email address and save before creating a login.</p>
       <p class="hint" v-else>{{ form.hasLogin ? 'This member can sign in to see their details, invoices and duties.' : 'This member has no login yet.' }}</p>
@@ -204,8 +197,7 @@
     </fieldset>
     <p class="err wide" v-if="error">{{ error }}</p>
     <div class="wide actions">
-      <button class="primary" :disabled="busy">{{ isNew ? 'Add member' : 'Save changes' }}</button>
-      <a class="btn" href="#/members" v-if="isNew">Cancel</a>
+      <button class="primary" :disabled="busy">Save changes</button>
     </div>
   </form>
 </template>
@@ -240,6 +232,7 @@
       <tr v-for="p in detail.payments" class="paid"><td>Paid {{ fmtDate(p.paidOn) }} by {{ p.method }} {{ p.reference }}</td><td class="num">−{{ money(p.amount) }}</td></tr>
       <tr class="total"><td>Balance</td><td class="num">{{ money(detail.balance) }}</td></tr>
     </table>
+    <p class="hint" v-if="detail.onlinePaymentPending">The member is paying this invoice online through GoCardless. Payments, discounts and voiding are paused until the money arrives or the payment fails.</p>
 
     <form class="pay" v-if="canPay()" @submit.prevent="pay()">
       <input type="date" v-model="payment.paidOn" required>
@@ -805,15 +798,16 @@
       <p class="err wide" v-if="error">{{ error }}</p>
       <div class="wide actions"><button class="primary" :disabled="busy">Save details</button></div>
     </form>
-
-    <form class="grid card" v-if="!store.actAs" @submit.prevent="changePassword()">
-      <h2 class="wide">Change password</h2>
-      <label>Current password <input type="password" v-model="pw.current" autocomplete="current-password" required></label>
-      <label>New password <input type="password" v-model="pw.next" autocomplete="new-password" required minlength="10"></label>
-      <p class="err wide" v-if="pwError">{{ pwError }}</p>
-      <div class="wide actions"><button class="primary" :disabled="busy">Change password</button></div>
-    </form>
   </div>
+
+  <!-- Outside the member details: the password belongs to the login, so staff logins with no member record can change it too. -->
+  <form class="grid card" v-if="!store.actAs" @submit.prevent="changePassword()">
+    <h2 class="wide">Change password</h2>
+    <label>Current password <input type="password" v-model="pw.current" autocomplete="current-password" required></label>
+    <label>New password <input type="password" v-model="pw.next" autocomplete="new-password" required minlength="10"></label>
+    <p class="err wide" v-if="pwError">{{ pwError }}</p>
+    <div class="wide actions"><button class="primary" :disabled="busy">Change password</button></div>
+  </form>
 </template>
 
 <template id="me-invoices-tpl">
@@ -837,7 +831,12 @@
       <tr v-for="p in detail.payments" class="paid"><td>Paid {{ fmtDate(p.paidOn) }}</td><td class="num">−{{ money(p.amount) }}</td></tr>
       <tr class="total"><td>Balance</td><td class="num">{{ money(detail.balance) }}</td></tr>
     </table>
-    <p class="hint" v-if="detail.balance > 0 && detail.status !== 'Void' && !store.actAs">To pay, please contact the club treasurer. Payments are recorded here once received.</p>
+    <p v-if="detail.canPayOnline">
+      <button @click="payOnline()" :disabled="paying">{{ paying ? 'Opening GoCardless...' : 'Pay ' + money(detail.balance) + ' by bank' }}</button>
+      <span class="hint"> You approve the payment in your banking app, through GoCardless.</span>
+    </p>
+    <p class="hint" v-if="detail.onlinePaymentPending">An online payment for this invoice is being processed. It will show here once the money arrives.</p>
+    <p class="hint" v-if="detail.balance > 0 && detail.status !== 'Void' && !store.actAs && !detail.canPayOnline && !detail.onlinePaymentPending">To pay, please contact the club treasurer. Payments are recorded here once received.</p>
     <p class="hint" v-if="store.actAs">Payments, discounts and voiding are on the Invoices screen.</p>
   </section>
 </template>
@@ -918,37 +917,70 @@
 
 <template id="verify-tpl">
   <div class="signup">
-    <h1>Confirming your email</h1>
-    <p v-if="busy">One moment...</p>
-    <div v-if="error">
+    <h1>{{ info && info.needsPassword ? 'Finish joining' : 'Confirming your email' }}</h1>
+    <p v-if="busy && !info">One moment...</p>
+    <form class="grid card" v-if="info && info.needsPassword" @submit.prevent="choose()">
+      <p class="wide">Hello {{ info.firstName }}. Choose a password for signing in as <strong>{{ info.email }}</strong>.
+        Your login, membership and invoice are created when you do.</p>
+      <label>Password (at least 10 characters) <input type="password" v-model="password" required minlength="10" autocomplete="new-password"></label>
+      <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      <p class="hint wide">Use upper and lower case letters, a number and a symbol.</p>
+      <p class="err wide" v-if="error">{{ error }}</p>
+      <div class="wide actions"><button class="primary" :disabled="busy">Finish joining</button></div>
+    </form>
+    <div v-if="error && !(info && info.needsPassword)">
       <p class="err">{{ error }}</p>
       <p><a href="#/login">Sign in</a> &middot; <a href="#/signup">Sign up again</a></p>
     </div>
   </div>
 </template>
 
+<template id="set-password-tpl">
+  <div class="signup">
+    <h1>Choose your password</h1>
+    <form class="grid card" v-if="!done" @submit.prevent="save()">
+      <p class="wide">Choose a password for signing in to Combs Sailing Club as <strong>{{ email }}</strong>.</p>
+      <label>Password (at least 10 characters) <input type="password" v-model="password" required minlength="10" autocomplete="new-password"></label>
+      <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      <p class="hint wide">Use upper and lower case letters, a number and a symbol.</p>
+      <p class="err wide" v-if="error">{{ error }}</p>
+      <p class="wide" v-if="error && expired"><a href="#/login">Sign in</a></p>
+      <div class="wide actions"><button class="primary" :disabled="busy || !email || !token">Save password</button></div>
+    </form>
+  </div>
+</template>
+
 <template id="signup-tpl">
   <div class="signup">
-    <h1>Join the club</h1>
-    <p class="hint">Already a member? <a href="#/login">Sign in</a></p>
+    <h1>{{ office ? 'Add a member' : 'Join the club' }}</h1>
+    <p class="hint" v-if="!office">Already a member? <a href="#/login">Sign in</a></p>
+    <p class="hint" v-else>Sign the new member up with their details. They are emailed a link to choose their password; when they
+      open it, their login, membership and invoice are created, just as if they had joined online. To add someone to an existing
+      family, use that family's page instead.</p>
     <p v-if="loading">Loading...</p>
     <p class="err" v-if="options && !options.open">{{ options.message }}</p>
     <p class="err" v-if="error && !options">{{ error }}</p>
 
     <div class="card" v-if="sentTo">
-      <h2>Check your email</h2>
-      <p>We have sent a confirmation link to <strong>{{ sentTo }}</strong>. Open it to finish joining. Your invoice is created when you confirm.</p>
-      <p class="hint">The link works for 48 hours. Nothing in your inbox? Check your junk folder.</p>
+      <h2>{{ office ? 'Email sent' : 'Check your email' }}</h2>
+      <p v-if="office">We have emailed <strong>{{ sentTo }}</strong> a link to choose their password and finish joining. Their login,
+        membership and invoice are created when they open it, and they then appear in the members list.</p>
+      <p v-else>We have sent a confirmation link to <strong>{{ sentTo }}</strong>. Open it to finish joining. Your invoice is created when you confirm.</p>
+      <p class="hint">The link works for 48 hours. {{ office ? 'If it does not arrive, ask them to check their junk folder.' : 'Nothing in your inbox? Check your junk folder.' }}</p>
       <p class="ok" v-if="resent">Sent again.</p>
       <p class="err" v-if="error">{{ error }}</p>
-      <div class="actions"><button type="button" :disabled="busy" @click="resend()">Send the email again</button></div>
+      <div class="actions row-actions">
+        <button type="button" :disabled="busy" @click="resend()">Send the email again</button>
+        <button type="button" class="primary" v-if="office" @click="another()">Add another member</button>
+        <a class="btn" v-if="office" href="#/members">Back to members</a>
+      </div>
     </div>
 
     <form class="grid" v-if="options && options.open && !sentTo" @submit.prevent="submit()">
-      <h2 class="wide">About you</h2>
+      <h2 class="wide">{{ office ? 'About the new member' : 'About you' }}</h2>
       <label>First name <input v-model="form.firstName" required maxlength="80" autocomplete="given-name"></label>
       <label>Last name <input v-model="form.lastName" required maxlength="80" autocomplete="family-name"></label>
-      <label>Email (your sign-in) <input type="email" v-model="form.email" required autocomplete="username"></label>
+      <label>Email ({{ office ? 'their' : 'your' }} sign-in) <input type="email" v-model="form.email" required :autocomplete="office ? 'off' : 'username'"></label>
       <label>Phone <input v-model="form.phone" required maxlength="30" autocomplete="tel"></label>
       <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
       <span></span>
@@ -972,7 +1004,7 @@
       </p>
       <p class="hint wide">Membership runs to {{ fmtDate(options.seasonEnds) }}. For the rest of this year you pay the annual cost ÷ 365 × the days remaining.</p>
 
-      <h2 class="wide">Your boats</h2>
+      <h2 class="wide">{{ office ? 'Their boats' : 'Your boats' }}</h2>
       <p class="hint wide">Add any boats you will keep at the club. Each boat is charged its type's annual storage fee and needs its own insurance details.</p>
       <fieldset class="wide addr" v-for="(b, i) in form.boats" :key="i">
         <legend>Boat {{ i + 1 }}</legend>
@@ -994,12 +1026,14 @@
       </fieldset>
       <p class="wide actions"><button type="button" @click="addBoat()">Add a boat</button></p>
 
-      <h2 class="wide">Choose a password</h2>
-      <label>Password (at least 10 characters) <input type="password" v-model="form.password" required minlength="10" autocomplete="new-password"></label>
-      <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      <template v-if="!office">
+        <h2 class="wide">Choose a password</h2>
+        <label>Password (at least 10 characters) <input type="password" v-model="form.password" required minlength="10" autocomplete="new-password"></label>
+        <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      </template>
 
       <section class="card wide" v-if="chosen()">
-        <h2>Your invoice</h2>
+        <h2>{{ office ? 'Their invoice' : 'Your invoice' }}</h2>
         <table class="slim">
           <tr>
             <td>{{ chosen().name }} membership<span v-if="chosen().daysToGo < 365" class="hint"><br>{{ money(chosen().annualFee) }} ÷ 365 × {{ chosen().daysToGo }} days to {{ fmtDate(options.seasonEnds) }}</span></td>
@@ -1008,11 +1042,12 @@
           <tr v-for="(b, i) in form.boats.filter(x => x.boatTypeId)" :key="i"><td>Boat storage: {{ b.name || 'your boat' }} ({{ boatTypeName(b) }})</td><td class="num">{{ money(boatFee(b)) }}</td></tr>
           <tr class="total"><td>Total</td><td class="num">{{ money(total()) }}</td></tr>
         </table>
-        <p class="hint">Your membership starts when this invoice is paid. You will see it as soon as you join.</p>
+        <p class="hint" v-if="office">Worked out on the day they finish joining. Their membership starts when the invoice is paid.</p>
+        <p class="hint" v-else>Your membership starts when this invoice is paid. You will see it as soon as you join.</p>
       </section>
 
       <p class="err wide" v-if="error">{{ error }}</p>
-      <div class="wide actions"><button class="primary" :disabled="busy">Continue</button></div>
+      <div class="wide actions"><button class="primary" :disabled="busy">{{ office ? 'Sign up and email them' : 'Continue' }}</button></div>
     </form>
   </div>
 </template>
@@ -1048,7 +1083,8 @@
       <label>Last name <input v-model="form.lastName" required maxlength="80"></label>
       <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
       <label>Phone <input v-model="form.phone" maxlength="30"></label>
-      <label class="wide">Email (optional) <input type="email" v-model="form.email"></label>
+      <label class="wide">Email (optional) <input type="email" v-model="form.email">
+        <span class="hint">With an email address they get their own login: we email them a link to choose a password. Leave it blank for children.</span></label>
       <label>Emergency contact <input v-model="form.emergencyContactName" maxlength="100"></label>
       <label>Emergency phone <input v-model="form.emergencyContactPhone" maxlength="30"></label>
       <label class="wide">Medical notes <textarea v-model="form.medicalNotes" rows="2" maxlength="1000"></textarea></label>
@@ -1061,32 +1097,183 @@
   </div>
 </template>
 
-<template id="home-tpl">
-  <section class="hero">
-    <h1>Combs Sailing Club</h1>
-    <p class="tag">Combs sailing club in the High Peak</p>
-    <p>Set on a picturesque reservoir attracting sailors from far afield, with a warm, friendly, fun environment to enjoy sailing and paddling.</p>
-    <p class="hero-actions">
-      <a class="btn primary" href="#/signup">Join the club</a>
-      <a class="btn" href="#/login">Member sign in</a>
-    </p>
-  </section>
-  <div class="home-grid">
-    <div class="home-main">
-      <section class="cards">
-        <article class="card" v-for="c in cards" :key="c.title">
-          <h2>{{ c.title }}</h2>
-          <p>{{ c.text }}</p>
-          <p><a :href="c.href" target="_blank" rel="noopener">{{ c.label }}</a></p>
-        </article>
-      </section>
-      <section class="members-band">
-        <h2>Members</h2>
-        <p>Sign in to see your details, boats, invoices and duties, or sign up online to join the club.</p>
-        <p><a class="btn" href="#/login">Sign in</a> <a class="btn" href="#/signup">Join online</a></p>
-      </section>
+<template id="site-menu-tpl">
+  <header class="bar"><h1>Website menus</h1></header>
+  <p class="hint">The menus on the public home page. Up to 4 menus fit along the top, beside the logo; any number can go in the
+    toolbar down the left. Each item can show a page of text, go to a web address, or open a document uploaded below, and can have
+    its own sub-items. Hidden items stay here but are not shown on the website.</p>
+  <p class="err" v-if="error && !editing">{{ error }}</p>
+
+  <div class="section" v-for="p in placements" :key="p.value">
+    <div class="bar">
+      <h2>{{ p.title }}</h2>
+      <button class="small" @click="startNew(null, p.value)" :disabled="p.value === 'Top' && topCount() >= 4"
+              :title="p.value === 'Top' && topCount() >= 4 ? 'The top is full. Hide a menu there first.' : null">Add menu</button>
     </div>
-    <aside class="events-panel" aria-labelledby="coming-events">
+    <table>
+      <thead><tr><th>Menu item</th><th>When clicked</th><th>On the website</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="r in rows(p.value)" :key="r.item.id" :class="{ sel: editing && form.id === r.item.id }">
+          <td :style="{ paddingLeft: (0.8 + r.depth * 1.5) + 'rem' }">
+            <span v-if="r.depth" aria-hidden="true">&#x2514; </span>{{ r.item.label }}
+            <span class="pennant active" v-if="r.item.showOnHomePage">Home page text</span>
+          </td>
+          <td class="menu-what">{{ kindText(r.item) }}</td>
+          <td><span class="pennant" :class="r.shown ? 'active' : 'lapsed'">{{ shownText(r) }}</span></td>
+          <td class="num">
+            <div class="row-actions menu-actions">
+              <button class="small" @click="move(r.item, true)" :disabled="r.first" :aria-label="'Move ' + r.item.label + ' up'">&#x2191;</button>
+              <button class="small" @click="move(r.item, false)" :disabled="r.last" :aria-label="'Move ' + r.item.label + ' down'">&#x2193;</button>
+              <button class="small" @click="startNew(r.item.id, p.value)" v-if="canAddChild(r)">Add sub-item</button>
+              <button class="small" @click="edit(r.item)">Edit</button>
+            </div>
+          </td>
+        </tr>
+        <tr v-if="!rows(p.value).length"><td colspan="4" class="empty">No menus here yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <form class="grid card section menu-form" v-if="editing" @submit.prevent="save()">
+    <h2 class="wide">{{ form.id ? 'Edit "' + form.label + '"' : 'New menu item' }}</h2>
+    <label>Name <input v-model="form.label" required maxlength="60"></label>
+    <label>Goes in
+      <select v-model="form.parentId">
+        <option :value="null">Nowhere: it is a top-level menu</option>
+        <option v-for="o in parentOptions()" :key="o.id" :value="o.id">{{ o.text }}</option>
+      </select>
+    </label>
+    <label v-if="form.parentId === null">Placed
+      <select v-model="form.placement">
+        <option value="Top">Along the top, beside the logo</option>
+        <option value="Left">In the toolbar down the left</option>
+      </select>
+    </label>
+    <label>When clicked
+      <select v-model="form.kind">
+        <option value="Page">Show a page of text</option>
+        <option value="Url">Go to a web address</option>
+        <option value="Document">Open an uploaded document</option>
+        <option value="None">Nothing: it just opens its sub-items</option>
+      </select>
+    </label>
+
+    <label class="wide" v-if="form.kind === 'Url'">Web address
+      <input v-model="form.url" required maxlength="500" placeholder="https://www.example.org/page">
+      <span class="hint">A full address starting https://, an email address starting mailto:, or a page of this site such as #/signup.</span>
+    </label>
+
+    <label class="wide" v-if="form.kind === 'Document'">Document
+      <select v-model="form.siteDocumentId" required>
+        <option :value="null" disabled>Choose a document...</option>
+        <option v-for="d in docs" :key="d.id" :value="d.id">{{ d.title }} ({{ d.fileName }})</option>
+      </select>
+      <span class="hint" v-if="!docs.length">No documents yet. Upload one in Documents, below, first.</span>
+    </label>
+
+    <div class="wide" v-if="form.kind === 'Page'">
+      <div class="bar">
+        <strong>Page text</strong>
+        <button type="button" class="small" @click="preview = !preview">{{ preview ? 'Edit text' : 'Preview' }}</button>
+      </div>
+      <textarea v-if="!preview" v-model="form.content" rows="12" maxlength="20000" class="menu-text" aria-label="Page text"></textarea>
+      <div v-else class="site-content menu-preview" v-html="renderText(form.content)"></div>
+      <p class="hint"># Heading, ## Smaller heading, - bulleted list, 1. numbered list, **bold**, *italic*,
+        [link text](https://...). Leave a blank line between paragraphs.</p>
+      <label class="check"><input type="checkbox" v-model="form.showOnHomePage"> Show this text on the home page (it replaces any other home page text)</label>
+    </div>
+
+    <label class="check wide"><input type="checkbox" v-model="form.isVisible"> Show on the website</label>
+    <p class="err wide" v-if="error">{{ error }}</p>
+    <div class="wide actions row-actions">
+      <button class="primary" :disabled="busy">Save</button>
+      <button type="button" @click="editing = false">Cancel</button>
+      <button type="button" v-if="form.id" @click="remove()" :disabled="busy">Delete</button>
+    </div>
+  </form>
+
+  <div class="section">
+    <h2>Documents</h2>
+    <p class="hint">Files a menu item can open, such as the constitution or a form. Anyone with the link can open them, so do not
+      upload anything private. PDF, Word, Excel, PowerPoint, OpenDocument, text, CSV or images, up to 20 MB.</p>
+    <table>
+      <thead><tr><th>Title</th><th>File</th><th class="num">Size</th><th>Uploaded</th><th>Used by</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="d in docs" :key="d.id">
+          <td>{{ d.title }}</td>
+          <td class="menu-what">{{ d.fileName }}</td>
+          <td class="num">{{ fileSize(d.size) }}</td>
+          <td>{{ fmtDate(d.uploadedAt) }}</td>
+          <td>{{ d.usedBy ? d.usedBy + (d.usedBy === 1 ? ' menu item' : ' menu items') : 'Not used' }}</td>
+          <td class="num">
+            <div class="row-actions menu-actions">
+              <a class="btn small" :href="d.url" target="_blank" rel="noopener">Open</a>
+              <button class="small" @click="copyLink(d)">Copy link</button>
+              <button class="small" @click="deleteDoc(d)" :disabled="d.usedBy > 0" :title="d.usedBy ? 'Used by a menu item' : null">Delete</button>
+            </div>
+          </td>
+        </tr>
+        <tr v-if="!docs.length"><td colspan="6" class="empty">No documents yet.</td></tr>
+      </tbody>
+    </table>
+    <form class="grid card section" @submit.prevent="uploadDoc()">
+      <label>Title <input v-model="uploadTitle" maxlength="120" placeholder="Leave blank to use the file name"></label>
+      <label>File <input type="file" :key="uploadKey" @change="pickFile($event)"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.txt,.csv,.jpg,.jpeg,.png,.gif"></label>
+      <p class="err wide" v-if="uploadError">{{ uploadError }}</p>
+      <div class="wide actions"><button class="primary" :disabled="busy">Upload document</button></div>
+    </form>
+  </div>
+</template>
+
+<!-- One public menu level; uses itself for sub-menus. 'bar' = drop-downs (top of page), 'tree' = expanding sections (left toolbar). -->
+<template id="menu-items-tpl">
+  <ul>
+    <li v-for="item in items" :key="item.id" :class="{ dd: item.children.length > 0 }">
+      <details v-if="mode === 'tree' && item.children.length">
+        <summary>{{ item.label }}</summary>
+        <a v-if="item.href" class="menu-self" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null">Open {{ item.label }}</a>
+        <menu-items :items="item.children" mode="tree"></menu-items>
+      </details>
+      <template v-else>
+        <a v-if="item.href" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null">{{ item.label }}</a>
+        <button v-else type="button" :aria-haspopup="item.children.length ? 'true' : null">{{ item.label }}</button>
+        <menu-items v-if="item.children.length" :items="item.children" :mode="mode"></menu-items>
+      </template>
+    </li>
+  </ul>
+</template>
+
+<template id="home-tpl">
+  <div class="home-page">
+  <div class="home-grid" :class="{ 'has-left': site.left.length > 0, 'no-events': !showEvents }">
+    <nav class="home-left" v-if="site.left.length" aria-label="Club information">
+      <menu-items :items="site.left" mode="tree"></menu-items>
+    </nav>
+
+    <div class="home-main">
+      <div class="home-tools">
+        <button type="button" class="small" @click="toggleEvents()" :aria-expanded="String(showEvents)" aria-controls="events-panel">
+          {{ showEvents ? 'Hide events' : 'Show events' }}
+        </button>
+      </div>
+      <article class="site-content" v-if="pageId && page">
+        <h1>{{ page.label }}</h1>
+        <div v-html="renderText(page.content)"></div>
+      </article>
+      <article class="site-content" v-else-if="pageId && pageMissing">
+        <h1>Page not found</h1>
+        <p>This page is not available. <a href="#/home">Go to the home page</a></p>
+      </article>
+      <article class="site-content" v-else-if="!pageId && site.home">
+        <div v-html="renderText(site.home.content)"></div>
+      </article>
+      <article class="site-content" v-else-if="!pageId && site.loaded && can('Admin')">
+        <p class="hint">No home page text yet. On <a href="#/website">Website menus</a>, tick "Show this text on the home page" on a page.</p>
+      </article>
+    </div>
+
+    <aside class="events-panel" id="events-panel" v-if="showEvents" aria-labelledby="coming-events">
       <h2 id="coming-events">Coming events</h2>
       <p class="hint" v-if="loading">Loading...</p>
       <ul class="event-list" v-if="events.length">
@@ -1100,6 +1287,7 @@
       </ul>
       <p class="hint" v-if="!loading && !events.length">No events are scheduled just now.</p>
     </aside>
+  </div>
   </div>
 </template>
 

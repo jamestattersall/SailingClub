@@ -1,0 +1,90 @@
+using System.Text.RegularExpressions;
+using SailingClub.Domain;
+namespace SailingClub.Api;
+
+/// <summary>Rules for the admin-edited public menus and documents.</summary>
+public static partial class SiteContentRules
+{
+    public const int MaxTopMenus = 4;
+    /// <summary>Top-level menu plus three levels of sub-menu. Deeper than that is hard to use on a phone.</summary>
+    public const int MaxDepth = 4;
+    public const long MaxDocumentBytes = 20 * 1024 * 1024;
+
+    /// <summary>
+    /// Allowed document types, by extension. The content type sent to browsers comes from this list, never from the upload,
+    /// and HTML, SVG and scripts are deliberately absent: served from this site they could run script as the site.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> DocumentTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        [".pdf"] = "application/pdf",
+        [".doc"] = "application/msword",
+        [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        [".xls"] = "application/vnd.ms-excel",
+        [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        [".ppt"] = "application/vnd.ms-powerpoint",
+        [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        [".odt"] = "application/vnd.oasis.opendocument.text",
+        [".ods"] = "application/vnd.oasis.opendocument.spreadsheet",
+        [".txt"] = "text/plain",
+        [".csv"] = "text/csv",
+        [".jpg"] = "image/jpeg",
+        [".jpeg"] = "image/jpeg",
+        [".png"] = "image/png",
+        [".gif"] = "image/gif"
+    };
+
+    /// <summary>Types the browser can show in a tab. Everything else is downloaded.</summary>
+    public static bool OpensInBrowser(string contentType) =>
+        contentType is "application/pdf" or "text/plain" || contentType.StartsWith("image/");
+
+    /// <summary>
+    /// A link an admin may put in a menu: a web or email address, or a path on this site (#/signup, /api/site/documents/...).
+    /// Anything else (javascript:, data: and the like) is refused.
+    /// </summary>
+    public static bool IsAllowedUrl(string url) =>
+        // "//x" and "/\x" are other sites to a browser, not paths on this one.
+        url.StartsWith("#/") || (url.StartsWith('/') && url.Length > 1 && url[1] is not ('/' or '\\')) || url == "/" ||
+        (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "mailto" or "tel");
+
+    public static string DocumentUrl(SiteDocument d) => $"/api/site/documents/{d.PublicId:N}/{SafeFileName(d.FileName)}";
+
+    /// <summary>The file name for the link: letters, digits, dot, dash and underscore only.</summary>
+    public static string SafeFileName(string name)
+    {
+        var cleaned = UnsafeChars().Replace(Path.GetFileName(name), "-").Trim('-');
+        return cleaned.Length == 0 ? "document" : cleaned;
+    }
+
+    [GeneratedRegex(@"[^A-Za-z0-9._-]+")]
+    private static partial Regex UnsafeChars();
+
+    /// <summary>
+    /// Builds the visible menu tree from every item. A hidden item hides everything under it.
+    /// Items must have their Document loaded when they link to one.
+    /// </summary>
+    public static List<SiteMenuNode> BuildTree(IReadOnlyCollection<SiteMenuItem> all, MenuPlacement placement)
+    {
+        var byParent = all.Where(i => i.IsVisible).ToLookup(i => i.ParentId);
+        List<SiteMenuNode> Nodes(int? parentId, int depth) => depth > MaxDepth ? [] : byParent[parentId]
+            .Where(i => parentId is not null || i.Placement == placement)
+            .OrderBy(i => i.SortOrder).ThenBy(i => i.SiteMenuItemId)
+            .Select(i => ToNode(i, Nodes(i.SiteMenuItemId, depth + 1)))
+            .ToList();
+        return Nodes(null, 1);
+    }
+
+    private static SiteMenuNode ToNode(SiteMenuItem i, List<SiteMenuNode> children)
+    {
+        var href = i.Kind switch
+        {
+            MenuItemKind.Page => $"#/page/{i.SiteMenuItemId}",
+            MenuItemKind.Url => i.Url,
+            MenuItemKind.Document when i.Document is not null => DocumentUrl(i.Document),
+            _ => null
+        };
+        // Other sites and documents open in a new tab; pages of this app and mailto/tel links do not.
+        var external = i.Kind == MenuItemKind.Document ||
+                       (href is not null && (href.StartsWith("http://") || href.StartsWith("https://")));
+        return new SiteMenuNode(i.SiteMenuItemId, i.Label, href, external, children);
+    }
+}

@@ -54,12 +54,23 @@ moved into an age-banded type. Anyone no type fits appears under "Needs attentio
 Demo data (Development only) adds an "Ainsley family" at one address, and two individual members sharing a flat.
 
 ## Public home page
-`#/home` is the landing page for anyone not signed in (and for `/` itself): Combs Sailing Club, a header menu that follows the club's existing website
-(Club, Sailing, Paddling & Swimming, Calendar, Members, Weather, Contact us), cards for Sailing, Paddling & Swimming and Race results, and
-Sign in / Join buttons. Pages that still live on combssailingclub.co.uk (history, constitution, results, weather and so on) link to that site;
-Join the club, Register and Login open this app. Edit the menu and cards in `wwwroot/js/siteMenu.js` and the wording in the `home-tpl` template
-in `index.html`. The logo is a simple placeholder drawn in the header SVG; swap in the club's own artwork there. The sign-in and join pages
-share the same header. Staff and members land on their own screens after signing in, and "Club website" in the side menu returns to the home page.
+`#/home` is the landing page for anyone not signed in (and for `/` itself). Its menus and text are edited by an Admin on
+**Website menus** (`#/website`), not in code:
+- **Menus.** Top-level menus go either along the top, to the right of the logo (at most 4 visible), or in a toolbar down the left
+  edge of the home page. Any item can have sub-items, up to 4 levels in all (drop-downs at the top, expanding sections on the left).
+  Items can be reordered, moved into another menu, or hidden without deleting them; hiding a menu hides everything under it.
+- **What an item does.** Show a page of text (opens at `#/page/{id}` in the home page layout), go to a web address (https, mailto,
+  tel, or a page of this app such as `#/signup`), open an uploaded document, or nothing (it just opens its sub-items).
+- **Page text** uses a small safe formatting syntax (`# heading`, `- list`, `**bold**`, `*italic*`, `[text](url)`), rendered by
+  `wwwroot/js/markup.js`. HTML typed into a page is shown as text, never run. One page can be ticked "Show this text on the home
+  page"; it shows there even if hidden from the menus (the seeded "Welcome" page works this way).
+- **Documents.** PDF, Office, OpenDocument, text, CSV and images up to 20 MB, stored in the database. Each opens at
+  `/api/site/documents/{random id}/{file name}`, which anyone with the link can open, so nothing private belongs there.
+  HTML and SVG uploads are refused (they could run script as this site). A document used by a menu item cannot be deleted.
+
+On first start the menu is seeded with the club's previous menus (links to combssailingclub.co.uk). Staff also see a fixed
+"Club office" link at the top. The sign-in and join pages share the same header. Staff and members land on their own screens
+after signing in, and "Club website" in the side menu returns to the home page.
 
 ## Front end (Vue 3, no build step)
 The SPA is plain ES modules in `wwwroot`, so F5 in Visual Studio is all you need: no Node, npm or bundler.
@@ -114,6 +125,11 @@ Submitting the form does not create anything: the details are parked in `Pending
 as a SHA-256 hash) and a confirmation link (`#/verify?token=...`) is emailed. Opening it, within 48 hours, creates the login (email confirmed),
 member, boats, invoice and membership, and signs the person in. The pro-rata fee is worked out on the day of confirming. The sign-up page has a
 "send again" button; unconfirmed sign-ups are deleted after 7 days. Sign-up, resend and verify are rate limited per IP.
+### Members added by staff
+Every member has a login, so **Add member** (Members list, `#/members/new`, Admin and Secretary) is the same sign-up form, filled in by staff
+and without a password (`POST /api/signup/office`). The new member is emailed a link; opening it they choose their password, and that
+creates their login, membership and invoice exactly as a public sign-up does. Staff never know the password. The form follows the same
+rules (an open membership year, membership types and ages, an email address not already registered).
 
 Configure the `Email` section of appsettings (keep the password in user-secrets: `dotnet user-secrets set "Email:Password" "..." --project SailingClub.Api`):
 `Host`, `Port` (587), `EnableSsl` (STARTTLS; implicit TLS on port 465 is not supported), `User`, `Password`, `FromAddress`, `FromName`,
@@ -121,7 +137,7 @@ Configure the `Email` section of appsettings (keep the password in user-secrets:
 In Development with no `Host`, the email is written to the console log so you can copy the link.
 
 ## Home page: coming events
-The public home page has a "Coming events" side panel (next 8 events within 120 days; `GET /api/upcoming-events`, anonymous). Visitors see
+The public home page has a "Coming events" side panel (next 8 events within 120 days; `GET /api/upcoming-events`, anonymous). Visitors can hide or show it with the button above the page text; the choice is remembered in their browser. Visitors see
 date, time and title. When an active member is signed in, an event with unfilled duty places is annotated "n duties need people"; the
 annotation links to **My duties**, where they can sign up. An event they are already on shows "You are on duty".
 
@@ -145,7 +161,7 @@ their behalf by an **Admin or Secretary**. A yellow banner shows who is being ac
 Invoices (Admin only), Duties.
 - **Member details and boats** starts with the office record (name, email, phone, date of birth, status, emergency and medical details, address, and
   for Admins the member's login: create it or reset the password), then the member's own sections: memberships and boats and insurance (add/edit).
-  New members are added from the Members list (`#/members/new`) and open on their own page afterwards. The old `#/members/{id}` address redirects here.
+  New members are added by signing them up (see "Members added by staff"). The old `#/members/{id}` address redirects here.
 - **Family, Duties** are the same screens members use (add family members, sign up for duties).
 - **Invoices** is read-only and Admin only; payments, discounts and voiding stay on the Invoices screen for the Admin and Treasurer.
 How it works: those pages call `/api/me/*` with an `X-Act-As-Member` header, which the server honours only for the Admin and Secretary roles
@@ -159,14 +175,39 @@ The lead member of a family sees **My family** in the portal: the family's peopl
 join the family membership the lead holds this season, on the same invoice, with no extra charge because the family fee is flat. Their membership
 is Pending until that invoice is paid, then Active. If the lead has no membership this season yet, the person is simply added and picked up at
 renewal. Other family members can see the list but not add anyone; removing or editing family members stays with the secretary.
+Someone added **with an email address** gets their own login (Member role) and is emailed a link (`#/set-password?...`) to choose a password;
+it works once and for 3 days (an Identity password-reset token), and saving signs them in. Children and others without email are covered by the
+family membership without a login. If the email cannot be sent, the person is still added; an Admin can then use Reset password on their page.
 
 ## Member portal
-Members with a login see My details (edit phone, emergency contact and medical notes; change password), My invoices (read only) and My duties.
+Members with a login see My details (edit phone, emergency contact and medical notes; change password), My invoices (with Pay by bank when GoCardless is set up) and My duties.
 Admin creates a login on the member's page: a one-time temporary password is shown, and the same button resets it.
 Demo data (Development only) includes the login `callum@example.org` / `Change-me-123!`.
 
 **Before real use:** change or remove the seeded admin and demo logins.
 
+## Online payments (GoCardless)
+On My invoices, a member can pay the balance with **Pay by bank**: GoCardless Instant Bank Pay, approved in their banking app on
+GoCardless's own pages (the app never sees bank details). Coming back from GoCardless marks nothing paid. The invoice is paid,
+and its memberships made Active, only when GoCardless's webhook reports the payment `confirmed`. A failed payment just clears;
+a payment reversed after it was collected is removed again and the invoice goes back to owing (memberships back to Pending),
+with a warning in the log.
+
+While a payment is in progress the treasurer cannot record payments, change discounts or void that invoice. An attempt the member
+abandons stops blocking after an hour.
+
+Set-up (sandbox first):
+1. Create a GoCardless sandbox account, make an access token (read-write), and check Instant Bank Pay is enabled on the account.
+2. Add a webhook endpoint pointing at `https://<your site>/api/webhooks/gocardless` and note its secret. For local testing the URL must be
+   public: use a tunnel (Visual Studio Dev Tunnels or ngrok) to https://localhost:7080.
+3. Store both as secrets:
+   `dotnet user-secrets set "GoCardless:AccessToken" "..." --project SailingClub.Api`
+   `dotnet user-secrets set "GoCardless:WebhookSecret" "..." --project SailingClub.Api`
+4. `Email:BaseUrl` must be set outside Development: GoCardless sends members back to it.
+5. For real money, set `GoCardless:Environment` to `Live` and use a live token and webhook.
+
+The button only appears when both secrets are set. Webhook events are recorded in `ProcessedWebhookEvents`, so a repeated event is ignored.
+
 ## Not yet built
-Audit interceptor, automatic discounts from attendance, online payments, tests.
+Audit interceptor, automatic discounts from attendance, Direct Debit mandates for renewals, tests.
 Services are inline in controllers for now; extract to an Application project when it grows.

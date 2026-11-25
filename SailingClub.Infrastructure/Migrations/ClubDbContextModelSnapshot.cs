@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261123183944_Initial";
+    public override string LastMigrationId => "20261125125346_MemberChoosesPassword";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -533,6 +533,53 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("EventTypeDuties");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.GoCardlessPayment", b =>
+            {
+                var goCardlessPaymentId = b.Property<int>("GoCardlessPaymentId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(goCardlessPaymentId);
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(9, 2)
+                    .HasColumnType("decimal(9,2)");
+
+                b.Property<string>("BillingRequestId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("InvoiceId")
+                    .HasColumnType("int");
+
+                b.Property<string>("PaymentId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("GoCardlessPaymentId");
+
+                b.HasIndex("BillingRequestId")
+                    .IsUnique()
+                    .HasFilter("[BillingRequestId] IS NOT NULL");
+
+                b.HasIndex("PaymentId")
+                    .IsUnique()
+                    .HasFilter("[PaymentId] IS NOT NULL");
+
+                b.HasIndex("InvoiceId", "Status");
+
+                b.ToTable("GoCardlessPayments");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.Household", b =>
             {
                 var householdId = b.Property<int>("HouseholdId")
@@ -772,6 +819,10 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(9, 2)
                     .HasColumnType("decimal(9,2)");
 
+                b.Property<string>("ExternalId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
                 b.Property<int>("InvoiceId")
                     .HasColumnType("int");
 
@@ -786,6 +837,10 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(100)");
 
                 b.HasKey("PaymentId");
+
+                b.HasIndex("ExternalId")
+                    .IsUnique()
+                    .HasFilter("[ExternalId] IS NOT NULL");
 
                 b.HasIndex("InvoiceId");
 
@@ -812,7 +867,6 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("datetime2");
 
                 b.Property<string>("PasswordHash")
-                    .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("PayloadJson")
@@ -833,6 +887,30 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("PendingSignups");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.ProcessedWebhookEvent", b =>
+            {
+                b.Property<string>("EventId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<DateTime>("ProcessedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ResourceType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.HasKey("EventId");
+
+                b.ToTable("ProcessedWebhookEvents");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Season", b =>
@@ -862,6 +940,110 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Seasons");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteDocument", b =>
+            {
+                var siteDocumentId = b.Property<int>("SiteDocumentId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(siteDocumentId);
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("PublicId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("nvarchar(120)");
+
+                b.Property<DateTime>("UploadedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("SiteDocumentId");
+
+                b.HasIndex("PublicId")
+                    .IsUnique();
+
+                b.ToTable("SiteDocuments");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteDocumentFile", b =>
+            {
+                b.Property<int>("SiteDocumentId")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("Data")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.HasKey("SiteDocumentId");
+
+                b.ToTable("SiteDocumentFiles");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteMenuItem", b =>
+            {
+                var siteMenuItemId = b.Property<int>("SiteMenuItemId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(siteMenuItemId);
+
+                b.Property<string>("Content")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<bool>("IsVisible")
+                    .HasColumnType("bit");
+
+                b.Property<byte>("Kind")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("nvarchar(60)");
+
+                b.Property<int?>("ParentId")
+                    .HasColumnType("int");
+
+                b.Property<byte>("Placement")
+                    .HasColumnType("tinyint");
+
+                b.Property<bool>("ShowOnHomePage")
+                    .HasColumnType("bit");
+
+                b.Property<int?>("SiteDocumentId")
+                    .HasColumnType("int");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.Property<string>("Url")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("SiteMenuItemId");
+
+                b.HasIndex("SiteDocumentId");
+
+                b.HasIndex("ParentId", "SortOrder");
+
+                b.ToTable("SiteMenuItems");
             });
 
         modelBuilder.Entity("SailingClub.Domain.StorageAllocation", b =>
@@ -1070,6 +1252,17 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("EventType");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.GoCardlessPayment", b =>
+            {
+                b.HasOne("SailingClub.Domain.Invoice", "Invoice")
+                    .WithMany()
+                    .HasForeignKey("InvoiceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Invoice");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.Invoice", b =>
             {
                 b.HasOne("SailingClub.Domain.Member", "Member")
@@ -1148,6 +1341,32 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("SailingClub.Domain.SiteDocumentFile", b =>
+            {
+                b.HasOne("SailingClub.Domain.SiteDocument", null)
+                    .WithOne("File")
+                    .HasForeignKey("SailingClub.Domain.SiteDocumentFile", "SiteDocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteMenuItem", b =>
+            {
+                b.HasOne("SailingClub.Domain.SiteMenuItem", "Parent")
+                    .WithMany("Children")
+                    .HasForeignKey("ParentId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("SailingClub.Domain.SiteDocument", "Document")
+                    .WithMany()
+                    .HasForeignKey("SiteDocumentId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Document");
+
+                b.Navigation("Parent");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.StorageAllocation", b =>
             {
                 b.HasOne("SailingClub.Domain.Boat", "Boat")
@@ -1210,6 +1429,17 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
             {
                 b.Navigation("Memberships");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteDocument", b =>
+            {
+                b.Navigation("File")
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteMenuItem", b =>
+            {
+                b.Navigation("Children");
             });
 #pragma warning restore 612, 618
     }

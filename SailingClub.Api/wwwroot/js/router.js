@@ -5,8 +5,8 @@ import { HomeView } from './views/home.js';
 import { LoginView } from './views/login.js';
 import { SignupView } from './views/signup.js';
 import { VerifyView } from './views/verify.js';
+import { SetPasswordView } from './views/setPassword.js';
 import { MembersView } from './views/members.js';
-import { MemberEditView } from './views/memberEdit.js';
 import { HouseholdsView } from './views/households.js';
 import { HouseholdEditView } from './views/householdEdit.js';
 import { InvoicesView } from './views/invoices.js';
@@ -17,6 +17,7 @@ import { BoatsView } from './views/boats.js';
 import { StorageView } from './views/storage.js';
 import { EventsView } from './views/events.js';
 import { EventTypesView } from './views/eventTypes.js';
+import { SiteMenuAdminView } from './views/siteMenuAdmin.js';
 import { MeView } from './views/me.js';
 import { MeInvoicesView } from './views/meInvoices.js';
 import { MeDutiesView } from './views/meDuties.js';
@@ -26,6 +27,7 @@ const staff = ['Admin', 'Secretary'];
 const money = ['Admin', 'Treasurer'];
 const office = ['Admin', 'Secretary', 'Treasurer'];
 const member = ['Member'];
+const signedIn = ['Admin', 'Secretary', 'Treasurer', 'Member'];
 const admin = ['Admin'];
 
 const NotFound = { template: '<p class="empty">Page not found. <a href="#/">Go to the start page</a></p>' };
@@ -34,12 +36,18 @@ const NotFound = { template: '<p class="empty">Page not found. <a href="#/">Go t
 // meta.public pages use the club website layout; meta.acting pages are a member's own pages opened by an Admin (/as/{id}/...).
 const routes = [
   { path: '/home', component: HomeView, meta: { page: 'home', public: true } },
+  // A page of text from a public menu, shown in the home page layout.
+  { path: '/page/:id(\\d+)', component: HomeView, props: true, meta: { page: 'home', public: true } },
   { path: '/login', component: LoginView, meta: { page: 'login', public: true } },
   { path: '/verify', component: VerifyView, props: r => ({ token: String(r.query.token ?? '') }), meta: { page: 'verify', public: true } },
   { path: '/signup', component: SignupView, meta: { page: 'signup', public: true, guestOnly: true } },
+  // From the "choose your password" email sent to family members given a login.
+  { path: '/set-password', component: SetPasswordView, props: r => ({ email: String(r.query.email ?? ''), token: String(r.query.token ?? '') }),
+    meta: { page: 'setPassword', public: true } },
 
   { path: '/members', component: MembersView, meta: { page: 'members', roles: staff } },
-  { path: '/members/new', component: MemberEditView, props: { id: 'new' }, meta: { page: 'memberEdit', roles: staff } },
+  // Adding a member is signing them up: the same form as the public one, without a password (they choose it from the email).
+  { path: '/members/new', component: SignupView, props: { office: true }, meta: { page: 'members', roles: staff } },
   // There is no separate member record page any more: a member's own page (with the office fields on it) is the one place.
   { path: '/members/:id(\\d+)', redirect: to => `/as/${to.params.id}/me` },
   { path: '/households', component: HouseholdsView, meta: { page: 'households', roles: staff } },
@@ -52,8 +60,10 @@ const routes = [
   { path: '/storage', component: StorageView, meta: { page: 'storage', roles: office } },
   { path: '/duties', component: EventsView, meta: { page: 'duties', roles: staff } },   // the events calendar (path kept for old bookmarks)
   { path: '/event-types', component: EventTypesView, meta: { page: 'eventTypes', roles: staff } },
+  { path: '/website', component: SiteMenuAdminView, meta: { page: 'website', roles: admin } },
 
-  { path: '/me', component: MeView, meta: { page: 'me', roles: member } },
+  // Everyone's own account page, staff included (it says so if their login is not linked to a member record).
+  { path: '/me', component: MeView, meta: { page: 'me', roles: signedIn } },
   { path: '/me/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: member } },
   { path: '/me/family', component: MeFamilyView, meta: { page: 'meFamily', roles: member } },
   { path: '/me/duties', component: MeDutiesView, meta: { page: 'meDuties', roles: member } },

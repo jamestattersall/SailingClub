@@ -25,7 +25,9 @@ export const MeFamilyView = defineView('#me-family-tpl', () => ({
             emergencyContactName: text(f.emergencyContactName), emergencyContactPhone: text(f.emergencyContactPhone), medicalNotes: text(f.medicalNotes)
           }
         });
-        toast(`${f.firstName} added to your family`);
+        // The notice says whether their set-password email went (only when an email address was given).
+        toast(`${f.firstName} added to your family.${this.family.notice ? ' ' + this.family.notice : ''}`,
+          this.family.notice && this.family.notice.includes('could not') ? 'error' : 'ok');
         this.adding = false;
       } catch (e) { this.error = describeError(e); }
       finally { this.busy = false; }
