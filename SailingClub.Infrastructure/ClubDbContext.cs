@@ -27,6 +27,8 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<GoCardlessPayment> GoCardlessPayments => Set<GoCardlessPayment>();
+    public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -132,7 +134,28 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
         });
         b.Entity<Invoice>().HasIndex(x => new { x.MemberId, x.Status });
         b.Entity<InvoiceLine>().Property(x => x.Description).HasMaxLength(200);
-        b.Entity<Payment>().Property(x => x.Reference).HasMaxLength(100);
+        b.Entity<Payment>(e =>
+        {
+            e.Property(x => x.Reference).HasMaxLength(100);
+            e.Property(x => x.ExternalId).HasMaxLength(50);
+            e.HasIndex(x => x.ExternalId).IsUnique().HasFilter("[ExternalId] IS NOT NULL");
+        });
+        b.Entity<GoCardlessPayment>(e =>
+        {
+            e.Property(x => x.BillingRequestId).HasMaxLength(50);
+            e.Property(x => x.PaymentId).HasMaxLength(50);
+            e.HasIndex(x => x.BillingRequestId).IsUnique().HasFilter("[BillingRequestId] IS NOT NULL");
+            e.HasIndex(x => x.PaymentId).IsUnique().HasFilter("[PaymentId] IS NOT NULL");
+            e.HasIndex(x => new { x.InvoiceId, x.Status });
+            e.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<ProcessedWebhookEvent>(e =>
+        {
+            e.HasKey(x => x.EventId);
+            e.Property(x => x.EventId).HasMaxLength(50);
+            e.Property(x => x.ResourceType).HasMaxLength(50);
+            e.Property(x => x.Action).HasMaxLength(50);
+        });
         foreach (var p in b.Model.GetEntityTypes().SelectMany(t => t.GetProperties())
                      .Where(p => p.ClrType == typeof(decimal)))
             p.SetPrecision(9); // scale 2 set below

@@ -52,7 +52,9 @@ public record InvoiceListItem(int InvoiceId, string MemberName, DateOnly IssuedO
 public record LineDto(string Description, decimal Amount);
 public record PaymentDto(int PaymentId, DateOnly PaidOn, decimal Amount, PaymentMethod Method, string? Reference);
 public record InvoiceDetail(int InvoiceId, string MemberName, DateOnly IssuedOn, DateOnly DueOn, InvoiceStatus Status,
-    decimal Total, decimal Paid, decimal Balance, List<LineDto> Lines, List<PaymentDto> Payments, string? VoidReason);
+    decimal Total, decimal Paid, decimal Balance, List<LineDto> Lines, List<PaymentDto> Payments, string? VoidReason,
+    bool OnlinePaymentPending = false, bool CanPayOnline = false);
+public record OnlinePaymentStart(string RedirectUrl);
 
 public class PaymentInput
 {

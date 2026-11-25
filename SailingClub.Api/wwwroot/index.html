@@ -241,6 +241,7 @@
       <tr v-for="p in detail.payments" class="paid"><td>Paid {{ fmtDate(p.paidOn) }} by {{ p.method }} {{ p.reference }}</td><td class="num">−{{ money(p.amount) }}</td></tr>
       <tr class="total"><td>Balance</td><td class="num">{{ money(detail.balance) }}</td></tr>
     </table>
+    <p class="hint" v-if="detail.onlinePaymentPending">The member is paying this invoice online through GoCardless. Payments, discounts and voiding are paused until the money arrives or the payment fails.</p>
 
     <form class="pay" v-if="canPay()" @submit.prevent="pay()">
       <input type="date" v-model="payment.paidOn" required>
@@ -838,7 +839,12 @@
       <tr v-for="p in detail.payments" class="paid"><td>Paid {{ fmtDate(p.paidOn) }}</td><td class="num">−{{ money(p.amount) }}</td></tr>
       <tr class="total"><td>Balance</td><td class="num">{{ money(detail.balance) }}</td></tr>
     </table>
-    <p class="hint" v-if="detail.balance > 0 && detail.status !== 'Void' && !store.actAs">To pay, please contact the club treasurer. Payments are recorded here once received.</p>
+    <p v-if="detail.canPayOnline">
+      <button @click="payOnline()" :disabled="paying">{{ paying ? 'Opening GoCardless...' : 'Pay ' + money(detail.balance) + ' by bank' }}</button>
+      <span class="hint"> You approve the payment in your banking app, through GoCardless.</span>
+    </p>
+    <p class="hint" v-if="detail.onlinePaymentPending">An online payment for this invoice is being processed. It will show here once the money arrives.</p>
+    <p class="hint" v-if="detail.balance > 0 && detail.status !== 'Void' && !store.actAs && !detail.canPayOnline && !detail.onlinePaymentPending">To pay, please contact the club treasurer. Payments are recorded here once received.</p>
     <p class="hint" v-if="store.actAs">Payments, discounts and voiding are on the Invoices screen.</p>
   </section>
 </template>

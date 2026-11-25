@@ -69,6 +69,10 @@ builder.Services.AddRateLimiter(o =>
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.AddScoped<Mailer>();
 builder.Services.AddScoped<RenewalService>();
+// Online payments are off until GoCardless:AccessToken and GoCardless:WebhookSecret are set (in user-secrets, never appsettings).
+builder.Services.Configure<GoCardlessOptions>(builder.Configuration.GetSection("GoCardless"));
+builder.Services.AddHttpClient("GoCardless");
+builder.Services.AddScoped<GoCardlessService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers(o => o.Filters.Add<AntiforgeryFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

@@ -161,12 +161,34 @@ is Pending until that invoice is paid, then Active. If the lead has no membershi
 renewal. Other family members can see the list but not add anyone; removing or editing family members stays with the secretary.
 
 ## Member portal
-Members with a login see My details (edit phone, emergency contact and medical notes; change password), My invoices (read only) and My duties.
+Members with a login see My details (edit phone, emergency contact and medical notes; change password), My invoices (with Pay by bank when GoCardless is set up) and My duties.
 Admin creates a login on the member's page: a one-time temporary password is shown, and the same button resets it.
 Demo data (Development only) includes the login `callum@example.org` / `Change-me-123!`.
 
 **Before real use:** change or remove the seeded admin and demo logins.
 
+## Online payments (GoCardless)
+On My invoices, a member can pay the balance with **Pay by bank**: GoCardless Instant Bank Pay, approved in their banking app on
+GoCardless's own pages (the app never sees bank details). Coming back from GoCardless marks nothing paid. The invoice is paid,
+and its memberships made Active, only when GoCardless's webhook reports the payment `confirmed`. A failed payment just clears;
+a payment reversed after it was collected is removed again and the invoice goes back to owing (memberships back to Pending),
+with a warning in the log.
+
+While a payment is in progress the treasurer cannot record payments, change discounts or void that invoice. An attempt the member
+abandons stops blocking after an hour.
+
+Set-up (sandbox first):
+1. Create a GoCardless sandbox account, make an access token (read-write), and check Instant Bank Pay is enabled on the account.
+2. Add a webhook endpoint pointing at `https://<your site>/api/webhooks/gocardless` and note its secret. For local testing the URL must be
+   public: use a tunnel (Visual Studio Dev Tunnels or ngrok) to https://localhost:7080.
+3. Store both as secrets:
+   `dotnet user-secrets set "GoCardless:AccessToken" "..." --project SailingClub.Api`
+   `dotnet user-secrets set "GoCardless:WebhookSecret" "..." --project SailingClub.Api`
+4. `Email:BaseUrl` must be set outside Development: GoCardless sends members back to it.
+5. For real money, set `GoCardless:Environment` to `Live` and use a live token and webhook.
+
+The button only appears when both secrets are set. Webhook events are recorded in `ProcessedWebhookEvents`, so a repeated event is ignored.
+
 ## Not yet built
-Audit interceptor, automatic discounts from attendance, online payments, tests.
+Audit interceptor, automatic discounts from attendance, Direct Debit mandates for renewals, tests.
 Services are inline in controllers for now; extract to an Application project when it grows.

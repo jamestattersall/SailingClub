@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261123183944_Initial";
+    public override string LastMigrationId => "20261124212310_AddGoCardlessPayments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -533,6 +533,53 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("EventTypeDuties");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.GoCardlessPayment", b =>
+            {
+                var goCardlessPaymentId = b.Property<int>("GoCardlessPaymentId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(goCardlessPaymentId);
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(9, 2)
+                    .HasColumnType("decimal(9,2)");
+
+                b.Property<string>("BillingRequestId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("InvoiceId")
+                    .HasColumnType("int");
+
+                b.Property<string>("PaymentId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("GoCardlessPaymentId");
+
+                b.HasIndex("BillingRequestId")
+                    .IsUnique()
+                    .HasFilter("[BillingRequestId] IS NOT NULL");
+
+                b.HasIndex("PaymentId")
+                    .IsUnique()
+                    .HasFilter("[PaymentId] IS NOT NULL");
+
+                b.HasIndex("InvoiceId", "Status");
+
+                b.ToTable("GoCardlessPayments");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.Household", b =>
             {
                 var householdId = b.Property<int>("HouseholdId")
@@ -772,6 +819,10 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(9, 2)
                     .HasColumnType("decimal(9,2)");
 
+                b.Property<string>("ExternalId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
                 b.Property<int>("InvoiceId")
                     .HasColumnType("int");
 
@@ -786,6 +837,10 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(100)");
 
                 b.HasKey("PaymentId");
+
+                b.HasIndex("ExternalId")
+                    .IsUnique()
+                    .HasFilter("[ExternalId] IS NOT NULL");
 
                 b.HasIndex("InvoiceId");
 
@@ -833,6 +888,30 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("PendingSignups");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.ProcessedWebhookEvent", b =>
+            {
+                b.Property<string>("EventId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<DateTime>("ProcessedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ResourceType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.HasKey("EventId");
+
+                b.ToTable("ProcessedWebhookEvents");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Season", b =>
@@ -1068,6 +1147,17 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("EventType");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.GoCardlessPayment", b =>
+            {
+                b.HasOne("SailingClub.Domain.Invoice", "Invoice")
+                    .WithMany()
+                    .HasForeignKey("InvoiceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Invoice");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Invoice", b =>
