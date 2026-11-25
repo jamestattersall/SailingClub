@@ -277,3 +277,29 @@ public class FamilyMemberInput
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [StringLength(1000)] public string? MedicalNotes { get; set; }
 }
+
+// ---- Public site: menus, pages and documents
+/// <summary>A menu item as the public site shows it. Href is null for an item that only opens its sub-menu.</summary>
+public record SiteMenuNode(int Id, string Label, string? Href, bool External, List<SiteMenuNode> Children);
+public record SitePageDto(int Id, string Label, string Content);
+public record SiteDto(List<SiteMenuNode> Top, List<SiteMenuNode> Left, SitePageDto? Home);
+
+public record SiteMenuItemDto(int Id, int? ParentId, string Label, int SortOrder, MenuPlacement Placement, bool IsVisible,
+    MenuItemKind Kind, string? Url, int? SiteDocumentId, string? Content, bool ShowOnHomePage);
+
+public class SiteMenuItemInput
+{
+    public int? ParentId { get; set; }
+    [Required, StringLength(60)] public string Label { get; set; } = "";
+    public MenuPlacement Placement { get; set; } = MenuPlacement.Top;
+    public bool IsVisible { get; set; } = true;
+    public MenuItemKind Kind { get; set; } = MenuItemKind.None;
+    [StringLength(500)] public string? Url { get; set; }
+    public int? SiteDocumentId { get; set; }
+    [StringLength(20000)] public string? Content { get; set; }
+    public bool ShowOnHomePage { get; set; }
+}
+
+public record MoveMenuItemRequest(bool Up);
+
+public record SiteDocumentDto(int Id, string Title, string FileName, string ContentType, long Size, DateTime UploadedAt, string Url, int UsedBy);

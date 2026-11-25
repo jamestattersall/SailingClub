@@ -29,6 +29,9 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<GoCardlessPayment> GoCardlessPayments => Set<GoCardlessPayment>();
     public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
+    public DbSet<SiteMenuItem> SiteMenuItems => Set<SiteMenuItem>();
+    public DbSet<SiteDocument> SiteDocuments => Set<SiteDocument>();
+    public DbSet<SiteDocumentFile> SiteDocumentFiles => Set<SiteDocumentFile>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -149,6 +152,25 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.HasIndex(x => new { x.InvoiceId, x.Status });
             e.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         });
+        b.Entity<SiteMenuItem>(e =>
+        {
+            e.Property(x => x.Label).HasMaxLength(60);
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.HasIndex(x => new { x.ParentId, x.SortOrder });
+            // Deleting is refused while an item has sub-items, so no cascade is needed (and SQL Server forbids one on a self-reference).
+            e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+            // A document in use by a menu item cannot be deleted.
+            e.HasOne(x => x.Document).WithMany().HasForeignKey(x => x.SiteDocumentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<SiteDocument>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(120);
+            e.Property(x => x.FileName).HasMaxLength(200);
+            e.Property(x => x.ContentType).HasMaxLength(100);
+            e.HasIndex(x => x.PublicId).IsUnique();
+            e.HasOne(x => x.File).WithOne().HasForeignKey<SiteDocumentFile>(x => x.SiteDocumentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<SiteDocumentFile>().HasKey(x => x.SiteDocumentId);
         b.Entity<ProcessedWebhookEvent>(e =>
         {
             e.HasKey(x => x.EventId);

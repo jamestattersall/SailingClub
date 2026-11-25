@@ -24,18 +24,10 @@
         <span>Combs Sailing Club</span>
       </a>
       <button class="site-toggle" type="button" :aria-expanded="String(menuOpen)" aria-controls="site-menu" @click="menuOpen = !menuOpen">Menu</button>
+      <!-- Menus along the top are edited on the Website menus screen; Club office is added for staff. -->
       <nav class="site-nav" id="site-menu" :class="{ open: menuOpen }" aria-label="Main">
-        <ul>
-          <li v-for="item in siteMenu()" :key="item.label" :class="{ dd: item.children }">
-            <a v-if="!item.children" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null" @click="menuOpen = false">{{ item.label }}</a>
-            <button v-else type="button" aria-haspopup="true">{{ item.label }}</button>
-            <ul v-if="item.children">
-              <li v-for="c in item.children" :key="c.label">
-                <a :href="c.href" :target="c.external ? '_blank' : null" :rel="c.external ? 'noopener' : null" @click="menuOpen = false">{{ c.label }}</a>
-              </li>
-            </ul>
-          </li>
-        </ul>
+        <menu-items :items="site.top" mode="bar"></menu-items>
+        <ul v-if="can('Admin', 'Secretary', 'Treasurer')" class="site-office"><li><a :href="homeLink()">Club office</a></li></ul>
       </nav>
       <div class="site-account">
         <span v-if="store.user"><a class="btn" :href="homeLink()">My account</a> <button class="link light" @click="logout()">Sign out</button></span>
@@ -61,6 +53,7 @@
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/storage" :class="{ on: page === 'storage' }">Storage</a>
       <a v-if="can('Admin', 'Secretary')" href="#/duties" :class="{ on: page === 'duties' }">Events calendar</a>
       <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
+      <a v-if="can('Admin')" href="#/website" :class="{ on: page === 'website' }">Website menus</a>
       <a v-if="can('Member')" href="#/me" :class="{ on: page === 'me' }">My details</a>
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
       <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
@@ -1068,24 +1061,183 @@
   </div>
 </template>
 
+<template id="site-menu-tpl">
+  <header class="bar"><h1>Website menus</h1></header>
+  <p class="hint">The menus on the public home page. Up to 4 menus fit along the top, beside the logo; any number can go in the
+    toolbar down the left. Each item can show a page of text, go to a web address, or open a document uploaded below, and can have
+    its own sub-items. Hidden items stay here but are not shown on the website.</p>
+  <p class="err" v-if="error && !editing">{{ error }}</p>
+
+  <div class="section" v-for="p in placements" :key="p.value">
+    <div class="bar">
+      <h2>{{ p.title }}</h2>
+      <button class="small" @click="startNew(null, p.value)" :disabled="p.value === 'Top' && topCount() >= 4"
+              :title="p.value === 'Top' && topCount() >= 4 ? 'The top is full. Hide a menu there first.' : null">Add menu</button>
+    </div>
+    <table>
+      <thead><tr><th>Menu item</th><th>When clicked</th><th>On the website</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="r in rows(p.value)" :key="r.item.id" :class="{ sel: editing && form.id === r.item.id }">
+          <td :style="{ paddingLeft: (0.8 + r.depth * 1.5) + 'rem' }">
+            <span v-if="r.depth" aria-hidden="true">&#x2514; </span>{{ r.item.label }}
+            <span class="pennant active" v-if="r.item.showOnHomePage">Home page text</span>
+          </td>
+          <td class="menu-what">{{ kindText(r.item) }}</td>
+          <td><span class="pennant" :class="r.shown ? 'active' : 'lapsed'">{{ shownText(r) }}</span></td>
+          <td class="num">
+            <div class="row-actions menu-actions">
+              <button class="small" @click="move(r.item, true)" :disabled="r.first" :aria-label="'Move ' + r.item.label + ' up'">&#x2191;</button>
+              <button class="small" @click="move(r.item, false)" :disabled="r.last" :aria-label="'Move ' + r.item.label + ' down'">&#x2193;</button>
+              <button class="small" @click="startNew(r.item.id, p.value)" v-if="canAddChild(r)">Add sub-item</button>
+              <button class="small" @click="edit(r.item)">Edit</button>
+            </div>
+          </td>
+        </tr>
+        <tr v-if="!rows(p.value).length"><td colspan="4" class="empty">No menus here yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <form class="grid card section menu-form" v-if="editing" @submit.prevent="save()">
+    <h2 class="wide">{{ form.id ? 'Edit "' + form.label + '"' : 'New menu item' }}</h2>
+    <label>Name <input v-model="form.label" required maxlength="60"></label>
+    <label>Goes in
+      <select v-model="form.parentId">
+        <option :value="null">Nowhere: it is a top-level menu</option>
+        <option v-for="o in parentOptions()" :key="o.id" :value="o.id">{{ o.text }}</option>
+      </select>
+    </label>
+    <label v-if="form.parentId === null">Placed
+      <select v-model="form.placement">
+        <option value="Top">Along the top, beside the logo</option>
+        <option value="Left">In the toolbar down the left</option>
+      </select>
+    </label>
+    <label>When clicked
+      <select v-model="form.kind">
+        <option value="Page">Show a page of text</option>
+        <option value="Url">Go to a web address</option>
+        <option value="Document">Open an uploaded document</option>
+        <option value="None">Nothing: it just opens its sub-items</option>
+      </select>
+    </label>
+
+    <label class="wide" v-if="form.kind === 'Url'">Web address
+      <input v-model="form.url" required maxlength="500" placeholder="https://www.example.org/page">
+      <span class="hint">A full address starting https://, an email address starting mailto:, or a page of this site such as #/signup.</span>
+    </label>
+
+    <label class="wide" v-if="form.kind === 'Document'">Document
+      <select v-model="form.siteDocumentId" required>
+        <option :value="null" disabled>Choose a document...</option>
+        <option v-for="d in docs" :key="d.id" :value="d.id">{{ d.title }} ({{ d.fileName }})</option>
+      </select>
+      <span class="hint" v-if="!docs.length">No documents yet. Upload one in Documents, below, first.</span>
+    </label>
+
+    <div class="wide" v-if="form.kind === 'Page'">
+      <div class="bar">
+        <strong>Page text</strong>
+        <button type="button" class="small" @click="preview = !preview">{{ preview ? 'Edit text' : 'Preview' }}</button>
+      </div>
+      <textarea v-if="!preview" v-model="form.content" rows="12" maxlength="20000" class="menu-text" aria-label="Page text"></textarea>
+      <div v-else class="site-content menu-preview" v-html="renderText(form.content)"></div>
+      <p class="hint"># Heading, ## Smaller heading, - bulleted list, 1. numbered list, **bold**, *italic*,
+        [link text](https://...). Leave a blank line between paragraphs.</p>
+      <label class="check"><input type="checkbox" v-model="form.showOnHomePage"> Show this text on the home page (it replaces any other home page text)</label>
+    </div>
+
+    <label class="check wide"><input type="checkbox" v-model="form.isVisible"> Show on the website</label>
+    <p class="err wide" v-if="error">{{ error }}</p>
+    <div class="wide actions row-actions">
+      <button class="primary" :disabled="busy">Save</button>
+      <button type="button" @click="editing = false">Cancel</button>
+      <button type="button" v-if="form.id" @click="remove()" :disabled="busy">Delete</button>
+    </div>
+  </form>
+
+  <div class="section">
+    <h2>Documents</h2>
+    <p class="hint">Files a menu item can open, such as the constitution or a form. Anyone with the link can open them, so do not
+      upload anything private. PDF, Word, Excel, PowerPoint, OpenDocument, text, CSV or images, up to 20 MB.</p>
+    <table>
+      <thead><tr><th>Title</th><th>File</th><th class="num">Size</th><th>Uploaded</th><th>Used by</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="d in docs" :key="d.id">
+          <td>{{ d.title }}</td>
+          <td class="menu-what">{{ d.fileName }}</td>
+          <td class="num">{{ fileSize(d.size) }}</td>
+          <td>{{ fmtDate(d.uploadedAt) }}</td>
+          <td>{{ d.usedBy ? d.usedBy + (d.usedBy === 1 ? ' menu item' : ' menu items') : 'Not used' }}</td>
+          <td class="num">
+            <div class="row-actions menu-actions">
+              <a class="btn small" :href="d.url" target="_blank" rel="noopener">Open</a>
+              <button class="small" @click="copyLink(d)">Copy link</button>
+              <button class="small" @click="deleteDoc(d)" :disabled="d.usedBy > 0" :title="d.usedBy ? 'Used by a menu item' : null">Delete</button>
+            </div>
+          </td>
+        </tr>
+        <tr v-if="!docs.length"><td colspan="6" class="empty">No documents yet.</td></tr>
+      </tbody>
+    </table>
+    <form class="grid card section" @submit.prevent="uploadDoc()">
+      <label>Title <input v-model="uploadTitle" maxlength="120" placeholder="Leave blank to use the file name"></label>
+      <label>File <input type="file" :key="uploadKey" @change="pickFile($event)"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.txt,.csv,.jpg,.jpeg,.png,.gif"></label>
+      <p class="err wide" v-if="uploadError">{{ uploadError }}</p>
+      <div class="wide actions"><button class="primary" :disabled="busy">Upload document</button></div>
+    </form>
+  </div>
+</template>
+
+<!-- One public menu level; uses itself for sub-menus. 'bar' = drop-downs (top of page), 'tree' = expanding sections (left toolbar). -->
+<template id="menu-items-tpl">
+  <ul>
+    <li v-for="item in items" :key="item.id" :class="{ dd: item.children.length > 0 }">
+      <details v-if="mode === 'tree' && item.children.length">
+        <summary>{{ item.label }}</summary>
+        <a v-if="item.href" class="menu-self" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null">Open {{ item.label }}</a>
+        <menu-items :items="item.children" mode="tree"></menu-items>
+      </details>
+      <template v-else>
+        <a v-if="item.href" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null">{{ item.label }}</a>
+        <button v-else type="button" :aria-haspopup="item.children.length ? 'true' : null">{{ item.label }}</button>
+        <menu-items v-if="item.children.length" :items="item.children" :mode="mode"></menu-items>
+      </template>
+    </li>
+  </ul>
+</template>
+
 <template id="home-tpl">
   <div class="home-page">
-  <div class="home-grid">
+  <div class="home-grid" :class="{ 'has-left': site.left.length > 0, 'no-events': !showEvents }">
+    <nav class="home-left" v-if="site.left.length" aria-label="Club information">
+      <menu-items :items="site.left" mode="tree"></menu-items>
+    </nav>
+
     <div class="home-main">
-      <section class="cards">
-        <article class="card" v-for="c in cards" :key="c.title">
-          <h2>{{ c.title }}</h2>
-          <p>{{ c.text }}</p>
-          <p><a :href="c.href" target="_blank" rel="noopener">{{ c.label }}</a></p>
-        </article>
-      </section>
-      <section class="members-band">
-        <h2>Members</h2>
-        <p>Sign in to see your details, boats, invoices and duties, or sign up online to join the club.</p>
-        <p><a class="btn" href="#/login">Sign in</a> <a class="btn" href="#/signup">Join online</a></p>
-      </section>
+      <div class="home-tools">
+        <button type="button" class="small" @click="toggleEvents()" :aria-expanded="String(showEvents)" aria-controls="events-panel">
+          {{ showEvents ? 'Hide events' : 'Show events' }}
+        </button>
+      </div>
+      <article class="site-content" v-if="pageId && page">
+        <h1>{{ page.label }}</h1>
+        <div v-html="renderText(page.content)"></div>
+      </article>
+      <article class="site-content" v-else-if="pageId && pageMissing">
+        <h1>Page not found</h1>
+        <p>This page is not available. <a href="#/home">Go to the home page</a></p>
+      </article>
+      <article class="site-content" v-else-if="!pageId && site.home">
+        <div v-html="renderText(site.home.content)"></div>
+      </article>
+      <article class="site-content" v-else-if="!pageId && site.loaded && can('Admin')">
+        <p class="hint">No home page text yet. On <a href="#/website">Website menus</a>, tick "Show this text on the home page" on a page.</p>
+      </article>
     </div>
-    <aside class="events-panel" aria-labelledby="coming-events">
+
+    <aside class="events-panel" id="events-panel" v-if="showEvents" aria-labelledby="coming-events">
       <h2 id="coming-events">Coming events</h2>
       <p class="hint" v-if="loading">Loading...</p>
       <ul class="event-list" v-if="events.length">

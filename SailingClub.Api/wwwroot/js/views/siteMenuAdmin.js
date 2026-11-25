@@ -1,0 +1,152 @@
+import { defineView } from '../defineView.js';
+import { api, upload, describeError } from '../api.js';
+import { toast } from '../store.js';
+import { loadSite } from '../siteMenu.js';
+
+const MAX_TOP = 4;     // menus along the top, beside the logo (the server checks too)
+const MAX_DEPTH = 4;   // a top-level menu and three levels below it
+
+const blank = (parentId = null, placement = 'Top') => ({
+  id: null, parentId, label: '', placement, isVisible: true, kind: 'Page', url: '', siteDocumentId: null, content: '', showOnHomePage: false
+});
+const byOrder = (a, b) => a.sortOrder - b.sortOrder || a.id - b.id;
+
+function fileSize(bytes) {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
+    items: [], docs: [], error: '', busy: false,
+    editing: false, form: blank(), preview: false,
+    uploadTitle: '', uploadFile: null, uploadKey: 0, uploadError: '',
+    placements: [
+      { value: 'Top', title: `Along the top, beside the logo (up to ${MAX_TOP})` },
+      { value: 'Left', title: 'Toolbar down the left of the home page' }
+    ],
+    fileSize,
+
+    async load() {
+      try { [this.items, this.docs] = await Promise.all([api('/site-menu'), api('/site-documents')]); }
+      catch (e) { this.error = describeError(e); }
+    },
+    // After any change: reload this screen and the menus the public site shows.
+    async refresh() { await Promise.all([this.load(), loadSite(true)]); },
+
+    // The menu tree for one placement, flattened in display order, with each row's depth (0 = top level).
+    rows(placement) {
+      const out = [];
+      const walk = (parentId, depth, parentShown) => {
+        const kids = this.items.filter(i => i.parentId === parentId && (parentId !== null || i.placement === placement)).sort(byOrder);
+        kids.forEach((item, n) => {
+          const shown = parentShown && item.isVisible;
+          out.push({ item, depth, shown, first: n === 0, last: n === kids.length - 1 });
+          if (depth < MAX_DEPTH) walk(item.id, depth + 1, shown);
+        });
+      };
+      walk(null, 0, true);
+      return out;
+    },
+    topCount() { return this.items.filter(i => i.parentId === null && i.placement === 'Top' && i.isVisible).length; },
+    canAddChild(r) { return r.depth < MAX_DEPTH - 1; },
+
+    // Menus the item being edited can go inside: not itself, nothing below it, and not already at the deepest level.
+    parentOptions() {
+      const out = [];
+      for (const p of this.placements) {
+        let skipBelow = null;
+        for (const r of this.rows(p.value)) {
+          if (skipBelow !== null && r.depth > skipBelow) continue;
+          skipBelow = null;
+          if (this.form.id !== null && r.item.id === this.form.id) { skipBelow = r.depth; continue; }
+          if (r.depth >= MAX_DEPTH - 1) continue;
+          const where = r.depth === 0 ? (p.value === 'Top' ? ' (top)' : ' (left)') : '';
+          out.push({ id: r.item.id, text: '— '.repeat(r.depth) + r.item.label + where });
+        }
+      }
+      return out;
+    },
+
+    kindText(item) {
+      switch (item.kind) {
+        case 'None': return 'Opens its sub-menu';
+        case 'Page': return 'Shows a page of text';
+        case 'Url': return item.url;
+        case 'Document': return 'Opens ' + (this.docs.find(d => d.id === item.siteDocumentId)?.title ?? 'a document');
+        default: return '';
+      }
+    },
+    shownText(r) { return !r.item.isVisible ? 'Hidden' : r.shown ? 'Shown' : 'Hidden by its menu'; },
+
+    startNew(parentId, placement) {
+      this.form = blank(parentId, placement);
+      this.error = ''; this.preview = false; this.editing = true;
+    },
+    edit(item) {
+      this.form = { ...item, url: item.url ?? '', content: item.content ?? '' };
+      this.error = ''; this.preview = false; this.editing = true;
+    },
+    async save() {
+      this.busy = true; this.error = '';
+      const f = this.form;
+      const body = {
+        parentId: f.parentId, label: f.label, placement: f.placement, isVisible: f.isVisible, kind: f.kind,
+        url: f.kind === 'Url' ? f.url : null,
+        siteDocumentId: f.kind === 'Document' ? f.siteDocumentId : null,
+        content: f.kind === 'Page' ? f.content : null,
+        showOnHomePage: f.kind === 'Page' && f.showOnHomePage
+      };
+      try {
+        if (f.id) await api(`/site-menu/${f.id}`, { method: 'PUT', body });
+        else await api('/site-menu', { method: 'POST', body });
+        toast('Menu saved');
+        this.editing = false;
+        await this.refresh();
+      } catch (e) { this.error = describeError(e); }
+      finally { this.busy = false; }
+    },
+    async remove() {
+      if (!confirm(`Delete "${this.form.label}"?`)) return;
+      this.busy = true; this.error = '';
+      try {
+        await api(`/site-menu/${this.form.id}`, { method: 'DELETE' });
+        toast('Menu item deleted');
+        this.editing = false;
+        await this.refresh();
+      } catch (e) { this.error = describeError(e); }
+      finally { this.busy = false; }
+    },
+    async move(item, up) {
+      this.error = '';
+      try { await api(`/site-menu/${item.id}/move`, { method: 'POST', body: { up } }); await this.refresh(); }
+      catch (e) { this.error = describeError(e); }
+    },
+
+    // ---- Documents
+    pickFile(event) { this.uploadFile = event.target.files[0] ?? null; },
+    async uploadDoc() {
+      if (!this.uploadFile) { this.uploadError = 'Choose a file to upload.'; return; }
+      this.busy = true; this.uploadError = '';
+      const data = new FormData();
+      data.append('file', this.uploadFile);
+      data.append('title', this.uploadTitle);
+      try {
+        await upload('/site-documents', data);
+        toast('Document uploaded');
+        this.uploadTitle = ''; this.uploadFile = null; this.uploadKey++;   // a new key gives a fresh, empty file input
+        this.docs = await api('/site-documents');
+      } catch (e) { this.uploadError = describeError(e); }
+      finally { this.busy = false; }
+    },
+    async deleteDoc(d) {
+      if (!confirm(`Delete the document "${d.title}"? Anyone with its link will no longer be able to open it.`)) return;
+      this.uploadError = '';
+      try { await api(`/site-documents/${d.id}`, { method: 'DELETE' }); toast('Document deleted'); this.docs = await api('/site-documents'); }
+      catch (e) { this.uploadError = describeError(e); }
+    },
+    async copyLink(d) {
+      try { await navigator.clipboard.writeText(location.origin + d.url); toast('Link copied'); }
+      catch { toast('Could not copy. Right-click Open and copy the link instead.', 'error'); }
+    }
+}));

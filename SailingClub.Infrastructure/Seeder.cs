@@ -143,6 +143,40 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
+        if (!await db.SiteMenuItems.AnyAsync())
+        {
+            // The public menu as it was when menus became editable: links to the club's existing website. Admins change it
+            // on the Website menus screen. (If every item is deleted, this comes back on the next start.)
+            const string site = "https://www.combssailingclub.co.uk";
+            SiteMenuItem Link(string label, string path, int order) =>
+                new() { Label = label, Kind = MenuItemKind.Url, Url = path.StartsWith('#') ? path : site + path, SortOrder = order };
+            SiteMenuItem Menu(string label, int order, params SiteMenuItem[] children) =>
+                new() { Label = label, Kind = MenuItemKind.None, SortOrder = order, Children = [.. children] };
+
+            db.SiteMenuItems.AddRange(
+                Menu("Club", 1,
+                    Link("History", "/history/", 1), Link("Constitution", "/constitution/", 2),
+                    Link("Bye Laws", "/constitution#byelaws", 3), Link("Boat park rules", "/constitution#boatparkrules", 4),
+                    Link("General Purposes committee", "/general-purposes-gp-committee-members/", 5),
+                    Link("Sailing committee", "/sailing-committee/", 6), Link("Join the club", "#/signup", 7)),
+                Menu("Sailing", 2,
+                    Link("Learn to sail", "/learn-to-sail/", 1), Link("Sailing instructions", "/sailing-instructions/", 2),
+                    Link("Rules supplement 2015", "/rules-supplement-2015/", 3), Link("Duties", "/duties/", 4), Link("Results", "/results-2/", 5)),
+                Menu("Paddling & Swimming", 3,
+                    Link("Paddling committee", "/paddling-committee/", 1), Link("Paddling and swimming FAQs", "/paddling-and-swimming-faqs/", 2),
+                    Link("Club paddleboards", "/club-paddleboards/", 3)),
+                Link("Contact us", "/contact-us/", 4),
+                // Not in any menu (hidden), but its text is the home page's welcome.
+                new SiteMenuItem
+                {
+                    Label = "Welcome", Placement = MenuPlacement.Left, SortOrder = 1, IsVisible = false, Kind = MenuItemKind.Page,
+                    ShowOnHomePage = true,
+                    Content = "# Welcome to Combs Sailing Club\n\nSailing, paddling and swimming at Combs Reservoir in the High Peak.\n\n" +
+                              "Members can [sign in](#/login) to see their details, boats, invoices and duties, or [join online](#/signup)."
+                });
+            await db.SaveChangesAsync();
+        }
+
         if (demoData && !await db.ClubEvents.AnyAsync())
         {
             var today = DateOnly.FromDateTime(DateTime.Today);

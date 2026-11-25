@@ -17,6 +17,7 @@ import { BoatsView } from './views/boats.js';
 import { StorageView } from './views/storage.js';
 import { EventsView } from './views/events.js';
 import { EventTypesView } from './views/eventTypes.js';
+import { SiteMenuAdminView } from './views/siteMenuAdmin.js';
 import { MeView } from './views/me.js';
 import { MeInvoicesView } from './views/meInvoices.js';
 import { MeDutiesView } from './views/meDuties.js';
@@ -34,6 +35,8 @@ const NotFound = { template: '<p class="empty">Page not found. <a href="#/">Go t
 // meta.public pages use the club website layout; meta.acting pages are a member's own pages opened by an Admin (/as/{id}/...).
 const routes = [
   { path: '/home', component: HomeView, meta: { page: 'home', public: true } },
+  // A page of text from a public menu, shown in the home page layout.
+  { path: '/page/:id(\\d+)', component: HomeView, props: true, meta: { page: 'home', public: true } },
   { path: '/login', component: LoginView, meta: { page: 'login', public: true } },
   { path: '/verify', component: VerifyView, props: r => ({ token: String(r.query.token ?? '') }), meta: { page: 'verify', public: true } },
   { path: '/signup', component: SignupView, meta: { page: 'signup', public: true, guestOnly: true } },
@@ -52,6 +55,7 @@ const routes = [
   { path: '/storage', component: StorageView, meta: { page: 'storage', roles: office } },
   { path: '/duties', component: EventsView, meta: { page: 'duties', roles: staff } },   // the events calendar (path kept for old bookmarks)
   { path: '/event-types', component: EventTypesView, meta: { page: 'eventTypes', roles: staff } },
+  { path: '/website', component: SiteMenuAdminView, meta: { page: 'website', roles: admin } },
 
   { path: '/me', component: MeView, meta: { page: 'me', roles: member } },
   { path: '/me/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: member } },

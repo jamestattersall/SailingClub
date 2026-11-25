@@ -54,12 +54,23 @@ moved into an age-banded type. Anyone no type fits appears under "Needs attentio
 Demo data (Development only) adds an "Ainsley family" at one address, and two individual members sharing a flat.
 
 ## Public home page
-`#/home` is the landing page for anyone not signed in (and for `/` itself): Combs Sailing Club, a header menu that follows the club's existing website
-(Club, Sailing, Paddling & Swimming, Calendar, Members, Weather, Contact us), cards for Sailing, Paddling & Swimming and Race results, and
-Sign in / Join buttons. Pages that still live on combssailingclub.co.uk (history, constitution, results, weather and so on) link to that site;
-Join the club, Register and Login open this app. Edit the menu and cards in `wwwroot/js/siteMenu.js` and the wording in the `home-tpl` template
-in `index.html`. The logo is a simple placeholder drawn in the header SVG; swap in the club's own artwork there. The sign-in and join pages
-share the same header. Staff and members land on their own screens after signing in, and "Club website" in the side menu returns to the home page.
+`#/home` is the landing page for anyone not signed in (and for `/` itself). Its menus and text are edited by an Admin on
+**Website menus** (`#/website`), not in code:
+- **Menus.** Top-level menus go either along the top, to the right of the logo (at most 4 visible), or in a toolbar down the left
+  edge of the home page. Any item can have sub-items, up to 4 levels in all (drop-downs at the top, expanding sections on the left).
+  Items can be reordered, moved into another menu, or hidden without deleting them; hiding a menu hides everything under it.
+- **What an item does.** Show a page of text (opens at `#/page/{id}` in the home page layout), go to a web address (https, mailto,
+  tel, or a page of this app such as `#/signup`), open an uploaded document, or nothing (it just opens its sub-items).
+- **Page text** uses a small safe formatting syntax (`# heading`, `- list`, `**bold**`, `*italic*`, `[text](url)`), rendered by
+  `wwwroot/js/markup.js`. HTML typed into a page is shown as text, never run. One page can be ticked "Show this text on the home
+  page"; it shows there even if hidden from the menus (the seeded "Welcome" page works this way).
+- **Documents.** PDF, Office, OpenDocument, text, CSV and images up to 20 MB, stored in the database. Each opens at
+  `/api/site/documents/{random id}/{file name}`, which anyone with the link can open, so nothing private belongs there.
+  HTML and SVG uploads are refused (they could run script as this site). A document used by a menu item cannot be deleted.
+
+On first start the menu is seeded with the club's previous menus (links to combssailingclub.co.uk). Staff also see a fixed
+"Club office" link at the top. The sign-in and join pages share the same header. Staff and members land on their own screens
+after signing in, and "Club website" in the side menu returns to the home page.
 
 ## Front end (Vue 3, no build step)
 The SPA is plain ES modules in `wwwroot`, so F5 in Visual Studio is all you need: no Node, npm or bundler.
@@ -121,7 +132,7 @@ Configure the `Email` section of appsettings (keep the password in user-secrets:
 In Development with no `Host`, the email is written to the console log so you can copy the link.
 
 ## Home page: coming events
-The public home page has a "Coming events" side panel (next 8 events within 120 days; `GET /api/upcoming-events`, anonymous). Visitors see
+The public home page has a "Coming events" side panel (next 8 events within 120 days; `GET /api/upcoming-events`, anonymous). Visitors can hide or show it with the button above the page text; the choice is remembered in their browser. Visitors see
 date, time and title. When an active member is signed in, an event with unfilled duty places is annotated "n duties need people"; the
 annotation links to **My duties**, where they can sign up. An event they are already on shows "You are on duty".
 

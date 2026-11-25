@@ -104,9 +104,15 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .site-page{min-height:100vh;display:flex;flex-direction:column}
 .site-page>div{flex:1}
 .site-foot{text-align:center;color:var(--muted);padding:1.5rem 1rem;border-top:1px solid var(--line);margin-top:2rem}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem;max-width:60rem;margin:2rem auto;padding:0 1rem}
-.cards .card{background:var(--paper);border:1px solid var(--line);padding:1.25rem}
-.members-band{max-width:60rem;margin:2rem auto;padding:1.25rem;background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--tide)}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center}
+.site-nav .dd>a::after{content:" \25BE"}
+/* deeper sub-menus fly out to the side */
+.site-nav li li ul{left:100%;top:0}
+.site-nav li li.dd>a::after,.site-nav li li.dd>button::after{content:" \25B8"}
+.site-content{background:var(--paper);border:1px solid var(--line);padding:1.25rem 1.5rem;margin-top:.75rem;overflow-wrap:anywhere}
+.site-content h1{margin-bottom:.75rem}
+.site-content h2,.site-content h3,.site-content h4{margin:1.25rem 0 .5rem}
+.site-content>div>:first-child,.site-content>:first-child{margin-top:0}
 @media(max-width:900px){
   .site-toggle{display:block}
   .site-nav{display:none;width:100%;order:5}
@@ -114,6 +120,7 @@ fieldset.addr>div{display:grid;gap:.5rem}
   .site-nav ul{flex-direction:column}
   .site-nav li ul{display:flex;position:static;border:0;padding-left:1rem;min-width:0}
   .site-nav .dd>button{font-weight:700;cursor:default}
+  .site-nav .dd>a::after,.site-nav li li.dd>a::after,.site-nav li li.dd>button::after{content:none}
   .site-account{order:4}
 }
 
@@ -139,6 +146,23 @@ fieldset.addr>div{display:grid;gap:.5rem}
 /* Home page: coming events side panel */
 .home-page{background:var(--mooring) url("/img/sail-race.jpg") center/cover no-repeat;padding:1px 0 2rem}
 .home-grid{display:grid;grid-template-columns:minmax(0,1fr) 20rem;gap:1.5rem;max-width:72rem;margin:0 auto;padding:0 1.25rem;align-items:start}
+.home-grid.no-events{grid-template-columns:minmax(0,1fr);max-width:56rem}
+/* With the left toolbar, the page runs edge to edge so the toolbar sits against the left of the window. */
+.home-grid.has-left{grid-template-columns:15rem minmax(0,1fr) 20rem;max-width:none;padding-left:0;margin-top:-1px}
+.home-grid.has-left.no-events{grid-template-columns:15rem minmax(0,1fr)}
+.home-main{min-width:0}
+.home-tools{display:flex;justify-content:flex-end;margin-top:1.5rem}
+.home-left{align-self:stretch;min-height:calc(100vh - 8rem);background:var(--mooring);color:#fff;padding:.75rem 0;border-right:1px solid rgba(255,255,255,.25)}
+.home-left ul{list-style:none;margin:0;padding:0}
+.home-left ul ul{padding-left:.9rem}
+.home-left a,.home-left button,.home-left summary{display:block;width:100%;padding:.55rem 1rem;color:#fff;background:none;border:0;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.home-left button{cursor:default;color:rgba(255,255,255,.75)}
+.home-left a:hover,.home-left summary:hover{background:rgba(255,255,255,.15)}
+.home-left summary{list-style:none;font-weight:700}
+.home-left summary::-webkit-details-marker{display:none}
+.home-left summary::after{content:" \25B8"}
+.home-left details[open]>summary::after{content:" \25BE"}
+.home-left .menu-self{font-style:italic}
 .events-panel{background:var(--paper);border:1px solid var(--line);padding:1rem;margin-top:1.5rem}
 .event-list{list-style:none;margin:0;padding:0}
 .event-list li{padding:.6rem 0;border-top:1px solid var(--line)}
@@ -146,4 +170,14 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .event-date{color:var(--muted);font-size:.85rem}
 .event-title{font-weight:700}
 .duty-flag{margin-top:.3rem;text-decoration:none;color:#fff}
-@media (max-width:860px){.home-grid{grid-template-columns:1fr}}
+@media (max-width:860px){
+  .home-grid,.home-grid.no-events,.home-grid.has-left,.home-grid.has-left.no-events{grid-template-columns:minmax(0,1fr);padding-left:1.25rem;margin-top:0}
+  .home-left{min-height:0;margin-top:1rem;border-right:0}
+}
+
+/* Website menus screen */
+.menu-what{overflow-wrap:anywhere;max-width:22rem}
+.menu-actions{justify-content:flex-end}
+.menu-form{max-width:52rem}
+.menu-text{width:100%;font-family:inherit}
+.menu-preview{min-height:10rem;margin:0}

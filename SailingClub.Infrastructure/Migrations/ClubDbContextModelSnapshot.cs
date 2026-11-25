@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261124212310_AddGoCardlessPayments";
+    public override string LastMigrationId => "20261124223524_AddSiteMenus";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -943,6 +943,110 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Seasons");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.SiteDocument", b =>
+            {
+                var siteDocumentId = b.Property<int>("SiteDocumentId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(siteDocumentId);
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("PublicId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("nvarchar(120)");
+
+                b.Property<DateTime>("UploadedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("SiteDocumentId");
+
+                b.HasIndex("PublicId")
+                    .IsUnique();
+
+                b.ToTable("SiteDocuments");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteDocumentFile", b =>
+            {
+                b.Property<int>("SiteDocumentId")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("Data")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.HasKey("SiteDocumentId");
+
+                b.ToTable("SiteDocumentFiles");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteMenuItem", b =>
+            {
+                var siteMenuItemId = b.Property<int>("SiteMenuItemId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(siteMenuItemId);
+
+                b.Property<string>("Content")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<bool>("IsVisible")
+                    .HasColumnType("bit");
+
+                b.Property<byte>("Kind")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("nvarchar(60)");
+
+                b.Property<int?>("ParentId")
+                    .HasColumnType("int");
+
+                b.Property<byte>("Placement")
+                    .HasColumnType("tinyint");
+
+                b.Property<bool>("ShowOnHomePage")
+                    .HasColumnType("bit");
+
+                b.Property<int?>("SiteDocumentId")
+                    .HasColumnType("int");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.Property<string>("Url")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("SiteMenuItemId");
+
+                b.HasIndex("SiteDocumentId");
+
+                b.HasIndex("ParentId", "SortOrder");
+
+                b.ToTable("SiteMenuItems");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.StorageAllocation", b =>
             {
                 var storageAllocationId = b.Property<int>("StorageAllocationId")
@@ -1238,6 +1342,32 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("SailingClub.Domain.SiteDocumentFile", b =>
+            {
+                b.HasOne("SailingClub.Domain.SiteDocument", null)
+                    .WithOne("File")
+                    .HasForeignKey("SailingClub.Domain.SiteDocumentFile", "SiteDocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteMenuItem", b =>
+            {
+                b.HasOne("SailingClub.Domain.SiteMenuItem", "Parent")
+                    .WithMany("Children")
+                    .HasForeignKey("ParentId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("SailingClub.Domain.SiteDocument", "Document")
+                    .WithMany()
+                    .HasForeignKey("SiteDocumentId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Document");
+
+                b.Navigation("Parent");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.StorageAllocation", b =>
             {
                 b.HasOne("SailingClub.Domain.Boat", "Boat")
@@ -1300,6 +1430,17 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
             {
                 b.Navigation("Memberships");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteDocument", b =>
+            {
+                b.Navigation("File")
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.SiteMenuItem", b =>
+            {
+                b.Navigation("Children");
             });
 #pragma warning restore 612, 618
     }
