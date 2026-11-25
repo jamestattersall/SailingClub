@@ -27,6 +27,7 @@ const staff = ['Admin', 'Secretary'];
 const money = ['Admin', 'Treasurer'];
 const office = ['Admin', 'Secretary', 'Treasurer'];
 const member = ['Member'];
+const signedIn = ['Admin', 'Secretary', 'Treasurer', 'Member'];
 const admin = ['Admin'];
 
 const NotFound = { template: '<p class="empty">Page not found. <a href="#/">Go to the start page</a></p>' };
@@ -57,7 +58,8 @@ const routes = [
   { path: '/event-types', component: EventTypesView, meta: { page: 'eventTypes', roles: staff } },
   { path: '/website', component: SiteMenuAdminView, meta: { page: 'website', roles: admin } },
 
-  { path: '/me', component: MeView, meta: { page: 'me', roles: member } },
+  // Everyone's own account page, staff included (it says so if their login is not linked to a member record).
+  { path: '/me', component: MeView, meta: { page: 'me', roles: signedIn } },
   { path: '/me/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: member } },
   { path: '/me/family', component: MeFamilyView, meta: { page: 'meFamily', roles: member } },
   { path: '/me/duties', component: MeDutiesView, meta: { page: 'meDuties', roles: member } },

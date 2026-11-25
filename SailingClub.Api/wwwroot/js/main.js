@@ -1,7 +1,7 @@
 import { createApp, computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ensureCsrf } from './api.js';
-import { store, roleHas, homeFor } from './store.js';
+import { store, roleHas, homeFor, accountLink } from './store.js';
 import { router } from './router.js';
 import { site, loadSite } from './siteMenu.js';
 import { renderText } from './markup.js';
@@ -27,6 +27,7 @@ async function boot() {
         page: computed(() => route.meta.page ?? ''),
         isPublic: computed(() => !!route.meta.public),
         homeLink: () => homeFor(store.user),
+        accountLink: () => accountLink,
         async logout() {
           await api('/auth/logout', { method: 'POST' });
           store.user = null; store.actAs = null; await ensureCsrf();

@@ -30,7 +30,7 @@
         <ul v-if="can('Admin', 'Secretary', 'Treasurer')" class="site-office"><li><a :href="homeLink()">Club office</a></li></ul>
       </nav>
       <div class="site-account">
-        <span v-if="store.user"><a class="btn" :href="homeLink()">My account</a> <button class="link light" @click="logout()">Sign out</button></span>
+        <span v-if="store.user"><a class="btn" :href="accountLink()">My account</a> <button class="link light" @click="logout()">Sign out</button></span>
         <span v-else><a class="btn" href="#/login">Sign in</a> <a class="btn primary" href="#/signup">Join</a></span>
       </div>
     </header>
@@ -54,7 +54,7 @@
       <a v-if="can('Admin', 'Secretary')" href="#/duties" :class="{ on: page === 'duties' }">Events calendar</a>
       <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
       <a v-if="can('Admin')" href="#/website" :class="{ on: page === 'website' }">Website menus</a>
-      <a v-if="can('Member')" href="#/me" :class="{ on: page === 'me' }">My details</a>
+      <a v-if="store.user" href="#/me" :class="{ on: page === 'me' }">My details</a>
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
       <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
       <a v-if="can('Member')" href="#/me/duties" :class="{ on: page === 'meDuties' }">My duties</a>
@@ -800,15 +800,16 @@
       <p class="err wide" v-if="error">{{ error }}</p>
       <div class="wide actions"><button class="primary" :disabled="busy">Save details</button></div>
     </form>
-
-    <form class="grid card" v-if="!store.actAs" @submit.prevent="changePassword()">
-      <h2 class="wide">Change password</h2>
-      <label>Current password <input type="password" v-model="pw.current" autocomplete="current-password" required></label>
-      <label>New password <input type="password" v-model="pw.next" autocomplete="new-password" required minlength="10"></label>
-      <p class="err wide" v-if="pwError">{{ pwError }}</p>
-      <div class="wide actions"><button class="primary" :disabled="busy">Change password</button></div>
-    </form>
   </div>
+
+  <!-- Outside the member details: the password belongs to the login, so staff logins with no member record can change it too. -->
+  <form class="grid card" v-if="!store.actAs" @submit.prevent="changePassword()">
+    <h2 class="wide">Change password</h2>
+    <label>Current password <input type="password" v-model="pw.current" autocomplete="current-password" required></label>
+    <label>New password <input type="password" v-model="pw.next" autocomplete="new-password" required minlength="10"></label>
+    <p class="err wide" v-if="pwError">{{ pwError }}</p>
+    <div class="wide actions"><button class="primary" :disabled="busy">Change password</button></div>
+  </form>
 </template>
 
 <template id="me-invoices-tpl">
