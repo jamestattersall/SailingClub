@@ -140,16 +140,51 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
     }
 
     [HttpGet("invoices/{id:int}")]
-    public async Task<ActionResult<InvoiceDetail>> Invoice(int id)
+    public async Task<ActionResult<InvoiceDetail>> Invoice(int id, [FromServices] GoCardlessService gocardless)
     {
         if (!MayReadInvoices) return NoInvoices();
         var m = await CurrentAsync();
         if (m is null) return NotLinked();
-        var me = m.MemberId;
-        var i = await db.Invoices.AsNoTracking().Include(x => x.Member).Include(x => x.Lines).Include(x => x.Payments)
-            .Where(x => x.InvoiceId == id && (x.MemberId == me || db.Memberships.Any(y => y.InvoiceId == x.InvoiceId && y.MemberId == me)))
+        var i = await LoadMyInvoiceAsync(m.MemberId, id, tracked: false);
+        if (i is null) return NotFound();
+        var pending = await InvoiceRules.OnlinePaymentInFlightAsync(db, i.InvoiceId);
+        var canPayOnline = gocardless.IsConfigured && !pending && IsPayable(i) && !ActingMember.IsActing(User, Request);
+        return InvoiceRules.ToDetail(i) with { OnlinePaymentPending = pending, CanPayOnline = canPayOnline };
+    }
+
+    /// <summary>Starts paying the invoice's balance online and returns the GoCardless page to send the member to.</summary>
+    [HttpPost("invoices/{id:int}/gocardless")]
+    public async Task<ActionResult<OnlinePaymentStart>> PayOnline(int id, [FromServices] GoCardlessService gocardless,
+        [FromServices] Mailer mailer, [FromServices] ILogger<MeController> log)
+    {
+        if (ActingMember.IsActing(User, Request))
+            return Problem("Members pay online themselves. Record a payment received on the Invoices screen.", statusCode: 403);
+        if (!gocardless.IsConfigured) return Problem("Online payment is not available. Please contact the club treasurer.", statusCode: 409);
+        var m = await CurrentAsync();
+        if (m is null) return NotLinked();
+        var i = await LoadMyInvoiceAsync(m.MemberId, id, tracked: true);
+        if (i is null) return NotFound();
+        if (!IsPayable(i)) return Problem("This invoice has nothing left to pay.", statusCode: 409);
+        if (await InvoiceRules.OnlinePaymentInFlightAsync(db, i.InvoiceId)) return Problem(InvoiceRules.InFlightMessage, statusCode: 409);
+        var baseUrl = mailer.BaseUrl(Request);
+        if (baseUrl is null) return Problem("Online payment is not set up yet (Email:BaseUrl). Please contact the club treasurer.", statusCode: 409);
+
+        try { return new OnlinePaymentStart(await gocardless.StartAsync(i, baseUrl)); }
+        catch (Exception ex) when (GoCardlessService.IsGoCardlessFailure(ex))
+        {
+            log.LogError(ex, "GoCardless refused to start a payment for invoice {InvoiceId}", i.InvoiceId);
+            return Problem("Online payment is not available right now. Please try again later or contact the club treasurer.", statusCode: 502);
+        }
+    }
+
+    private static bool IsPayable(Invoice i) => i.Balance > 0 && i.Status is InvoiceStatus.Issued or InvoiceStatus.PartPaid;
+
+    private Task<Invoice?> LoadMyInvoiceAsync(int me, int id, bool tracked)
+    {
+        var q = db.Invoices.Include(x => x.Member).Include(x => x.Lines).Include(x => x.Payments).AsQueryable();
+        if (!tracked) q = q.AsNoTracking();
+        return q.Where(x => x.InvoiceId == id && (x.MemberId == me || db.Memberships.Any(y => y.InvoiceId == x.InvoiceId && y.MemberId == me)))
             .FirstOrDefaultAsync();
-        return i is null ? NotFound() : InvoiceRules.ToDetail(i);
     }
 
     // ---------- Duties

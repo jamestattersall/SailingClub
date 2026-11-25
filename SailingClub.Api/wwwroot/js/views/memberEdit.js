@@ -8,7 +8,7 @@ const blank = () => ({ firstName: '', lastName: '', email: '', phone: '', dateOf
 const blankAddr = () => ({ line1: '', line2: '', city: '', postcode: '' });
 
 export const MemberEditView = defineView('#member-edit-tpl', (id) => ({
-    isNew: id === 'new', form: blank(), error: '', busy: false, login: null,
+    form: blank(), error: '', busy: false, login: null,
     // Address editing: '' (just viewing), 'edit' (correct in place), 'new', or 'existing' (share someone's address)
     addrMode: '', addrForm: blankAddr(), addrSearch: '', addrResults: [], addrSearched: false, chosen: null,
 
@@ -39,7 +39,6 @@ export const MemberEditView = defineView('#member-edit-tpl', (id) => ({
       catch (e) { this.error = describeError(e); }
     },
     async load() {
-      if (this.isNew) return;
       try { this.form = await api(`/members/${id}`); } catch (e) { this.error = describeError(e); }
     },
     async save() {
@@ -59,13 +58,11 @@ export const MemberEditView = defineView('#member-edit-tpl', (id) => ({
         } else {
           body.addressId = this.form.address?.addressId ?? null; // unchanged (or removed, if the person clicked Remove address)
         }
-        const saved = this.isNew
-          ? await api('/members', { method: 'POST', body })
-          : await api(`/members/${id}`, { method: 'PUT', body });
+        const saved = await api(`/members/${id}`, { method: 'PUT', body });
         toast('Member saved');
         this.cancelAddr();
-        if (this.isNew) location.hash = `#/as/${saved.memberId}/me`;
-        else { this.form = saved; store.actAsName = `${saved.firstName} ${saved.lastName}`; }
+        this.form = saved;
+        store.actAsName = `${saved.firstName} ${saved.lastName}`;
       } catch (e) { this.error = describeError(e); } // 409 explains a concurrent edit
       finally { this.busy = false; }
     }

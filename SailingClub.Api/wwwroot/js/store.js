@@ -10,7 +10,10 @@ export function toast(msg, kind = 'ok') {
 
 export const roleHas = (user, ...roles) => (user?.roles ?? []).some(r => roles.includes(r));
 
-// Where each kind of user lands after signing in.
+// A signed-in user's own account page (their details, boats and password), whatever their role.
+export const accountLink = '#/me';
+
+// Where each kind of user lands after signing in (staff go to the club office).
 export function homeFor(user) {
   if (roleHas(user, 'Admin', 'Secretary')) return '#/members';
   if (roleHas(user, 'Treasurer')) return '#/invoices';

@@ -53,5 +53,35 @@ public class AuthController(SignInManager<IdentityUser> signIn, UserManager<Iden
         return NoContent();
     }
 
+    /// <summary>
+    /// From the emailed "choose your password" link (see <see cref="LoginInvites"/>). Sets the password, confirms the email
+    /// (the link proved they receive it) and signs them in. The token works once.
+    /// </summary>
+    [HttpPost("set-password"), AllowAnonymous, EnableRateLimiting("login")]
+    public async Task<IActionResult> SetPassword(SetPasswordRequest r)
+    {
+        const string gone = "This link has expired or has already been used. Ask the club to send a new one, or sign in if you have already chosen a password.";
+        var user = await users.FindByEmailAsync(r.Email.Trim());
+        if (user is null) return Problem(gone, statusCode: 410);
+
+        string token;
+        try { token = System.Text.Encoding.UTF8.GetString(Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlDecode(r.Token.Trim())); }
+        catch (FormatException) { return Problem(gone, statusCode: 410); }
+
+        var result = await users.ResetPasswordAsync(user, token, r.Password);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == "InvalidToken")) return Problem(gone, statusCode: 410);
+            return Problem(string.Join(" ", result.Errors.Select(e => e.Description)), statusCode: 400);
+        }
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            await users.UpdateAsync(user);
+        }
+        await signIn.SignInAsync(user, isPersistent: false);
+        return Ok(await Describe(user));
+    }
+
     private async Task<object> Describe(IdentityUser u) => new { email = u.Email, roles = await users.GetRolesAsync(u) };
 }

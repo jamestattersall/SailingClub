@@ -10,9 +10,10 @@ export const InvoicesView = defineView('#invoices-tpl', () => ({
     payment: { paidOn: today(), amount: null, method: 'Bacs', reference: '' },
 
     // Open invoices with nothing paid on them can be adjusted or voided; anything with money in cannot.
-    canPay() { return this.detail && this.detail.balance > 0 && ['Issued', 'PartPaid'].includes(this.detail.status); },
-    canAdjust() { return this.detail && ['Issued', 'PartPaid'].includes(this.detail.status); },
-    canVoid() { return this.detail && ['Issued'].includes(this.detail.status) && this.detail.payments.length === 0; },
+    // While a GoCardless payment is on its way, the invoice is left alone.
+    canPay() { return this.detail && !this.detail.onlinePaymentPending && this.detail.balance > 0 && ['Issued', 'PartPaid'].includes(this.detail.status); },
+    canAdjust() { return this.detail && !this.detail.onlinePaymentPending && ['Issued', 'PartPaid'].includes(this.detail.status); },
+    canVoid() { return this.detail && !this.detail.onlinePaymentPending && ['Issued'].includes(this.detail.status) && this.detail.payments.length === 0; },
     hasDiscount() { return !!this.detail?.lines.some(l => l.amount < 0); },
 
     async load() {

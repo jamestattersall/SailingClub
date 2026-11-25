@@ -17,8 +17,12 @@ namespace SailingClub.Api.Controllers;
 /// link is emailed. Step 2 (POST verify): using the link creates, in one transaction, the login (email confirmed),
 /// the member (and a family for a family membership), address, boats, a Pending membership and the invoice, then
 /// signs the person in. The membership starts when the invoice is paid. Pro-rata is worked out on the day of verifying.
+/// Staff (Admin, Secretary) can fill in the same form for someone (POST office): it has no password, and the new member
+/// chooses one when they open the link. That is how members are added, so every member has a login.
+/// [AllowAnonymous] is on each public action rather than the class, because on the class it would override the
+/// staff-only [Authorize] on Office.
 /// </summary>
-[ApiController, Route("api/signup"), AllowAnonymous]
+[ApiController, Route("api/signup")]
 public class SignupController(ClubDbContext db, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn, Mailer mailer, ILogger<SignupController> log) : ControllerBase
 {
     private static readonly TimeSpan LinkLife = TimeSpan.FromHours(48);
@@ -31,7 +35,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
     // Someone joining on 31 January belongs to the year that starts the next day; otherwise the year they are in.
     private Task<Season?> SeasonAsync() => BoatCharges.SeasonOnAsync(db, Today.AddDays(1));
 
-    [HttpGet("options")]
+    [HttpGet("options"), AllowAnonymous]
     public async Task<SignupOptions> Options()
     {
         var season = await SeasonAsync();
@@ -89,10 +93,16 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         await db.SaveChangesAsync();
 
         var link = $"{baseUrl}/#/verify?token={token}";
-        var body = $"Hello {firstName},\n\nThank you for joining Combs Sailing Club. Please confirm your email address by opening this link:\n\n{link}\n\n" +
-                   $"The link works for {(int)LinkLife.TotalHours} hours. Your membership invoice is created when you confirm.\n\n" +
-                   "If you did not ask to join, you can ignore this message.";
-        try { await mailer.SendAsync(pending.Email, "Confirm your email address - Combs Sailing Club", body); }
+        var body = pending.PasswordHash is null
+            // Signed up by the club: they have not chosen a password yet.
+            ? $"Hello {firstName},\n\nCombs Sailing Club has signed you up as a member. To finish joining, open this link and choose a password for signing in:\n\n{link}\n\n" +
+              $"The link works for {(int)LinkLife.TotalHours} hours. Your membership invoice is created when you finish.\n\n" +
+              "If you were not expecting this, you can ignore this message."
+            : $"Hello {firstName},\n\nThank you for joining Combs Sailing Club. Please confirm your email address by opening this link:\n\n{link}\n\n" +
+              $"The link works for {(int)LinkLife.TotalHours} hours. Your membership invoice is created when you confirm.\n\n" +
+              "If you did not ask to join, you can ignore this message.";
+        var subject = pending.PasswordHash is null ? "Finish joining Combs Sailing Club" : "Confirm your email address - Combs Sailing Club";
+        try { await mailer.SendAsync(pending.Email, subject, body); }
         catch (Exception ex)
         {
             log.LogError(ex, "Could not send verification email to {Email}", pending.Email);
@@ -101,8 +111,44 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         return null;
     }
 
-    [HttpPost, EnableRateLimiting("signup")]
+    /// <summary>Checks a new password against the Identity rules. Returns the problems as one sentence, or null.</summary>
+    private async Task<string?> PasswordProblemAsync(string email, string? password)
+    {
+        var probe = new IdentityUser { UserName = email, Email = email };
+        var problems = new List<string>();
+        foreach (var v in users.PasswordValidators)
+        {
+            var r = await v.ValidateAsync(users, probe, password ?? "");
+            if (!r.Succeeded) problems.AddRange(r.Errors.Select(e => e.Description));
+        }
+        return problems.Count > 0 ? string.Join(" ", problems) : null;
+    }
+
+    /// <summary>The public form: the person joining fills it in, password included.</summary>
+    [HttpPost, AllowAnonymous, EnableRateLimiting("signup")]
     public async Task<IActionResult> Register(SignupInput input)
+    {
+        // Check the password now so the person finds out before waiting for an email.
+        var passwordProblem = await PasswordProblemAsync(input.Email.Trim(), input.Password);
+        if (passwordProblem is not null) return Problem(passwordProblem, statusCode: 400);
+        var email = input.Email.Trim();
+        return await ParkAsync(input, users.PasswordHasher.HashPassword(new IdentityUser { UserName = email, Email = email }, input.Password!));
+    }
+
+    /// <summary>
+    /// Staff sign someone up with the same form, without a password. The person is emailed a link; opening it, they choose
+    /// a password, and that creates their login, membership and invoice exactly as a public sign-up does.
+    /// </summary>
+    [HttpPost("office"), Authorize(Roles = "Admin,Secretary")]
+    public async Task<IActionResult> Office(SignupInput input)
+    {
+        var result = await ParkAsync(input, passwordHash: null);
+        if (result is AcceptedResult) log.LogInformation("{User} signed up {Email} for membership", User.Identity?.Name, input.Email);
+        return result;
+    }
+
+    /// <summary>Checks the form and parks it as a PendingSignup, then emails the link that completes it.</summary>
+    private async Task<IActionResult> ParkAsync(SignupInput input, string? passwordHash)
     {
         var today = Today;
         var (error, status, _, _) = await CheckAsync(input, today);
@@ -112,22 +158,11 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         if (await EmailTakenAsync(email))
             return Problem("That email address is already registered. Sign in, or contact the club if you cannot.", statusCode: 409);
 
-        // Check the password now so the person finds out before waiting for an email.
-        var probe = new IdentityUser { UserName = email, Email = email };
-        var problems = new List<string>();
-        foreach (var v in users.PasswordValidators)
-        {
-            var r = await v.ValidateAsync(users, probe, input.Password);
-            if (!r.Succeeded) problems.AddRange(r.Errors.Select(e => e.Description));
-        }
-        if (problems.Count > 0) return Problem(string.Join(" ", problems), statusCode: 400);
-
         // Tidy away abandoned sign-ups, then park this one (replacing any earlier attempt with the same email).
         var cutoff = DateTime.UtcNow - PendingKeep;
         await db.PendingSignups.Where(p => p.CreatedAtUtc < cutoff).ExecuteDeleteAsync();
 
-        var passwordHash = users.PasswordHasher.HashPassword(probe, input.Password);
-        input.Password = "";
+        input.Password = null;   // never stored in the payload
         input.Email = email;
         var pending = await db.PendingSignups.FirstOrDefaultAsync(p => p.Email == email);
         if (pending is null)
@@ -145,7 +180,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
     }
 
     /// <summary>Sends the link again. Always answers 204 so it cannot be used to discover who has applied.</summary>
-    [HttpPost("resend"), EnableRateLimiting("signup")]
+    [HttpPost("resend"), AllowAnonymous, EnableRateLimiting("signup")]
     public async Task<IActionResult> Resend(ResendRequest req)
     {
         var email = req.Email.Trim();
@@ -158,22 +193,56 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         return NoContent();
     }
 
-    [HttpPost("verify"), EnableRateLimiting("signup")]
-    public async Task<IActionResult> Verify(VerifyRequest req)
+    private const string LinkGone = "This link has already been used or has expired. If you have already confirmed, sign in. Otherwise, sign up again.";
+
+    /// <summary>The pending sign-up behind a link, or null if the link is unknown or out of date (an expired one is removed).</summary>
+    private async Task<PendingSignup?> FindPendingAsync(string token)
     {
-        const string gone = "This link has already been used or has expired. If you have already confirmed, sign in. Otherwise, sign up again.";
-        var hash = Hash(req.Token.Trim());
+        var hash = Hash(token.Trim());
         var pending = await db.PendingSignups.FirstOrDefaultAsync(p => p.TokenHash == hash);
-        if (pending is null) return Problem(gone, statusCode: 410);
+        if (pending is null) return null;
         if (DateTime.UtcNow - pending.CreatedAtUtc > LinkLife)
         {
             db.PendingSignups.Remove(pending);
             await db.SaveChangesAsync();
-            return Problem(gone, statusCode: 410);
+            return null;
         }
+        return pending;
+    }
+
+    /// <summary>
+    /// What the link page needs before finishing: whose sign-up it is and whether they still have to choose a password
+    /// (staff signed them up). Changes nothing. The token is 256 random bits, so this cannot be used to guess links.
+    /// </summary>
+    [HttpPost("verify/check"), AllowAnonymous, EnableRateLimiting("login")]
+    public async Task<ActionResult<VerifyInfo>> CheckLink(VerifyRequest req)
+    {
+        var pending = await FindPendingAsync(req.Token);
+        if (pending is null) return Problem(LinkGone, statusCode: 410);
+        var input = JsonSerializer.Deserialize<SignupInput>(pending.PayloadJson, Json);
+        return new VerifyInfo(pending.Email, input?.FirstName ?? "", pending.PasswordHash is null);
+    }
+
+    // On the "login" limit (10 a minute) rather than "signup" (5 in 10 minutes): someone choosing a password here may
+    // need a few tries to meet the rules, and the link itself is unguessable.
+    [HttpPost("verify"), AllowAnonymous, EnableRateLimiting("login")]
+    public async Task<IActionResult> Verify(VerifyRequest req)
+    {
+        var pending = await FindPendingAsync(req.Token);
+        if (pending is null) return Problem(LinkGone, statusCode: 410);
 
         var input = JsonSerializer.Deserialize<SignupInput>(pending.PayloadJson, Json)!;
         var email = pending.Email;
+
+        // Signed up by staff: the person chooses their password now.
+        var passwordHash = pending.PasswordHash;
+        if (passwordHash is null)
+        {
+            if (string.IsNullOrEmpty(req.Password)) return Problem("Choose a password.", statusCode: 400);
+            var passwordProblem = await PasswordProblemAsync(email, req.Password);
+            if (passwordProblem is not null) return Problem(passwordProblem, statusCode: 400);
+            passwordHash = users.PasswordHasher.HashPassword(new IdentityUser { UserName = email, Email = email }, req.Password);
+        }
         var today = Today;
         var (error, status, season, type) = await CheckAsync(input, today);
         if (error is not null) return Problem(error, statusCode: status);
@@ -186,7 +255,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
 
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true, PasswordHash = pending.PasswordHash };
+        var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true, PasswordHash = passwordHash };
         var created = await users.CreateAsync(user);
         if (!created.Succeeded)
         {

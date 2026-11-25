@@ -52,7 +52,9 @@ public record InvoiceListItem(int InvoiceId, string MemberName, DateOnly IssuedO
 public record LineDto(string Description, decimal Amount);
 public record PaymentDto(int PaymentId, DateOnly PaidOn, decimal Amount, PaymentMethod Method, string? Reference);
 public record InvoiceDetail(int InvoiceId, string MemberName, DateOnly IssuedOn, DateOnly DueOn, InvoiceStatus Status,
-    decimal Total, decimal Paid, decimal Balance, List<LineDto> Lines, List<PaymentDto> Payments, string? VoidReason);
+    decimal Total, decimal Paid, decimal Balance, List<LineDto> Lines, List<PaymentDto> Payments, string? VoidReason,
+    bool OnlinePaymentPending = false, bool CanPayOnline = false);
+public record OnlinePaymentStart(string RedirectUrl);
 
 public class PaymentInput
 {
@@ -164,12 +166,26 @@ public class SignupInput
     [StringLength(100)] public string? EmergencyContactName { get; set; }
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "Choose a membership type.")] public int MembershipTypeId { get; set; }
-    [Required, StringLength(100, MinimumLength = 10, ErrorMessage = "The password must be at least 10 characters.")] public string Password { get; set; } = "";
+    /// <summary>Required on the public form (checked there). Not sent when staff sign someone up: the member chooses it from the email.</summary>
+    [StringLength(100)] public string? Password { get; set; }
     [MaxLength(10)] public List<SignupBoat> Boats { get; set; } = [];
 }
 
 public record SignupPending(string Email);
-public class VerifyRequest { [Required, StringLength(200)] public string Token { get; set; } = ""; }
+public class VerifyRequest
+{
+    [Required, StringLength(200)] public string Token { get; set; } = "";
+    /// <summary>Only when staff signed the person up (see <see cref="VerifyInfo.NeedsPassword"/>).</summary>
+    [StringLength(100)] public string? Password { get; set; }
+}
+public record VerifyInfo(string Email, string FirstName, bool NeedsPassword);
+/// <summary>From the "set your password" link a new login is emailed (family members added with an email address).</summary>
+public class SetPasswordRequest
+{
+    [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
+    [Required, StringLength(1000)] public string Token { get; set; } = "";
+    [Required, StringLength(100)] public string Password { get; set; } = "";
+}
 public class ResendRequest { [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = ""; }
 public record SignupResult(string Email, List<string> Roles, int InvoiceId, decimal Total);
 
@@ -262,7 +278,8 @@ public record TakeRequest(int FromMemberId);
 
 // ---- Family (lead member adds the rest of the family)
 public record FamilyMemberView(int MemberId, string Name, bool IsLead, DateOnly? DateOfBirth, MembershipStatus? Status);
-public record MyFamily(bool HasFamily, string? Name, bool IsLead, string? Address, string? LeadLastName, List<FamilyMemberView> Members);
+public record MyFamily(bool HasFamily, string? Name, bool IsLead, string? Address, string? LeadLastName, List<FamilyMemberView> Members,
+    string? Notice = null);
 
 public class FamilyMemberInput
 {
@@ -275,3 +292,29 @@ public class FamilyMemberInput
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [StringLength(1000)] public string? MedicalNotes { get; set; }
 }
+
+// ---- Public site: menus, pages and documents
+/// <summary>A menu item as the public site shows it. Href is null for an item that only opens its sub-menu.</summary>
+public record SiteMenuNode(int Id, string Label, string? Href, bool External, List<SiteMenuNode> Children);
+public record SitePageDto(int Id, string Label, string Content);
+public record SiteDto(List<SiteMenuNode> Top, List<SiteMenuNode> Left, SitePageDto? Home);
+
+public record SiteMenuItemDto(int Id, int? ParentId, string Label, int SortOrder, MenuPlacement Placement, bool IsVisible,
+    MenuItemKind Kind, string? Url, int? SiteDocumentId, string? Content, bool ShowOnHomePage);
+
+public class SiteMenuItemInput
+{
+    public int? ParentId { get; set; }
+    [Required, StringLength(60)] public string Label { get; set; } = "";
+    public MenuPlacement Placement { get; set; } = MenuPlacement.Top;
+    public bool IsVisible { get; set; } = true;
+    public MenuItemKind Kind { get; set; } = MenuItemKind.None;
+    [StringLength(500)] public string? Url { get; set; }
+    public int? SiteDocumentId { get; set; }
+    [StringLength(20000)] public string? Content { get; set; }
+    public bool ShowOnHomePage { get; set; }
+}
+
+public record MoveMenuItemRequest(bool Up);
+
+public record SiteDocumentDto(int Id, string Title, string FileName, string ContentType, long Size, DateTime UploadedAt, string Url, int UsedBy);

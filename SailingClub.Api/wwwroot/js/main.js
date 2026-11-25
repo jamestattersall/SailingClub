@@ -1,9 +1,10 @@
 import { createApp, computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ensureCsrf } from './api.js';
-import { store, roleHas, homeFor } from './store.js';
+import { store, roleHas, homeFor, accountLink } from './store.js';
 import { router } from './router.js';
-import { siteMenu } from './siteMenu.js';
+import { site, loadSite } from './siteMenu.js';
+import { renderText } from './markup.js';
 import { MemberEditView } from './views/memberEdit.js';
 
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
@@ -13,6 +14,7 @@ const dayLong = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numer
 async function boot() {
   await ensureCsrf();
   try { store.user = await api('/auth/me'); } catch { store.user = null; }
+  loadSite();   // menus fill in when they arrive; nothing waits for them
 
   // The root component renders the layout in index.html (#app); each page is a <router-view>.
   const app = createApp({
@@ -24,8 +26,8 @@ async function boot() {
         route, menuOpen,
         page: computed(() => route.meta.page ?? ''),
         isPublic: computed(() => !!route.meta.public),
-        siteMenu: () => siteMenu(store.user),
         homeLink: () => homeFor(store.user),
+        accountLink: () => accountLink,
         async logout() {
           await api('/auth/logout', { method: 'POST' });
           store.user = null; store.actAs = null; await ensureCsrf();
@@ -36,9 +38,14 @@ async function boot() {
   });
   app.use(router);
   app.component('member-record', MemberEditView);   // office fields (name, email, address, status, login) shown on a member's page
+  // A public-site menu and its sub-menus, at any depth (it uses itself for the sub-menus).
+  // mode 'bar': drop-downs, for the top of the page; 'tree': expanding sections, for the left toolbar.
+  app.component('menu-items', { template: '#menu-items-tpl', props: { items: Array, mode: { type: String, default: 'bar' } } });
   // Available in every template.
   Object.assign(app.config.globalProperties, {
     store,
+    site,
+    renderText,
     money: n => gbp.format(n),
     fmtDate: d => day.format(new Date(d)),
     fmtDay: d => dayLong.format(new Date(d)),

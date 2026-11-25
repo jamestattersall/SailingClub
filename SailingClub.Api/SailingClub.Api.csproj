@@ -1,7 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
-  <PropertyGroup><TargetFramework>net11.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net11.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>  <UserSecretsId>c6af1f1e-a345-42b3-b759-b1295380ef7a</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="GoCardless" Version="11.5.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.*-*" PrivateAssets="all" />
+    <PackageReference Include="Serilog.AspNetCore" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SailingClub.Domain\SailingClub.Domain.csproj" />
