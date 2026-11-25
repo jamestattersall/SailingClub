@@ -282,7 +282,11 @@ public class PendingSignup
     public string Email { get; set; } = "";
     /// <summary>SHA-256 of the emailed token; the token itself is never stored.</summary>
     public string TokenHash { get; set; } = "";
-    public string PasswordHash { get; set; } = "";
+    /// <summary>
+    /// The hashed password from the public sign-up form. Null when staff signed the person up: the new member then chooses
+    /// a password when they open the emailed link.
+    /// </summary>
+    public string? PasswordHash { get; set; }
     /// <summary>The sign-up form (without the password) as JSON.</summary>
     public string PayloadJson { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }

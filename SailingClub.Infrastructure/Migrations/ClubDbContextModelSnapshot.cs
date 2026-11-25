@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261124223524_AddSiteMenus";
+    public override string LastMigrationId => "20261125125346_MemberChoosesPassword";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -867,7 +867,6 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("datetime2");
 
                 b.Property<string>("PasswordHash")
-                    .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
                 b.Property<string>("PayloadJson")

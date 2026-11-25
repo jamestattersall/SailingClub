@@ -125,6 +125,11 @@ Submitting the form does not create anything: the details are parked in `Pending
 as a SHA-256 hash) and a confirmation link (`#/verify?token=...`) is emailed. Opening it, within 48 hours, creates the login (email confirmed),
 member, boats, invoice and membership, and signs the person in. The pro-rata fee is worked out on the day of confirming. The sign-up page has a
 "send again" button; unconfirmed sign-ups are deleted after 7 days. Sign-up, resend and verify are rate limited per IP.
+### Members added by staff
+Every member has a login, so **Add member** (Members list, `#/members/new`, Admin and Secretary) is the same sign-up form, filled in by staff
+and without a password (`POST /api/signup/office`). The new member is emailed a link; opening it they choose their password, and that
+creates their login, membership and invoice exactly as a public sign-up does. Staff never know the password. The form follows the same
+rules (an open membership year, membership types and ages, an email address not already registered).
 
 Configure the `Email` section of appsettings (keep the password in user-secrets: `dotnet user-secrets set "Email:Password" "..." --project SailingClub.Api`):
 `Host`, `Port` (587), `EnableSsl` (STARTTLS; implicit TLS on port 465 is not supported), `User`, `Password`, `FromAddress`, `FromName`,
@@ -156,7 +161,7 @@ their behalf by an **Admin or Secretary**. A yellow banner shows who is being ac
 Invoices (Admin only), Duties.
 - **Member details and boats** starts with the office record (name, email, phone, date of birth, status, emergency and medical details, address, and
   for Admins the member's login: create it or reset the password), then the member's own sections: memberships and boats and insurance (add/edit).
-  New members are added from the Members list (`#/members/new`) and open on their own page afterwards. The old `#/members/{id}` address redirects here.
+  New members are added by signing them up (see "Members added by staff"). The old `#/members/{id}` address redirects here.
 - **Family, Duties** are the same screens members use (add family members, sign up for duties).
 - **Invoices** is read-only and Admin only; payments, discounts and voiding stay on the Invoices screen for the Admin and Treasurer.
 How it works: those pages call `/api/me/*` with an `X-Act-As-Member` header, which the server honours only for the Admin and Secretary roles
@@ -170,6 +175,9 @@ The lead member of a family sees **My family** in the portal: the family's peopl
 join the family membership the lead holds this season, on the same invoice, with no extra charge because the family fee is flat. Their membership
 is Pending until that invoice is paid, then Active. If the lead has no membership this season yet, the person is simply added and picked up at
 renewal. Other family members can see the list but not add anyone; removing or editing family members stays with the secretary.
+Someone added **with an email address** gets their own login (Member role) and is emailed a link (`#/set-password?...`) to choose a password;
+it works once and for 3 days (an Identity password-reset token), and saving signs them in. Children and others without email are covered by the
+family membership without a login. If the email cannot be sent, the person is still added; an Admin can then use Reset password on their page.
 
 ## Member portal
 Members with a login see My details (edit phone, emergency contact and medical notes; change password), My invoices (with Pay by bank when GoCardless is set up) and My duties.

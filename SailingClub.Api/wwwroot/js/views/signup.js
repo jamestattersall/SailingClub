@@ -5,14 +5,19 @@ import { api, ensureCsrf, describeError } from '../api.js';
 const blankBoat = () => ({ name: '', sailNumber: '', boatClass: '', boatTypeId: '', insurerName: '', insurancePolicyNumber: '', insuranceExpiresOn: null });
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-export const SignupView = defineView('#signup-tpl', () => ({
+const blankForm = () => ({
+  firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null,
+  addressLine1: '', addressLine2: '', city: '', postcode: '',
+  emergencyContactName: '', emergencyContactPhone: '',
+  membershipTypeId: '', password: '', boats: []
+});
+
+// The public join form (#/signup), and the same form for staff adding a member (#/members/new, office = true). In the
+// office the form has no password: the new member is emailed a link, chooses a password and so finishes joining.
+export const SignupView = defineView('#signup-tpl', office => ({
+    office: !!office,
     options: null, loading: true, error: '', busy: false, confirm: '', sentTo: '', resent: false,
-    form: {
-      firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null,
-      addressLine1: '', addressLine2: '', city: '', postcode: '',
-      emergencyContactName: '', emergencyContactPhone: '',
-      membershipTypeId: '', password: '', boats: []
-    },
+    form: blankForm(),
 
     chosen() { return this.options?.membershipTypes.find(t => t.membershipTypeId === Number(this.form.membershipTypeId)); },
     boatFee(b) { return this.options?.boatTypes.find(t => t.boatTypeId === Number(b.boatTypeId))?.annualStorageFee ?? 0; },
@@ -29,18 +34,18 @@ export const SignupView = defineView('#signup-tpl', () => ({
     },
     async submit() {
       this.error = '';
-      if (this.form.password !== this.confirm) { this.error = 'The two passwords do not match.'; return; }
+      if (!this.office && this.form.password !== this.confirm) { this.error = 'The two passwords do not match.'; return; }
       const f = this.form;
       this.busy = true;
       try {
-        const result = await api('/signup', {
+        const result = await api(this.office ? '/signup/office' : '/signup', {
           method: 'POST',
           body: {
             firstName: f.firstName, lastName: f.lastName, email: f.email, phone: f.phone,
             dateOfBirth: f.dateOfBirth || null,
             addressLine1: f.addressLine1, addressLine2: text(f.addressLine2), city: f.city, postcode: f.postcode,
             emergencyContactName: text(f.emergencyContactName), emergencyContactPhone: text(f.emergencyContactPhone),
-            membershipTypeId: Number(f.membershipTypeId), password: f.password,
+            membershipTypeId: Number(f.membershipTypeId), password: this.office ? null : f.password,
             boats: f.boats.map(b => ({
               name: b.name, sailNumber: text(b.sailNumber), boatClass: text(b.boatClass), boatTypeId: Number(b.boatTypeId),
               insurerName: text(b.insurerName), insurancePolicyNumber: text(b.insurancePolicyNumber),
@@ -53,10 +58,12 @@ export const SignupView = defineView('#signup-tpl', () => ({
       } catch (e) { this.error = describeError(e); }
       finally { this.busy = false; }
     },
+    // Office: clear the form to sign up someone else.
+    another() { this.form = blankForm(); this.confirm = ''; this.sentTo = ''; this.resent = false; this.error = ''; },
     async resend() {
       this.busy = true; this.error = ''; this.resent = false;
       try { await api('/signup/resend', { method: 'POST', body: { email: this.sentTo } }); this.resent = true; }
       catch (e) { this.error = describeError(e); }
       finally { this.busy = false; }
     }
-}));
+}), ['office']);

@@ -166,12 +166,26 @@ public class SignupInput
     [StringLength(100)] public string? EmergencyContactName { get; set; }
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "Choose a membership type.")] public int MembershipTypeId { get; set; }
-    [Required, StringLength(100, MinimumLength = 10, ErrorMessage = "The password must be at least 10 characters.")] public string Password { get; set; } = "";
+    /// <summary>Required on the public form (checked there). Not sent when staff sign someone up: the member chooses it from the email.</summary>
+    [StringLength(100)] public string? Password { get; set; }
     [MaxLength(10)] public List<SignupBoat> Boats { get; set; } = [];
 }
 
 public record SignupPending(string Email);
-public class VerifyRequest { [Required, StringLength(200)] public string Token { get; set; } = ""; }
+public class VerifyRequest
+{
+    [Required, StringLength(200)] public string Token { get; set; } = "";
+    /// <summary>Only when staff signed the person up (see <see cref="VerifyInfo.NeedsPassword"/>).</summary>
+    [StringLength(100)] public string? Password { get; set; }
+}
+public record VerifyInfo(string Email, string FirstName, bool NeedsPassword);
+/// <summary>From the "set your password" link a new login is emailed (family members added with an email address).</summary>
+public class SetPasswordRequest
+{
+    [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
+    [Required, StringLength(1000)] public string Token { get; set; } = "";
+    [Required, StringLength(100)] public string Password { get; set; } = "";
+}
 public class ResendRequest { [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = ""; }
 public record SignupResult(string Email, List<string> Roles, int InvoiceId, decimal Total);
 
@@ -264,7 +278,8 @@ public record TakeRequest(int FromMemberId);
 
 // ---- Family (lead member adds the rest of the family)
 public record FamilyMemberView(int MemberId, string Name, bool IsLead, DateOnly? DateOfBirth, MembershipStatus? Status);
-public record MyFamily(bool HasFamily, string? Name, bool IsLead, string? Address, string? LeadLastName, List<FamilyMemberView> Members);
+public record MyFamily(bool HasFamily, string? Name, bool IsLead, string? Address, string? LeadLastName, List<FamilyMemberView> Members,
+    string? Notice = null);
 
 public class FamilyMemberInput
 {

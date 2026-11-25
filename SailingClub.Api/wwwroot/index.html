@@ -125,7 +125,6 @@
 </template>
 
 <template id="member-edit-tpl">
-  <header class="bar" v-if="isNew"><h1>New member</h1></header>
   <h2 v-else>{{ form.firstName }} {{ form.lastName }}</h2>
   <p class="hint" v-if="form.householdId">Family: <a :href="'#/households/' + form.householdId">{{ form.householdName }}</a></p>
   <form class="grid" @submit.prevent="save()">
@@ -185,7 +184,7 @@
 
       <p class="actions" v-if="addrMode"><button type="button" class="small" @click="cancelAddr()">Cancel address change</button></p>
     </fieldset>
-    <fieldset class="wide addr" v-if="!isNew && can('Admin')">
+    <fieldset class="wide addr" v-if="can('Admin')">
       <legend>Member login</legend>
       <p class="hint" v-if="!form.email">Add an email address and save before creating a login.</p>
       <p class="hint" v-else>{{ form.hasLogin ? 'This member can sign in to see their details, invoices and duties.' : 'This member has no login yet.' }}</p>
@@ -198,8 +197,7 @@
     </fieldset>
     <p class="err wide" v-if="error">{{ error }}</p>
     <div class="wide actions">
-      <button class="primary" :disabled="busy">{{ isNew ? 'Add member' : 'Save changes' }}</button>
-      <a class="btn" href="#/members" v-if="isNew">Cancel</a>
+      <button class="primary" :disabled="busy">Save changes</button>
     </div>
   </form>
 </template>
@@ -919,37 +917,70 @@
 
 <template id="verify-tpl">
   <div class="signup">
-    <h1>Confirming your email</h1>
-    <p v-if="busy">One moment...</p>
-    <div v-if="error">
+    <h1>{{ info && info.needsPassword ? 'Finish joining' : 'Confirming your email' }}</h1>
+    <p v-if="busy && !info">One moment...</p>
+    <form class="grid card" v-if="info && info.needsPassword" @submit.prevent="choose()">
+      <p class="wide">Hello {{ info.firstName }}. Choose a password for signing in as <strong>{{ info.email }}</strong>.
+        Your login, membership and invoice are created when you do.</p>
+      <label>Password (at least 10 characters) <input type="password" v-model="password" required minlength="10" autocomplete="new-password"></label>
+      <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      <p class="hint wide">Use upper and lower case letters, a number and a symbol.</p>
+      <p class="err wide" v-if="error">{{ error }}</p>
+      <div class="wide actions"><button class="primary" :disabled="busy">Finish joining</button></div>
+    </form>
+    <div v-if="error && !(info && info.needsPassword)">
       <p class="err">{{ error }}</p>
       <p><a href="#/login">Sign in</a> &middot; <a href="#/signup">Sign up again</a></p>
     </div>
   </div>
 </template>
 
+<template id="set-password-tpl">
+  <div class="signup">
+    <h1>Choose your password</h1>
+    <form class="grid card" v-if="!done" @submit.prevent="save()">
+      <p class="wide">Choose a password for signing in to Combs Sailing Club as <strong>{{ email }}</strong>.</p>
+      <label>Password (at least 10 characters) <input type="password" v-model="password" required minlength="10" autocomplete="new-password"></label>
+      <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      <p class="hint wide">Use upper and lower case letters, a number and a symbol.</p>
+      <p class="err wide" v-if="error">{{ error }}</p>
+      <p class="wide" v-if="error && expired"><a href="#/login">Sign in</a></p>
+      <div class="wide actions"><button class="primary" :disabled="busy || !email || !token">Save password</button></div>
+    </form>
+  </div>
+</template>
+
 <template id="signup-tpl">
   <div class="signup">
-    <h1>Join the club</h1>
-    <p class="hint">Already a member? <a href="#/login">Sign in</a></p>
+    <h1>{{ office ? 'Add a member' : 'Join the club' }}</h1>
+    <p class="hint" v-if="!office">Already a member? <a href="#/login">Sign in</a></p>
+    <p class="hint" v-else>Sign the new member up with their details. They are emailed a link to choose their password; when they
+      open it, their login, membership and invoice are created, just as if they had joined online. To add someone to an existing
+      family, use that family's page instead.</p>
     <p v-if="loading">Loading...</p>
     <p class="err" v-if="options && !options.open">{{ options.message }}</p>
     <p class="err" v-if="error && !options">{{ error }}</p>
 
     <div class="card" v-if="sentTo">
-      <h2>Check your email</h2>
-      <p>We have sent a confirmation link to <strong>{{ sentTo }}</strong>. Open it to finish joining. Your invoice is created when you confirm.</p>
-      <p class="hint">The link works for 48 hours. Nothing in your inbox? Check your junk folder.</p>
+      <h2>{{ office ? 'Email sent' : 'Check your email' }}</h2>
+      <p v-if="office">We have emailed <strong>{{ sentTo }}</strong> a link to choose their password and finish joining. Their login,
+        membership and invoice are created when they open it, and they then appear in the members list.</p>
+      <p v-else>We have sent a confirmation link to <strong>{{ sentTo }}</strong>. Open it to finish joining. Your invoice is created when you confirm.</p>
+      <p class="hint">The link works for 48 hours. {{ office ? 'If it does not arrive, ask them to check their junk folder.' : 'Nothing in your inbox? Check your junk folder.' }}</p>
       <p class="ok" v-if="resent">Sent again.</p>
       <p class="err" v-if="error">{{ error }}</p>
-      <div class="actions"><button type="button" :disabled="busy" @click="resend()">Send the email again</button></div>
+      <div class="actions row-actions">
+        <button type="button" :disabled="busy" @click="resend()">Send the email again</button>
+        <button type="button" class="primary" v-if="office" @click="another()">Add another member</button>
+        <a class="btn" v-if="office" href="#/members">Back to members</a>
+      </div>
     </div>
 
     <form class="grid" v-if="options && options.open && !sentTo" @submit.prevent="submit()">
-      <h2 class="wide">About you</h2>
+      <h2 class="wide">{{ office ? 'About the new member' : 'About you' }}</h2>
       <label>First name <input v-model="form.firstName" required maxlength="80" autocomplete="given-name"></label>
       <label>Last name <input v-model="form.lastName" required maxlength="80" autocomplete="family-name"></label>
-      <label>Email (your sign-in) <input type="email" v-model="form.email" required autocomplete="username"></label>
+      <label>Email ({{ office ? 'their' : 'your' }} sign-in) <input type="email" v-model="form.email" required :autocomplete="office ? 'off' : 'username'"></label>
       <label>Phone <input v-model="form.phone" required maxlength="30" autocomplete="tel"></label>
       <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
       <span></span>
@@ -973,7 +1004,7 @@
       </p>
       <p class="hint wide">Membership runs to {{ fmtDate(options.seasonEnds) }}. For the rest of this year you pay the annual cost ÷ 365 × the days remaining.</p>
 
-      <h2 class="wide">Your boats</h2>
+      <h2 class="wide">{{ office ? 'Their boats' : 'Your boats' }}</h2>
       <p class="hint wide">Add any boats you will keep at the club. Each boat is charged its type's annual storage fee and needs its own insurance details.</p>
       <fieldset class="wide addr" v-for="(b, i) in form.boats" :key="i">
         <legend>Boat {{ i + 1 }}</legend>
@@ -995,12 +1026,14 @@
       </fieldset>
       <p class="wide actions"><button type="button" @click="addBoat()">Add a boat</button></p>
 
-      <h2 class="wide">Choose a password</h2>
-      <label>Password (at least 10 characters) <input type="password" v-model="form.password" required minlength="10" autocomplete="new-password"></label>
-      <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      <template v-if="!office">
+        <h2 class="wide">Choose a password</h2>
+        <label>Password (at least 10 characters) <input type="password" v-model="form.password" required minlength="10" autocomplete="new-password"></label>
+        <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      </template>
 
       <section class="card wide" v-if="chosen()">
-        <h2>Your invoice</h2>
+        <h2>{{ office ? 'Their invoice' : 'Your invoice' }}</h2>
         <table class="slim">
           <tr>
             <td>{{ chosen().name }} membership<span v-if="chosen().daysToGo < 365" class="hint"><br>{{ money(chosen().annualFee) }} ÷ 365 × {{ chosen().daysToGo }} days to {{ fmtDate(options.seasonEnds) }}</span></td>
@@ -1009,11 +1042,12 @@
           <tr v-for="(b, i) in form.boats.filter(x => x.boatTypeId)" :key="i"><td>Boat storage: {{ b.name || 'your boat' }} ({{ boatTypeName(b) }})</td><td class="num">{{ money(boatFee(b)) }}</td></tr>
           <tr class="total"><td>Total</td><td class="num">{{ money(total()) }}</td></tr>
         </table>
-        <p class="hint">Your membership starts when this invoice is paid. You will see it as soon as you join.</p>
+        <p class="hint" v-if="office">Worked out on the day they finish joining. Their membership starts when the invoice is paid.</p>
+        <p class="hint" v-else>Your membership starts when this invoice is paid. You will see it as soon as you join.</p>
       </section>
 
       <p class="err wide" v-if="error">{{ error }}</p>
-      <div class="wide actions"><button class="primary" :disabled="busy">Continue</button></div>
+      <div class="wide actions"><button class="primary" :disabled="busy">{{ office ? 'Sign up and email them' : 'Continue' }}</button></div>
     </form>
   </div>
 </template>
@@ -1049,7 +1083,8 @@
       <label>Last name <input v-model="form.lastName" required maxlength="80"></label>
       <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
       <label>Phone <input v-model="form.phone" maxlength="30"></label>
-      <label class="wide">Email (optional) <input type="email" v-model="form.email"></label>
+      <label class="wide">Email (optional) <input type="email" v-model="form.email">
+        <span class="hint">With an email address they get their own login: we email them a link to choose a password. Leave it blank for children.</span></label>
       <label>Emergency contact <input v-model="form.emergencyContactName" maxlength="100"></label>
       <label>Emergency phone <input v-model="form.emergencyContactPhone" maxlength="30"></label>
       <label class="wide">Medical notes <textarea v-model="form.medicalNotes" rows="2" maxlength="1000"></textarea></label>

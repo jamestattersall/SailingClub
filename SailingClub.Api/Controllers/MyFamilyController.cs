@@ -9,9 +9,11 @@ namespace SailingClub.Api.Controllers;
 /// <summary>
 /// The lead member of a family adds the rest of the family. New people share the lead's address, and are covered by the
 /// family membership already held this season (the family fee is flat, so nothing extra is invoiced).
+/// Someone added with an email address gets their own login and is emailed a link to choose a password; children and
+/// others without email are covered by the family membership without a login.
 /// </summary>
 [ApiController, Route("api/me/family"), Authorize]
-public class MyFamilyController(ClubDbContext db, UserManager<IdentityUser> users) : ControllerBase
+public class MyFamilyController(ClubDbContext db, UserManager<IdentityUser> users, LoginInvites invites) : ControllerBase
 {
     private const int MaxFamilySize = 12;
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
@@ -66,8 +68,25 @@ public class MyFamilyController(ClubDbContext db, UserManager<IdentityUser> user
                 Member = member, SeasonId = held.SeasonId, MembershipTypeId = held.MembershipTypeId,
                 InvoiceId = held.InvoiceId, Status = held.Status // Pending until the family's invoice is paid, then Active
             });
+
+        // The member and their login are saved together, or not at all. Identity uses this same DbContext.
+        await using var tx = await db.Database.BeginTransactionAsync();
+        IdentityUser? login = null;
+        if (email is not null)
+        {
+            var (user, loginError) = await invites.CreateAsync(member);
+            if (loginError is not null) return Problem(loginError, statusCode: 409);
+            login = user;
+        }
         await db.SaveChangesAsync();
-        return await BuildAsync(lead);
+        await tx.CommitAsync();
+
+        string? notice = null;
+        if (login is not null)
+            notice = await invites.SendAsync(login, first, Request)
+                ? $"We have emailed {email} a link to choose a password."
+                : $"{first} was added, but the email with their password link could not be sent. Ask the club to send it again.";
+        return await BuildAsync(lead) with { Notice = notice };
     }
 
     private async Task<MyFamily> BuildAsync(Member me)

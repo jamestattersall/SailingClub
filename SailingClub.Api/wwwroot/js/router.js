@@ -5,8 +5,8 @@ import { HomeView } from './views/home.js';
 import { LoginView } from './views/login.js';
 import { SignupView } from './views/signup.js';
 import { VerifyView } from './views/verify.js';
+import { SetPasswordView } from './views/setPassword.js';
 import { MembersView } from './views/members.js';
-import { MemberEditView } from './views/memberEdit.js';
 import { HouseholdsView } from './views/households.js';
 import { HouseholdEditView } from './views/householdEdit.js';
 import { InvoicesView } from './views/invoices.js';
@@ -41,9 +41,13 @@ const routes = [
   { path: '/login', component: LoginView, meta: { page: 'login', public: true } },
   { path: '/verify', component: VerifyView, props: r => ({ token: String(r.query.token ?? '') }), meta: { page: 'verify', public: true } },
   { path: '/signup', component: SignupView, meta: { page: 'signup', public: true, guestOnly: true } },
+  // From the "choose your password" email sent to family members given a login.
+  { path: '/set-password', component: SetPasswordView, props: r => ({ email: String(r.query.email ?? ''), token: String(r.query.token ?? '') }),
+    meta: { page: 'setPassword', public: true } },
 
   { path: '/members', component: MembersView, meta: { page: 'members', roles: staff } },
-  { path: '/members/new', component: MemberEditView, props: { id: 'new' }, meta: { page: 'memberEdit', roles: staff } },
+  // Adding a member is signing them up: the same form as the public one, without a password (they choose it from the email).
+  { path: '/members/new', component: SignupView, props: { office: true }, meta: { page: 'members', roles: staff } },
   // There is no separate member record page any more: a member's own page (with the office fields on it) is the one place.
   { path: '/members/:id(\\d+)', redirect: to => `/as/${to.params.id}/me` },
   { path: '/households', component: HouseholdsView, meta: { page: 'households', roles: staff } },
