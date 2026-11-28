@@ -17,10 +17,27 @@ public class SiteController(ClubDbContext db) : ControllerBase
         var all = await db.SiteMenuItems.AsNoTracking().Include(i => i.Document).ToListAsync();
         // The home page text shows even if its item is hidden from the menus.
         var home = all.FirstOrDefault(i => i.ShowOnHomePage && i.Kind == MenuItemKind.Page);
+        var pictures = await db.CarouselImages.AsNoTracking().Where(c => c.IsVisible)
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.CarouselImageId).ToListAsync();
         return new SiteDto(
             SiteContentRules.BuildTree(all, MenuPlacement.Top),
             SiteContentRules.BuildTree(all, MenuPlacement.Left),
-            home is null ? null : new SitePageDto(home.SiteMenuItemId, home.Label, home.Content ?? ""));
+            home is null ? null : new SitePageDto(home.SiteMenuItemId, home.Label, home.Content ?? ""),
+            pictures.Select(c => new CarouselPictureDto(SiteContentRules.PictureUrl(c), c.Description)).ToList());
+    }
+
+    /// <summary>
+    /// A home page carousel picture. A picture's bytes never change (a new upload gets a new link), so browsers may keep it
+    /// for good instead of downloading it on every visit.
+    /// </summary>
+    [HttpGet("pictures/{publicId:guid}/{name?}")]
+    public async Task<IActionResult> Picture(Guid publicId, string? name)
+    {
+        var c = await db.CarouselImages.AsNoTracking().Include(x => x.File).FirstOrDefaultAsync(x => x.PublicId == publicId);
+        if (c is null) return NotFound();
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return File(c.File.Data, c.ContentType);
     }
 
     /// <summary>A menu item's page of text. Only items visible in the menus (and the home page item) can be opened.</summary>

@@ -101,5 +101,5 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapFallbackToFile("index.html", staticFiles).AllowAnonymous();
 
-await Seeder.RunAsync(app.Services, app.Configuration, demoData: app.Environment.IsDevelopment());
+await Seeder.RunAsync(app.Services, app.Configuration, demoData: app.Environment.IsDevelopment(), webRoot: app.Environment.WebRootPath);
 app.Run();

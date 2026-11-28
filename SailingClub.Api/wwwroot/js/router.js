@@ -18,6 +18,7 @@ import { StorageView } from './views/storage.js';
 import { EventsView } from './views/events.js';
 import { EventTypesView } from './views/eventTypes.js';
 import { SiteMenuAdminView } from './views/siteMenuAdmin.js';
+import { CarouselAdminView } from './views/carouselAdmin.js';
 import { MeView } from './views/me.js';
 import { MeInvoicesView } from './views/meInvoices.js';
 import { MeDutiesView } from './views/meDuties.js';
@@ -61,6 +62,7 @@ const routes = [
   { path: '/duties', component: EventsView, meta: { page: 'duties', roles: staff } },   // the events calendar (path kept for old bookmarks)
   { path: '/event-types', component: EventTypesView, meta: { page: 'eventTypes', roles: staff } },
   { path: '/website', component: SiteMenuAdminView, meta: { page: 'website', roles: admin } },
+  { path: '/website/pictures', component: CarouselAdminView, meta: { page: 'pictures', roles: admin } },
 
   // Everyone's own account page, staff included (it says so if their login is not linked to a member record).
   { path: '/me', component: MeView, meta: { page: 'me', roles: signedIn } },

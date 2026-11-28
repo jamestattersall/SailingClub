@@ -68,6 +68,13 @@ Demo data (Development only) adds an "Ainsley family" at one address, and two in
   `/api/site/documents/{random id}/{file name}`, which anyone with the link can open, so nothing private belongs there.
   HTML and SVG uploads are refused (they could run script as this site). A document used by a menu item cannot be deleted.
 
+**Home page pictures** (`#/website/pictures`, Admin) sets the carousel behind the home page: JPG, PNG or WebP up to 8 MB, stored in
+the database, each with a description for screen readers. They cross-fade every 7 seconds in the order set there, with pause and
+picture buttons along the bottom; visitors who ask their device for reduced motion get a still picture. Pictures can be hidden
+without deleting them. They are served at `/api/site/pictures/{random id}/{file name}` and cached by browsers for good (a picture
+never changes; a new upload gets a new link). On first start the three pictures in `wwwroot/img` are seeded, and they come back
+on the next start if every picture is deleted.
+
 On first start the menu is seeded with the club's previous menus (links to combssailingclub.co.uk). Staff also see a fixed
 "Club office" link at the top. The sign-in and join pages share the same header. Staff and members land on their own screens
 after signing in, and "Club website" in the side menu returns to the home page.

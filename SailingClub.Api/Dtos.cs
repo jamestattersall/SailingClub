@@ -297,7 +297,9 @@ public class FamilyMemberInput
 /// <summary>A menu item as the public site shows it. Href is null for an item that only opens its sub-menu.</summary>
 public record SiteMenuNode(int Id, string Label, string? Href, bool External, List<SiteMenuNode> Children);
 public record SitePageDto(int Id, string Label, string Content);
-public record SiteDto(List<SiteMenuNode> Top, List<SiteMenuNode> Left, SitePageDto? Home);
+/// <summary>A home page carousel picture as the public site shows it.</summary>
+public record CarouselPictureDto(string Url, string Description);
+public record SiteDto(List<SiteMenuNode> Top, List<SiteMenuNode> Left, SitePageDto? Home, List<CarouselPictureDto> Pictures);
 
 public record SiteMenuItemDto(int Id, int? ParentId, string Label, int SortOrder, MenuPlacement Placement, bool IsVisible,
     MenuItemKind Kind, string? Url, int? SiteDocumentId, string? Content, bool ShowOnHomePage);
@@ -318,3 +320,14 @@ public class SiteMenuItemInput
 public record MoveMenuItemRequest(bool Up);
 
 public record SiteDocumentDto(int Id, string Title, string FileName, string ContentType, long Size, DateTime UploadedAt, string Url, int UsedBy);
+
+// ---- Home page carousel pictures (Club office)
+public record CarouselImageDto(int Id, string Description, string FileName, long Size, int SortOrder, bool IsVisible, DateTime UploadedAt, string Url);
+
+public class CarouselImageInput
+{
+    [Required(ErrorMessage = "Describe what the picture shows."), StringLength(200)] public string Description { get; set; } = "";
+    public bool IsVisible { get; set; } = true;
+}
+
+public record MoveCarouselImageRequest(bool Up);
