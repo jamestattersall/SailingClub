@@ -1275,16 +1275,18 @@
 </template>
 
 <!-- One public menu level; uses itself for sub-menus. 'bar' = drop-downs (top of page), 'tree' = expanding sections (left toolbar). -->
+<!-- Links to other sites and documents open in a tab named after the menu item, so clicking the item again goes back to
+     that tab instead of opening another. (No rel="noopener": it would stop the browser finding the tab by name.) -->
 <template id="menu-items-tpl">
   <ul>
     <li v-for="item in items" :key="item.id" :class="{ dd: item.children.length > 0 }">
       <details v-if="mode === 'tree' && item.children.length">
         <summary>{{ item.label }}</summary>
-        <a v-if="item.href" class="menu-self" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null">Open {{ item.label }}</a>
+        <a v-if="item.href" class="menu-self" :href="item.href" :target="item.external ? 'club-menu-' + item.id : null">Open {{ item.label }}</a>
         <menu-items :items="item.children" mode="tree"></menu-items>
       </details>
       <template v-else>
-        <a v-if="item.href" :href="item.href" :target="item.external ? '_blank' : null" :rel="item.external ? 'noopener' : null">{{ item.label }}</a>
+        <a v-if="item.href" :href="item.href" :target="item.external ? 'club-menu-' + item.id : null">{{ item.label }}</a>
         <button v-else type="button" :aria-haspopup="item.children.length ? 'true' : null">{{ item.label }}</button>
         <menu-items v-if="item.children.length" :items="item.children" :mode="mode"></menu-items>
       </template>
@@ -1333,6 +1335,25 @@
       <article class="site-content" v-else-if="pageId && pageMissing">
         <h1>Page not found</h1>
         <p>This page is not available. <a href="#/home">Go to the home page</a></p>
+      </article>
+      <!-- A signed-in member gets their own welcome instead of the club's text. -->
+      <article class="site-content" id="welcome-panel" v-else-if="!pageId && personal() && showWelcome">
+        <button type="button" class="panel-hide" @click="toggleWelcome()" aria-label="Hide welcome" title="Hide welcome">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+        </button>
+        <h1>Welcome {{ welcome.firstName }} {{ welcome.lastName }}</h1>
+        <template v-if="welcome.standing === 'Active'">
+          <p>Your <strong>{{ welcome.membershipType }}</strong> membership is active, and your renewal date is <strong>{{ fmtDate(welcome.endsOn) }}</strong>.</p>
+          <p v-if="welcome.renewalAwaitingPayment">Your renewal for next season is waiting for payment.
+            <a v-if="welcome.isLeadMember" href="#/me/invoices">View my invoices</a></p>
+        </template>
+        <template v-else-if="welcome.standing === 'AwaitingPayment'">
+          <p>Your <strong>{{ welcome.membershipType }}</strong> membership for {{ welcome.season }} is waiting for payment.
+            It becomes active as soon as {{ welcome.isLeadMember ? 'your' : "your family's" }} invoice is paid.</p>
+          <p v-if="welcome.isLeadMember"><a href="#/me/invoices">View my invoices</a></p>
+        </template>
+        <p v-else>You do not have an active membership at the moment. To join or renew, please contact the membership secretary.</p>
+        <p><a class="btn primary" href="#/me">My details</a></p>
       </article>
       <article class="site-content" id="welcome-panel" v-else-if="!pageId && site.home && showWelcome">
         <button type="button" class="panel-hide" @click="toggleWelcome()" aria-label="Hide welcome" title="Hide welcome">
