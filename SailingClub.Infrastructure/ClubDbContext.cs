@@ -32,6 +32,8 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<SiteMenuItem> SiteMenuItems => Set<SiteMenuItem>();
     public DbSet<SiteDocument> SiteDocuments => Set<SiteDocument>();
     public DbSet<SiteDocumentFile> SiteDocumentFiles => Set<SiteDocumentFile>();
+    public DbSet<CarouselImage> CarouselImages => Set<CarouselImage>();
+    public DbSet<CarouselImageFile> CarouselImageFiles => Set<CarouselImageFile>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -171,6 +173,15 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.HasOne(x => x.File).WithOne().HasForeignKey<SiteDocumentFile>(x => x.SiteDocumentId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<SiteDocumentFile>().HasKey(x => x.SiteDocumentId);
+        b.Entity<CarouselImage>(e =>
+        {
+            e.Property(x => x.Description).HasMaxLength(200);
+            e.Property(x => x.FileName).HasMaxLength(200);
+            e.Property(x => x.ContentType).HasMaxLength(100);
+            e.HasIndex(x => x.PublicId).IsUnique();
+            e.HasOne(x => x.File).WithOne().HasForeignKey<CarouselImageFile>(x => x.CarouselImageId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<CarouselImageFile>().HasKey(x => x.CarouselImageId);
         b.Entity<ProcessedWebhookEvent>(e =>
         {
             e.HasKey(x => x.EventId);

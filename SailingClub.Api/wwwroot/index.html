@@ -54,6 +54,7 @@
       <a v-if="can('Admin', 'Secretary')" href="#/duties" :class="{ on: page === 'duties' }">Events calendar</a>
       <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
       <a v-if="can('Admin')" href="#/website" :class="{ on: page === 'website' }">Website menus</a>
+      <a v-if="can('Admin')" href="#/website/pictures" :class="{ on: page === 'pictures' }">Home page pictures</a>
       <a v-if="store.user" href="#/me" :class="{ on: page === 'me' }">My details</a>
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
       <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
@@ -1226,6 +1227,53 @@
   </div>
 </template>
 
+<template id="pictures-tpl">
+  <header class="bar"><h1>Home page pictures</h1></header>
+  <p class="hint">The pictures behind the public home page. They take turns in this order, changing every 7 seconds. Wide
+    (landscape) pictures work best: the edges may be trimmed to fill the screen. Hidden pictures stay here but are not shown.</p>
+  <p class="err" v-if="error">{{ error }}</p>
+
+  <table>
+    <thead><tr><th>Picture</th><th>Description</th><th class="num">Size</th><th>On the website</th><th></th></tr></thead>
+    <tbody>
+      <tr v-for="(p, n) in pictures" :key="p.id" :class="{ sel: form.id === p.id }">
+        <td><a :href="p.url" target="_blank" rel="noopener"><img class="picture-thumb" :src="p.url" :alt="'Open ' + p.fileName"></a></td>
+        <td v-if="form.id === p.id">
+          <label class="picture-edit">Description <input v-model="form.description" required maxlength="200"></label>
+          <label class="check"><input type="checkbox" v-model="form.isVisible"> Show on the website</label>
+        </td>
+        <td v-else>{{ p.description }}</td>
+        <td class="num">{{ fileSize(p.size) }}</td>
+        <td><span class="pennant" :class="p.isVisible ? 'active' : 'lapsed'">{{ p.isVisible ? 'Shown' : 'Hidden' }}</span></td>
+        <td class="num">
+          <div class="row-actions menu-actions" v-if="form.id === p.id">
+            <button class="small primary" @click="save()" :disabled="busy">Save</button>
+            <button class="small" @click="form.id = null">Cancel</button>
+          </div>
+          <div class="row-actions menu-actions" v-else>
+            <button class="small" @click="move(p, true)" :disabled="n === 0" :aria-label="'Move ' + p.description + ' earlier'">&#x2191;</button>
+            <button class="small" @click="move(p, false)" :disabled="n === pictures.length - 1" :aria-label="'Move ' + p.description + ' later'">&#x2193;</button>
+            <button class="small" @click="edit(p)">Edit</button>
+            <button class="small" @click="remove(p)" :disabled="busy">Delete</button>
+          </div>
+        </td>
+      </tr>
+      <tr v-if="!pictures.length"><td colspan="5" class="empty">No pictures yet. The home page shows plain blue until you add one.</td></tr>
+    </tbody>
+  </table>
+
+  <form class="grid card section" @submit.prevent="uploadPicture()">
+    <h2 class="wide">Add a picture</h2>
+    <label class="wide">Description <input v-model="uploadDescription" required maxlength="200"
+      placeholder="What the picture shows, e.g. Dinghies racing on the reservoir">
+      <span class="hint">Read out by screen readers for people who cannot see the picture.</span></label>
+    <label class="wide">Picture <input type="file" :key="uploadKey" @change="pickFile($event)" accept=".jpg,.jpeg,.png,.webp">
+      <span class="hint">JPG, PNG or WebP, up to 8 MB. It goes at the end; move it up to show it sooner.</span></label>
+    <p class="err wide" v-if="uploadError">{{ uploadError }}</p>
+    <div class="wide actions"><button class="primary" :disabled="busy">Upload picture</button></div>
+  </form>
+</template>
+
 <!-- One public menu level; uses itself for sub-menus. 'bar' = drop-downs (top of page), 'tree' = expanding sections (left toolbar). -->
 <template id="menu-items-tpl">
   <ul>
@@ -1246,15 +1294,36 @@
 
 <template id="home-tpl">
   <div class="home-page">
+  <!-- Pictures behind the page, taking turns; chosen on the Home page pictures screen. Only the one showing is read out. -->
+  <div class="carousel" v-if="site.pictures.length">
+    <img v-for="(p, i) in site.pictures" :key="p.url" :src="p.url" :class="{ on: i === current() }"
+         :alt="i === current() ? p.description : ''" :aria-hidden="i === current() ? null : 'true'" :fetchpriority="i === 0 ? 'high' : 'low'">
+  </div>
+  <div class="carousel-controls" v-if="site.pictures.length > 1" role="group" aria-label="Pictures">
+    <button type="button" class="carousel-play" @click="togglePlay()" :aria-label="playing ? 'Pause the pictures' : 'Play the pictures'"
+            :title="playing ? 'Pause the pictures' : 'Play the pictures'">
+      <svg v-if="playing" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg>
+      <svg v-else class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>
+    </button>
+    <button v-for="(p, i) in site.pictures" :key="p.url" type="button" class="carousel-dot" :class="{ on: i === current() }"
+            @click="goTo(i)" :aria-label="'Picture ' + (i + 1) + ' of ' + site.pictures.length + ': ' + p.description"
+            :aria-current="i === current() ? 'true' : null" :title="p.description"></button>
+  </div>
   <div class="home-grid" :class="{ 'has-left': site.left.length > 0, 'no-events': !showEvents }">
     <nav class="home-left" v-if="site.left.length" aria-label="Club information">
       <menu-items :items="site.left" mode="tree"></menu-items>
     </nav>
 
     <div class="home-main">
-      <div class="home-tools">
-        <button type="button" class="small" @click="toggleEvents()" :aria-expanded="String(showEvents)" aria-controls="events-panel">
-          {{ showEvents ? 'Hide events' : 'Show events' }}
+      <!-- Each panel has its own hide button; once hidden, a Show button here brings it back. -->
+      <div class="home-tools" v-if="welcomeHidden() || !showEvents">
+        <button type="button" class="small show-panel" v-if="welcomeHidden()" @click="toggleWelcome()">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          Show welcome
+        </button>
+        <button type="button" class="small show-panel" v-if="!showEvents" @click="toggleEvents()" aria-expanded="false" aria-controls="events-panel">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          Show events
         </button>
       </div>
       <article class="site-content" v-if="pageId && page">
@@ -1265,7 +1334,10 @@
         <h1>Page not found</h1>
         <p>This page is not available. <a href="#/home">Go to the home page</a></p>
       </article>
-      <article class="site-content" v-else-if="!pageId && site.home">
+      <article class="site-content" id="welcome-panel" v-else-if="!pageId && site.home && showWelcome">
+        <button type="button" class="panel-hide" @click="toggleWelcome()" aria-label="Hide welcome" title="Hide welcome">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+        </button>
         <div v-html="renderText(site.home.content)"></div>
       </article>
       <article class="site-content" v-else-if="!pageId && site.loaded && can('Admin')">
@@ -1274,6 +1346,9 @@
     </div>
 
     <aside class="events-panel" id="events-panel" v-if="showEvents" aria-labelledby="coming-events">
+      <button type="button" class="panel-hide" @click="toggleEvents()" aria-label="Hide events" title="Hide events" aria-expanded="true" aria-controls="events-panel">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+      </button>
       <h2 id="coming-events">Coming events</h2>
       <p class="hint" v-if="loading">Loading...</p>
       <ul class="event-list" v-if="events.length">
