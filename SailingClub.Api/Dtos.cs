@@ -248,6 +248,16 @@ public record DutyStatusRequest(DutyStatus Status);
 public record MyMembership(string Season, string Type, MembershipStatus Status);
 public record MyBoat(int BoatId, string Name, string? SailNumber, string? BoatClass, int? BoatTypeId, string? BoatTypeName, decimal? StorageFee,
     string? InsurerName, string? InsurancePolicyNumber, DateOnly? InsuranceExpiresOn, string? StorageSpace);
+/// <summary>How the signed-in member's membership stands, for the welcome on the home page.</summary>
+public enum WelcomeStanding { Active, AwaitingPayment, Inactive }
+
+/// <summary>
+/// The home page welcome for a signed-in member. Type, Season and EndsOn describe the active membership, or the one awaiting
+/// payment; they are null when Inactive. RenewalAwaitingPayment: active now, with next season's renewal not yet paid.
+/// </summary>
+public record MyWelcome(string FirstName, string LastName, WelcomeStanding Standing, string? MembershipType, string? Season,
+    DateOnly? EndsOn, bool IsLeadMember, bool RenewalAwaitingPayment);
+
 public record MyProfile(int MemberId, string FirstName, string LastName, string? Email, string? Phone, DateOnly? DateOfBirth,
     DateOnly JoinedOn, string? EmergencyContactName, string? EmergencyContactPhone, string? MedicalNotes,
     string? FamilyName, bool IsLeadMember, AddressDto? Address, List<MyMembership> Memberships, List<MyBoat> Boats);

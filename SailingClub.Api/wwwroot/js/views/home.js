@@ -22,10 +22,15 @@ export const HomeView = defineView('#home-tpl', id => ({
     slide: 0, playing: !reducedMotion(), timer: null,
 
     // Only the home page's welcome text can be hidden: a page opened from the menu always shows.
-    welcomeHidden() { return !this.pageId && !this.showWelcome && !!this.site.home; },
+    // A signed-in member's own welcome (name and membership), shown instead of the club's home page text. Null for visitors
+    // and for staff logins that are not linked to a member record.
+    welcome: null,
+    personal() { return this.store.user && this.welcome ? this.welcome : null; },   // goes as soon as they sign out
+    welcomeHidden() { return !this.pageId && !this.showWelcome && (!!this.site.home || !!this.personal()); },
 
     async load() {
       this.restartTimer();
+      if (!this.pageId && this.store.user) api('/me/welcome').then(r => { this.welcome = r; }).catch(() => { this.welcome = null; });
       // Public. When an active member is signed in the server also says which events still need people.
       const events = api('/upcoming-events').then(r => { this.events = r; }).catch(() => { this.events = []; })
         .finally(() => { this.loading = false; });

@@ -76,7 +76,7 @@ never changes; a new upload gets a new link). On first start the three pictures 
 on the next start if every picture is deleted.
 
 On first start the menu is seeded with the club's previous menus (links to combssailingclub.co.uk). Staff also see a fixed
-"Club office" link at the top. The sign-in and join pages share the same header. Staff and members land on their own screens
+"Club office" link at the top. The sign-in and join pages share the same header. Everyone lands on the home page
 after signing in, and "Club website" in the side menu returns to the home page.
 
 ## Front end (Vue 3, no build step)

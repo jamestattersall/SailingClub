@@ -166,13 +166,15 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .home-tools{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.5rem}
 .home-tools+.site-content{margin-top:.75rem}
 .home-main>.site-content:first-child{margin-top:1.5rem}
+/* The welcome and page text on the home page are partly see-through, so the pictures show behind them. */
+.home-page .site-content{background:rgba(255,255,255,.7)}
 .icon{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
 .show-panel{display:inline-flex;align-items:center;gap:.35rem}
 /* Hide button in the top right corner of a home page panel; the text flows round it. */
 .panel-hide{float:right;margin:-.6rem -.8rem .25rem .5rem;padding:.35rem .45rem;line-height:1;color:var(--muted);background:none;border:1px solid transparent}
 .panel-hide:hover{color:var(--ink);border-color:var(--line);background:var(--sail)}
-/* Transparent over the photo and only as tall as its links; the shadow keeps the white text readable. */
-.home-left{max-width:18rem;margin-top:1.5rem;color:#fff;padding:.25rem 0;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 8px rgba(0,0,0,.5)}
+/* Partly see-through club blue over the photo, only as tall as its links; the shadow keeps the white text readable. */
+.home-left{max-width:18rem;margin-top:1.5rem;color:#fff;background:rgba(29,79,122,.7);padding:.25rem 0;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 8px rgba(0,0,0,.5)}
 .home-left ul{list-style:none;margin:0;padding:0}
 .home-left ul ul{padding-left:.9rem}
 .home-left a,.home-left button,.home-left summary{display:block;width:100%;padding:.55rem 1rem;color:#fff;background:none;border:0;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
@@ -183,7 +185,7 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .home-left summary::after{content:" \25B8"}
 .home-left details[open]>summary::after{content:" \25BE"}
 .home-left .menu-self{font-style:italic}
-.events-panel{background:var(--paper);border:1px solid var(--line);padding:1rem;margin-top:1.5rem}
+.events-panel{background:rgba(255,255,255,.7);border:1px solid var(--line);padding:1rem;margin-top:1.5rem}
 .event-list{list-style:none;margin:0;padding:0}
 .event-list li{padding:.6rem 0;border-top:1px solid var(--line)}
 .event-list li:first-child{border-top:0}
