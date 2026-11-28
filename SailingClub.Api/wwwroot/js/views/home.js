@@ -2,19 +2,35 @@ import { defineView } from '../defineView.js';
 import { api } from '../api.js';
 import { loadSite } from '../siteMenu.js';
 
-// The visitor's choice to show or hide the events panel, remembered in this browser only. Storage can be blocked
-// (private windows, strict settings), in which case the panel simply starts shown.
+// The visitor's choice to show or hide the events and welcome panels, remembered in this browser only. Storage can be
+// blocked (private windows, strict settings), in which case the panels simply start shown.
 const EVENTS_KEY = 'club.home.showEvents';
-const readShowEvents = () => { try { return localStorage.getItem(EVENTS_KEY) !== 'false'; } catch { return true; } };
-const saveShowEvents = v => { try { localStorage.setItem(EVENTS_KEY, String(v)); } catch { /* not remembered */ } };
+const WELCOME_KEY = 'club.home.showWelcome';
+const readShown = key => { try { return localStorage.getItem(key) !== 'false'; } catch { return true; } };
+const saveShown = (key, v) => { try { localStorage.setItem(key, String(v)); } catch { /* not remembered */ } };
+
+const SLIDE_MS = 7000;   // how long each carousel picture shows
+// People who ask their device for less motion get the first picture, still; they can still step through or press play.
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 // The home page (no id) shows the admin's home page text; /page/{id} shows a menu item's page in the same layout.
 export const HomeView = defineView('#home-tpl', id => ({
     pageId: id ? Number(id) : null,
     page: null, pageMissing: false,
-    events: [], loading: true, showEvents: readShowEvents(),
+    events: [], loading: true, showEvents: readShown(EVENTS_KEY), showWelcome: readShown(WELCOME_KEY),
+
+    slide: 0, playing: !reducedMotion(), timer: null,
+
+    // Only the home page's welcome text can be hidden: a page opened from the menu always shows.
+    // A signed-in member's own welcome (name and membership), shown instead of the club's home page text. Null for visitors
+    // and for staff logins that are not linked to a member record.
+    welcome: null,
+    personal() { return this.store.user && this.welcome ? this.welcome : null; },   // goes as soon as they sign out
+    welcomeHidden() { return !this.pageId && !this.showWelcome && (!!this.site.home || !!this.personal()); },
 
     async load() {
+      this.restartTimer();
+      if (!this.pageId && this.store.user) api('/me/welcome').then(r => { this.welcome = r; }).catch(() => { this.welcome = null; });
       // Public. When an active member is signed in the server also says which events still need people.
       const events = api('/upcoming-events').then(r => { this.events = r; }).catch(() => { this.events = []; })
         .finally(() => { this.loading = false; });
@@ -27,6 +43,20 @@ export const HomeView = defineView('#home-tpl', id => ({
     },
     toggleEvents() {
       this.showEvents = !this.showEvents;
-      saveShowEvents(this.showEvents);
-    }
+      saveShown(EVENTS_KEY, this.showEvents);
+    },
+    toggleWelcome() {
+      this.showWelcome = !this.showWelcome;
+      saveShown(WELCOME_KEY, this.showWelcome);
+    },
+
+    // ---- Carousel
+    current() { const n = this.site.pictures.length; return n ? this.slide % n : 0; },
+    goTo(i) { this.slide = i; this.restartTimer(); },   // a picture chosen by hand gets its full time
+    togglePlay() { this.playing = !this.playing; this.restartTimer(); },
+    restartTimer() {
+      clearInterval(this.timer);
+      this.timer = this.playing ? setInterval(() => { if (this.site.pictures.length > 1) this.slide = (this.current() + 1) % this.site.pictures.length; }, SLIDE_MS) : null;
+    },
+    unload() { clearInterval(this.timer); }
 }), ['id']);

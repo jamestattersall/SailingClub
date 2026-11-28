@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125125346_MemberChoosesPassword";
+    public override string LastMigrationId => "20261128164030_AddCarouselImages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -359,6 +359,66 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("BoatTypes");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.CarouselImage", b =>
+            {
+                var carouselImageId = b.Property<int>("CarouselImageId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(carouselImageId);
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<bool>("IsVisible")
+                    .HasColumnType("bit");
+
+                b.Property<Guid>("PublicId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("UploadedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("CarouselImageId");
+
+                b.HasIndex("PublicId")
+                    .IsUnique();
+
+                b.ToTable("CarouselImages");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.CarouselImageFile", b =>
+            {
+                b.Property<int>("CarouselImageId")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("Data")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.HasKey("CarouselImageId");
+
+                b.ToTable("CarouselImageFiles");
             });
 
         modelBuilder.Entity("SailingClub.Domain.ClubEvent", b =>
@@ -1200,6 +1260,15 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Season");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.CarouselImageFile", b =>
+            {
+                b.HasOne("SailingClub.Domain.CarouselImage", null)
+                    .WithOne("File")
+                    .HasForeignKey("SailingClub.Domain.CarouselImageFile", "CarouselImageId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("SailingClub.Domain.ClubEvent", b =>
             {
                 b.HasOne("SailingClub.Domain.EventType", "EventType")
@@ -1397,6 +1466,12 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("SailingClub.Domain.Address", b =>
             {
                 b.Navigation("Members");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.CarouselImage", b =>
+            {
+                b.Navigation("File")
+                    .IsRequired();
             });
 
         modelBuilder.Entity("SailingClub.Domain.ClubEvent", b =>

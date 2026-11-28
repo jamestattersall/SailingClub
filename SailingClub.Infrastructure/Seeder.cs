@@ -7,7 +7,7 @@ namespace SailingClub.Infrastructure;
 
 public static class Seeder
 {
-    public static async Task RunAsync(IServiceProvider sp, IConfiguration cfg, bool demoData)
+    public static async Task RunAsync(IServiceProvider sp, IConfiguration cfg, bool demoData, string? webRoot = null)
     {
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ClubDbContext>();
@@ -174,6 +174,33 @@ public static class Seeder
                     Content = "# Welcome to Combs Sailing Club\n\nSailing, paddling and swimming at Combs Reservoir in the High Peak.\n\n" +
                               "Members can [sign in](#/login) to see their details, boats, invoices and duties, or [join online](#/signup)."
                 });
+            await db.SaveChangesAsync();
+        }
+
+        if (webRoot is not null && !await db.CarouselImages.AnyAsync())
+        {
+            // The home page pictures the site started with. Admins change them on the Home page pictures screen.
+            // (As with the menus, if every picture is deleted these come back on the next start.)
+            (string File, string Description)[] start =
+            [
+                ("sail-race.jpg", "Dinghies racing on Combs Reservoir, with the hills behind"),
+                ("single sailor.jpg", "A sailor standing in a single-handed dinghy on the reservoir"),
+                ("haloween paddle.jpeg", "Paddleboarders and canoeists on the reservoir on a sunny autumn day")
+            ];
+            var order = 0;
+            foreach (var (file, description) in start)
+            {
+                var path = Path.Combine(webRoot, "img", file);
+                if (!File.Exists(path)) continue;
+                var data = await File.ReadAllBytesAsync(path);
+                db.CarouselImages.Add(new CarouselImage
+                {
+                    PublicId = Guid.NewGuid(), Description = description, FileName = file,
+                    ContentType = file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "image/jpeg",
+                    Size = data.Length, SortOrder = ++order, UploadedAt = DateTime.UtcNow,
+                    File = new CarouselImageFile { Data = data }
+                });
+            }
             await db.SaveChangesAsync();
         }
 
