@@ -208,3 +208,22 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .picture-thumb{display:block;width:8rem;height:4.5rem;object-fit:cover;border:1px solid var(--line)}
 .picture-edit{display:grid;gap:.25rem;font-weight:700;font-size:.9rem;margin-bottom:.5rem}
 .picture-edit input{font-weight:400}
+
+/* My details: a member's own pages. Top bar, links down the left, the chosen page docked beside them. */
+.portal{min-height:100vh;display:grid;grid-template-rows:auto 1fr}
+.portal-top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;background:var(--mooring);color:#fff;padding:.6rem 1.25rem}
+.portal-brand{display:flex;align-items:center;gap:.6rem;font-size:1.2rem;font-weight:700}
+.portal-actions{margin-left:auto;display:flex;gap:.5rem}
+/* The bar is white on blue; the buttons keep dark text on their white background. */
+.portal-actions .btn,.portal-actions button{color:var(--ink);text-decoration:none}
+.portal-body{display:grid;grid-template-columns:13rem minmax(0,1fr)}
+.portal-nav{display:flex;flex-direction:column;padding:1rem 0;background:var(--paper);border-right:1px solid var(--line)}
+.portal-nav a{color:var(--ink);text-decoration:none;padding:.6rem 1.25rem;border-left:5px solid transparent}
+.portal-nav a:hover{background:var(--sail)}
+.portal-nav a.on{border-left-color:var(--mooring);background:var(--sail);font-weight:700;color:var(--mooring)}
+@media (max-width:720px){
+  .portal-body{grid-template-columns:minmax(0,1fr)}
+  .portal-nav{flex-direction:row;flex-wrap:wrap;padding:0;border-right:0;border-bottom:1px solid var(--line)}
+  .portal-nav a{border-left:0;border-bottom:3px solid transparent;padding:.6rem .9rem}
+  .portal-nav a.on{border-bottom-color:var(--mooring)}
+}

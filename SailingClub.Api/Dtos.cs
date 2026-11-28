@@ -195,8 +195,11 @@ public record EventDutyDto(int DutySlotId, string Role, int RequiredCount, strin
 public record ClubEventDto(int ClubEventId, string Title, DateOnly Date, string? StartTime, string? Notes,
     int EventTypeId, string EventTypeName, List<EventDutyDto> Duties);
 
-/// <summary>An event on the public home page. Unfilled and OnDuty are null unless an active member is signed in.</summary>
-public record UpcomingEventDto(int ClubEventId, string Title, DateOnly Date, string? StartTime, string EventTypeName, int? Unfilled, bool? OnDuty);
+/// <summary>
+/// An event on the public home page. Unfilled (duty places still needed) and MyDuties (the roles the member is on at this
+/// event, empty if none) are null unless an active member is signed in.
+/// </summary>
+public record UpcomingEventDto(int ClubEventId, string Title, DateOnly Date, string? StartTime, string EventTypeName, int? Unfilled, List<string>? MyDuties);
 
 public class DefaultDutyInput
 {
