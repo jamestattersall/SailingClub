@@ -11,6 +11,13 @@ const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' 
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const dayLong = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
+// Signs out and goes to the public home page. Used by the layout and by pages (e.g. My details).
+async function logout() {
+  await api('/auth/logout', { method: 'POST' });
+  store.user = null; store.actAs = null; await ensureCsrf();
+  router.push('/home');
+}
+
 async function boot() {
   await ensureCsrf();
   try { store.user = await api('/auth/me'); } catch { store.user = null; }
@@ -27,12 +34,7 @@ async function boot() {
         page: computed(() => route.meta.page ?? ''),
         isPublic: computed(() => !!route.meta.public),
         homeLink: () => homeFor(store.user),
-        accountLink: () => accountLink,
-        async logout() {
-          await api('/auth/logout', { method: 'POST' });
-          store.user = null; store.actAs = null; await ensureCsrf();
-          router.push('/home');
-        }
+        accountLink: () => accountLink
       };
     }
   });
@@ -49,7 +51,10 @@ async function boot() {
     money: n => gbp.format(n),
     fmtDate: d => day.format(new Date(d)),
     fmtDay: d => dayLong.format(new Date(d)),
-    can: (...roles) => roleHas(store.user, ...roles)
+    can: (...roles) => roleHas(store.user, ...roles),
+    // A member's login with no staff role: they get the member's version of the side panel.
+    memberOnly: () => roleHas(store.user, 'Member') && !roleHas(store.user, 'Admin', 'Secretary', 'Treasurer'),
+    logout
   });
   await router.isReady();
   app.mount('#app');

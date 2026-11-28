@@ -40,9 +40,15 @@
     <footer class="site-foot">Combs Sailing Club, in the High Peak</footer>
   </div>
 
-  <div v-else class="shell">
+  <!-- A member's login: their pages draw their own layout (the My details parent view, which keeps its child pages docked).
+       Not keyed, so the parent stays put while the child pages change. -->
+  <router-view v-else-if="memberOnly()"></router-view>
+
+  <!-- Only with someone signed in: while signing out, nothing shows here until the home page opens (otherwise the
+       office layout would flash up and reopen the page, whose requests then fail and send them to the sign-in page). -->
+  <div v-else-if="store.user" class="shell">
     <nav class="side">
-      <strong class="brand"><img src="/img/logo.png" alt="" class="site-logo"><span>{{ can('Member') && !can('Admin', 'Secretary', 'Treasurer') ? 'My club' : 'Club office' }}</span></strong>
+      <strong class="brand"><img src="/img/logo.png" alt="" class="site-logo"><span>Club office</span></strong>
       <a v-if="can('Admin', 'Secretary')" href="#/members" :class="{ on: page.startsWith('member') || !!store.actAs }">Members</a>
       <a v-if="can('Admin', 'Secretary')" href="#/households" :class="{ on: page.startsWith('household') }">Families</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/invoices" :class="{ on: page === 'invoices' }">Invoices</a>
@@ -731,8 +737,31 @@
   </table>
 </template>
 
+<!-- My details: the parent of a member's own pages. Top bar with Club website and Sign out, the child pages listed down the
+     left, and the chosen child page docked beside them (Account by default, at #/me). Staff open the same child pages
+     inside the club office layout, so for them this just shows the child page. -->
+<template id="my-details-tpl">
+  <div class="portal" v-if="memberOnly()">
+    <header class="portal-top">
+      <div class="portal-brand"><img src="/img/logo.png" alt="" class="site-logo"><span>My details</span></div>
+      <div class="portal-actions">
+        <a class="btn" href="#/home">Club website</a>
+        <button type="button" @click="logout()">Sign out</button>
+      </div>
+    </header>
+    <div class="portal-body">
+      <nav class="portal-nav" aria-label="My details">
+        <a v-for="l in links()" :key="l.href" :href="l.href" :class="{ on: $route.meta.page === l.page }"
+           :aria-current="$route.meta.page === l.page ? 'page' : null">{{ l.label }}</a>
+      </nav>
+      <main><router-view :key="$route.fullPath"></router-view></main>
+    </div>
+  </div>
+  <router-view v-else :key="$route.fullPath"></router-view>
+</template>
+
 <template id="me-tpl">
-  <header class="bar"><h1>{{ store.actAs ? 'Member details' : 'My details' }}</h1></header>
+  <header class="bar"><h1>{{ store.actAs ? 'Member details' : 'Account' }}</h1></header>
   <section class="card" v-if="store.actAs">
     <member-record :id="String(store.actAs)"></member-record>
   </section>
@@ -812,7 +841,7 @@
 </template>
 
 <template id="me-invoices-tpl">
-  <header class="bar"><h1>{{ store.actAs ? 'Invoices' : 'My invoices' }}</h1></header>
+  <header class="bar"><h1>Invoices</h1></header>
   <p class="err" v-if="error">{{ error }}</p>
   <table>
     <thead><tr><th>Billed to</th><th>Due</th><th>Status</th><th class="num">Total</th><th class="num">Balance</th></tr></thead>
@@ -843,7 +872,7 @@
 </template>
 
 <template id="me-duties-tpl">
-  <header class="bar"><h1>{{ store.actAs ? 'Duties' : 'My duties' }}</h1></header>
+  <header class="bar"><h1>Duties</h1></header>
   <p class="err" v-if="error">{{ error }}</p>
 
   <h2>My duties</h2>
@@ -1376,9 +1405,13 @@
         <li v-for="e in events" :key="e.clubEventId">
           <div class="event-date">{{ fmtDay(e.date) }}<span v-if="e.startTime">, {{ e.startTime }}</span></div>
           <div class="event-title">{{ e.title }}</div>
-          <a class="pennant resigned duty-flag" v-if="e.unfilled > 0" href="#/me/duties"
-             :title="'Open my duties to help with ' + e.title">{{ e.unfilled }} {{ e.unfilled === 1 ? 'duty needs' : 'duties need' }} people</a>
-          <a class="pennant active duty-flag" v-else-if="e.onDuty" href="#/me/duties">You are on duty</a>
+          <!-- Duty flags are for signed-in members only; checking store.user drops them as soon as someone signs out. -->
+          <template v-if="store.user">
+            <div v-if="e.myDuties && e.myDuties.length"><a class="pennant active duty-flag" href="#/me/duties"
+               :title="'Open my duties for ' + e.title">You are on duty: {{ e.myDuties.join(', ') }}</a></div>
+            <div v-if="e.unfilled > 0"><a class="pennant resigned duty-flag" href="#/me/duties"
+               :title="'Open my duties to help with ' + e.title">{{ e.unfilled }} {{ e.unfilled === 1 ? 'duty needs' : 'duties need' }} people</a></div>
+          </template>
         </li>
       </ul>
       <p class="hint" v-if="!loading && !events.length">No events are scheduled just now.</p>
