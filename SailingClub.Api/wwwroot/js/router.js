@@ -19,6 +19,7 @@ import { EventsView } from './views/events.js';
 import { EventTypesView } from './views/eventTypes.js';
 import { SiteMenuAdminView } from './views/siteMenuAdmin.js';
 import { CarouselAdminView } from './views/carouselAdmin.js';
+import { MyDetailsView } from './views/myDetails.js';
 import { MeView } from './views/me.js';
 import { MeInvoicesView } from './views/meInvoices.js';
 import { MeDutiesView } from './views/meDuties.js';
@@ -64,11 +65,14 @@ const routes = [
   { path: '/website', component: SiteMenuAdminView, meta: { page: 'website', roles: admin } },
   { path: '/website/pictures', component: CarouselAdminView, meta: { page: 'pictures', roles: admin } },
 
-  // Everyone's own account page, staff included (it says so if their login is not linked to a member record).
-  { path: '/me', component: MeView, meta: { page: 'me', roles: signedIn } },
-  { path: '/me/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: member } },
-  { path: '/me/family', component: MeFamilyView, meta: { page: 'meFamily', roles: member } },
-  { path: '/me/duties', component: MeDutiesView, meta: { page: 'meDuties', roles: member } },
+  // My details: the parent of a member's own pages, with each page docked in it as a child. Account (#/me) is the default.
+  // Staff open Account too (it says so if their login is not linked to a member record), inside the club office layout.
+  { path: '/me', component: MyDetailsView, meta: { roles: signedIn }, children: [
+    { path: '', component: MeView, meta: { page: 'me', roles: signedIn } },
+    { path: 'duties', component: MeDutiesView, meta: { page: 'meDuties', roles: member } },
+    { path: 'invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: member } },
+    { path: 'family', component: MeFamilyView, meta: { page: 'meFamily', roles: member } }
+  ] },
 
   // An Admin or Secretary using a member's own pages on their behalf: the same screens, with portal calls made for that member.
   // (Invoices are Admin only.)

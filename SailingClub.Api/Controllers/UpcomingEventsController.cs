@@ -8,7 +8,7 @@ namespace SailingClub.Api.Controllers;
 
 /// <summary>
 /// The "coming events" panel on the public home page. Anyone sees title, date, time and type. A signed-in active member
-/// also gets how many duty places are still unfilled, and whether they are already on a duty at the event.
+/// also gets how many duty places are still unfilled, and which duties they are on at the event.
 /// </summary>
 [ApiController, Route("api/upcoming-events"), AllowAnonymous]
 public class UpcomingEventsController(ClubDbContext db, UserManager<IdentityUser> users) : ControllerBase
@@ -39,6 +39,6 @@ public class UpcomingEventsController(ClubDbContext db, UserManager<IdentityUser
 
         return events.Select(e => new UpcomingEventDto(e.ClubEventId, e.Title, e.Date, e.StartTime, e.EventType.Name,
             member is null ? null : e.Duties.Sum(d => Math.Max(0, d.RequiredCount - filled.GetValueOrDefault(d.DutySlotId))),
-            member is null ? null : e.Duties.Any(d => mine.Contains(d.DutySlotId)))).ToList();
+            member is null ? null : e.Duties.Where(d => mine.Contains(d.DutySlotId)).Select(d => d.Role).Distinct().Order().ToList())).ToList();
     }
 }
