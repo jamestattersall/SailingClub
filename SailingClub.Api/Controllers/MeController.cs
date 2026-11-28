@@ -26,6 +26,34 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
         return await BuildProfileAsync(m);
     }
 
+    /// <summary>
+    /// The member's name and how their membership stands, for the home page welcome. A paid membership for this season or a
+    /// later one counts as active; otherwise one waiting for its invoice to be paid; otherwise none.
+    /// </summary>
+    [HttpGet("welcome")]
+    public async Task<ActionResult<MyWelcome>> Welcome()
+    {
+        var m = await CurrentAsync();
+        if (m is null) return NotLinked();
+        var today = Today;
+        var current = await db.Memberships.AsNoTracking()
+            .Where(x => x.MemberId == m.MemberId && x.Season.EndsOn >= today
+                && (x.Status == MembershipStatus.Active || x.Status == MembershipStatus.Pending))
+            .OrderBy(x => x.Season.StartsOn)
+            .Select(x => new { x.Status, Type = x.MembershipType.Name, Season = x.Season.Name, x.Season.StartsOn, x.Season.EndsOn })
+            .ToListAsync();
+
+        var active = current.FirstOrDefault(x => x.Status == MembershipStatus.Active);
+        var pending = current.FirstOrDefault(x => x.Status == MembershipStatus.Pending);
+        if (active is not null)
+            return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.Active, active.Type, active.Season, active.EndsOn,
+                m.IsBillingContact, RenewalAwaitingPayment: pending is not null && pending.StartsOn > active.EndsOn);
+        if (pending is not null)
+            return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.AwaitingPayment, pending.Type, pending.Season, pending.EndsOn,
+                m.IsBillingContact, false);
+        return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.Inactive, null, null, null, m.IsBillingContact, false);
+    }
+
     /// <summary>Members can update how to reach them and their emergency and medical details. Name, email and address go through the secretary.</summary>
     [HttpPut("profile")]
     public async Task<ActionResult<MyProfile>> UpdateProfile(MyProfileInput input)

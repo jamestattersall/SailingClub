@@ -48,6 +48,29 @@ public static partial class SiteContentRules
 
     public static string DocumentUrl(SiteDocument d) => $"/api/site/documents/{d.PublicId:N}/{SafeFileName(d.FileName)}";
 
+    // ---- Home page carousel pictures
+    public const long MaxPictureBytes = 8 * 1024 * 1024;
+
+    /// <summary>Picture types for the carousel, by extension. As with documents, the content type comes from here, never the upload.</summary>
+    public static readonly IReadOnlyDictionary<string, string> PictureTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        [".jpg"] = "image/jpeg",
+        [".jpeg"] = "image/jpeg",
+        [".png"] = "image/png",
+        [".webp"] = "image/webp"
+    };
+
+    /// <summary>True when the file's first bytes match its type, so a renamed file of another kind is refused.</summary>
+    public static bool LooksLikePicture(ReadOnlySpan<byte> data, string contentType) => contentType switch
+    {
+        "image/jpeg" => data.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
+        "image/png" => data.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+        "image/webp" => data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) && data[8..12].SequenceEqual("WEBP"u8),
+        _ => false
+    };
+
+    public static string PictureUrl(CarouselImage c) => $"/api/site/pictures/{c.PublicId:N}/{SafeFileName(c.FileName)}";
+
     /// <summary>The file name for the link: letters, digits, dot, dash and underscore only.</summary>
     public static string SafeFileName(string name)
     {

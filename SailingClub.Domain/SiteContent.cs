@@ -58,3 +58,31 @@ public class SiteDocumentFile
     public int SiteDocumentId { get; set; }
     public byte[] Data { get; set; } = [];
 }
+
+/// <summary>
+/// A picture in the home page carousel, uploaded by an admin. The bytes live in <see cref="CarouselImageFile"/> so lists
+/// stay light. A picture is never changed after upload (only its description, order and visibility), so its link can be
+/// cached for good.
+/// </summary>
+public class CarouselImage
+{
+    public int CarouselImageId { get; set; }
+    /// <summary>Used in the public link instead of the ID.</summary>
+    public Guid PublicId { get; set; }
+    /// <summary>What the picture shows, read out by screen readers.</summary>
+    public string Description { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long Size { get; set; }
+    /// <summary>Order in the carousel, lowest first.</summary>
+    public int SortOrder { get; set; }
+    public bool IsVisible { get; set; } = true;
+    public DateTime UploadedAt { get; set; } // UTC
+    public CarouselImageFile File { get; set; } = null!;
+}
+
+public class CarouselImageFile
+{
+    public int CarouselImageId { get; set; }
+    public byte[] Data { get; set; } = [];
+}
