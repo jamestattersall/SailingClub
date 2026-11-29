@@ -35,6 +35,7 @@ tr.click{cursor:pointer}tr.click:hover,tr.sel{background:#eaf1f6}
 .pennant.active,.pennant.paid{background:var(--kelp)}
 .pennant.issued,.pennant.partpaid,.pennant.lapsed{background:var(--tide)}
 .pennant.void,.pennant.resigned{background:var(--buoy)}
+.pennant.inprogress{background:var(--mooring)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;max-width:44rem}
 .grid label,.login label{display:grid;gap:.25rem;font-weight:700;font-size:.9rem}
 .grid input,.grid select,.grid textarea,.login input{font-weight:400}
