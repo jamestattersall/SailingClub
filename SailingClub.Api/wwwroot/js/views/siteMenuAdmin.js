@@ -34,15 +34,25 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
     // After any change: reload this screen and the menus the public site shows.
     async refresh() { await Promise.all([this.load(), loadSite(true)]); },
 
-    // The menu tree for one placement, flattened in display order, with each row's depth (0 = top level).
-    rows(placement) {
+    // Which items are open in the tree, by id. Everything starts closed, so only the top-level menu names show.
+    expanded: {},
+    isOpen(item) { return this.expanded[item.id] ?? false; },
+    toggle(r) { this.expanded[r.item.id] = !r.open; },
+
+    // The menu tree for one placement, flattened in display order, with each row's depth (0 = top level). Only the rows
+    // inside open items are included, unless all = true (as the "Goes in" list needs).
+    rows(placement, all = false) {
       const out = [];
+      const children = parentId =>
+        this.items.filter(i => i.parentId === parentId && (parentId !== null || i.placement === placement)).sort(byOrder);
       const walk = (parentId, depth, parentShown) => {
-        const kids = this.items.filter(i => i.parentId === parentId && (parentId !== null || i.placement === placement)).sort(byOrder);
+        const kids = children(parentId);
         kids.forEach((item, n) => {
           const shown = parentShown && item.isVisible;
-          out.push({ item, depth, shown, first: n === 0, last: n === kids.length - 1 });
-          if (depth < MAX_DEPTH) walk(item.id, depth + 1, shown);
+          const hasKids = depth < MAX_DEPTH && children(item.id).length > 0;
+          const open = hasKids && this.isOpen(item);
+          out.push({ item, depth, shown, hasKids, open, first: n === 0, last: n === kids.length - 1 });
+          if (hasKids && (all || open)) walk(item.id, depth + 1, shown);
         });
       };
       walk(null, 0, true);
@@ -56,7 +66,7 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
       const out = [];
       for (const p of this.placements) {
         let skipBelow = null;
-        for (const r of this.rows(p.value)) {
+        for (const r of this.rows(p.value, true)) {
           if (skipBelow !== null && r.depth > skipBelow) continue;
           skipBelow = null;
           if (this.form.id !== null && r.item.id === this.form.id) { skipBelow = r.depth; continue; }
@@ -80,6 +90,7 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
     shownText(r) { return !r.item.isVisible ? 'Hidden' : r.shown ? 'Shown' : 'Hidden by its menu'; },
 
     startNew(parentId, placement) {
+      if (parentId !== null) this.expanded[parentId] = true;   // open the parent, so the new sub-item shows once saved
       this.form = blank(parentId, placement);
       this.error = ''; this.preview = false; this.editing = true;
     },
