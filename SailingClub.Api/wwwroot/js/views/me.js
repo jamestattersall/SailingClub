@@ -24,7 +24,8 @@ export const MeView = defineView('#me-tpl', () => ({
     boatFee() { return this.boatTypes.find(t => t.boatTypeId === Number(this.boat?.boatTypeId))?.annualStorageFee; },
     startAddBoat() {
       this.boatError = '';
-      this.boat = { boatId: null, name: '', sailNumber: '', boatClass: '', boatTypeId: '', insurerName: '', insurancePolicyNumber: '', insuranceExpiresOn: null, typeLocked: false };
+      this.boat = { boatId: null, name: '', sailNumber: '', boatClass: '', boatTypeId: '', insurerName: '', insurancePolicyNumber: '', insuranceExpiresOn: null, typeLocked: false,
+        parkAgreed: false };   // a new boat needs the boat park manager's agreement before it can be saved
     },
     editBoat(b) {
       this.boatError = '';
@@ -36,6 +37,7 @@ export const MeView = defineView('#me-tpl', () => ({
     },
     async saveBoat() {
       const f = this.boat; const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
+      if (!f.boatId && !f.parkAgreed) { this.boatError = 'Please confirm the boat park manager has agreed to store this boat.'; return; }
       if (!f.boatTypeId) { this.boatError = 'Choose the boat type.'; return; }
       this.busy = true; this.boatError = '';
       try {
