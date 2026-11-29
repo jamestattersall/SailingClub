@@ -17,7 +17,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 export const HomeView = defineView('#home-tpl', id => ({
     pageId: id ? Number(id) : null,
     page: null, pageMissing: false,
-    events: [], loading: true, showEvents: readShown(EVENTS_KEY), showWelcome: readShown(WELCOME_KEY),
+    events: [], moreEvents: false, allEvents: false, loading: true, showEvents: readShown(EVENTS_KEY), showWelcome: readShown(WELCOME_KEY),
 
     slide: 0, playing: !reducedMotion(), timer: null,
 
@@ -32,8 +32,7 @@ export const HomeView = defineView('#home-tpl', id => ({
       this.restartTimer();
       if (!this.pageId && this.store.user) api('/me/welcome').then(r => { this.welcome = r; }).catch(() => { this.welcome = null; });
       // Public. When an active member is signed in the server also says which events still need people.
-      const events = api('/upcoming-events').then(r => { this.events = r; }).catch(() => { this.events = []; })
-        .finally(() => { this.loading = false; });
+      const events = this.loadEvents();
       if (this.pageId) {
         try { this.page = await api(`/site/pages/${this.pageId}`); } catch { this.pageMissing = true; }
       } else {
@@ -41,6 +40,15 @@ export const HomeView = defineView('#home-tpl', id => ({
       }
       await events;
     },
+    // The next few events, or every future event after Show all.
+    loadEvents() {
+      this.loading = true;
+      return api(this.allEvents ? '/upcoming-events?all=true' : '/upcoming-events')
+        .then(r => { this.events = r.events; this.moreEvents = r.more; })
+        .catch(() => { this.events = []; this.moreEvents = false; })
+        .finally(() => { this.loading = false; });
+    },
+    toggleAllEvents() { this.allEvents = !this.allEvents; return this.loadEvents(); },
     toggleEvents() {
       this.showEvents = !this.showEvents;
       saveShown(EVENTS_KEY, this.showEvents);
