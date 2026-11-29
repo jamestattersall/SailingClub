@@ -200,6 +200,8 @@ public record ClubEventDto(int ClubEventId, string Title, DateOnly Date, string?
 /// event, empty if none) are null unless an active member is signed in.
 /// </summary>
 public record UpcomingEventDto(int ClubEventId, string Title, DateOnly Date, string? StartTime, string EventTypeName, int? Unfilled, List<string>? MyDuties);
+/// <summary>The events for the home page panel. More: there are future events not in the list (the Show all button).</summary>
+public record UpcomingEventsDto(List<UpcomingEventDto> Events, bool More);
 
 public class DefaultDutyInput
 {

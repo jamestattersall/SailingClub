@@ -1415,6 +1415,9 @@
         </li>
       </ul>
       <p class="hint" v-if="!loading && !events.length">No events are scheduled just now.</p>
+      <p class="events-more" v-if="moreEvents || allEvents">
+        <button type="button" class="small" @click="toggleAllEvents()" :disabled="loading">{{ allEvents ? 'Show fewer' : 'Show all' }}</button>
+      </p>
     </aside>
   </div>
   </div>
