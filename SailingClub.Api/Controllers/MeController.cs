@@ -184,7 +184,8 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
             .Select(x => new InvoiceListItem(x.i.InvoiceId, x.i.Member.LastName + ", " + x.i.Member.FirstName,
                 x.i.IssuedOn, x.i.DueOn, x.i.Status, x.T, x.P, x.T - x.P))
             .ToListAsync();
-        return items;
+        var inFlight = await InvoiceRules.OnlinePaymentsInFlightAsync(db, items.Select(x => x.InvoiceId).ToList());
+        return items.Select(x => x with { OnlinePaymentPending = inFlight.Contains(x.InvoiceId) }).ToList();
     }
 
     [HttpGet("invoices/{id:int}")]
