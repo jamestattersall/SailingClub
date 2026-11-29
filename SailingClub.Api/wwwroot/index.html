@@ -1476,6 +1476,26 @@
           <p v-if="welcome.isLeadMember"><a href="#/me/invoices">View my invoices</a></p>
         </template>
         <p v-else>You do not have an active membership at the moment. To join or renew, please contact the membership secretary.</p>
+        <template v-if="welcome.boats && welcome.boats.length">
+          <h2 class="welcome-boats-title">My boats</h2>
+          <table class="slim welcome-boats">
+            <thead><tr><th>Boat</th><th>Class</th><th>Insurance</th><th>Space this season</th></tr></thead>
+            <tbody>
+              <tr v-for="b in welcome.boats" :key="b.boatId">
+                <td><strong>{{ b.name }}</strong><span v-if="b.sailNumber"> {{ b.sailNumber }}</span></td>
+                <td>{{ b.boatClass || '' }}</td>
+                <td>
+                  <span v-if="b.insuranceExpiresOn">{{ b.insurance === 'Expired' ? 'Expired' : 'Expires' }} {{ fmtDate(b.insuranceExpiresOn) }}</span>
+                  <span v-else>Not recorded</span>
+                  <span class="pennant resigned" v-if="b.insurance === 'Expired'">Insurance expired</span>
+                  <span class="pennant lapsed" v-else-if="b.insurance === 'ExpiresSoon'">Expires within a month</span>
+                </td>
+                <td>{{ b.space ? b.space : 'Space not allocated' }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="hint" v-if="welcome.boats.some(b => b.insurance !== 'Ok')">You can update your insurance details on <a href="#/me">My details</a>.</p>
+        </template>
         <p><a class="btn primary" href="#/me">My details</a></p>
       </article>
       <article class="site-content" id="welcome-panel" v-else-if="!pageId && site.home && showWelcome">

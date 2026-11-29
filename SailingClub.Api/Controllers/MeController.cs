@@ -43,15 +43,35 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
             .Select(x => new { x.Status, Type = x.MembershipType.Name, Season = x.Season.Name, x.Season.StartsOn, x.Season.EndsOn })
             .ToListAsync();
 
+        var boats = await WelcomeBoatsAsync(m.MemberId, today);
+
         var active = current.FirstOrDefault(x => x.Status == MembershipStatus.Active);
         var pending = current.FirstOrDefault(x => x.Status == MembershipStatus.Pending);
         if (active is not null)
             return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.Active, active.Type, active.Season, active.EndsOn,
-                m.IsBillingContact, RenewalAwaitingPayment: pending is not null && pending.StartsOn > active.EndsOn);
+                m.IsBillingContact, RenewalAwaitingPayment: pending is not null && pending.StartsOn > active.EndsOn, boats);
         if (pending is not null)
             return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.AwaitingPayment, pending.Type, pending.Season, pending.EndsOn,
-                m.IsBillingContact, false);
-        return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.Inactive, null, null, null, m.IsBillingContact, false);
+                m.IsBillingContact, false, boats);
+        return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.Inactive, null, null, null, m.IsBillingContact, false, boats);
+    }
+
+    /// <summary>The member's own boats with how their insurance stands today and their storage space this season.</summary>
+    private async Task<List<WelcomeBoat>> WelcomeBoatsAsync(int memberId, DateOnly today)
+    {
+        var boats = await db.Boats.AsNoTracking().Where(b => b.OwnerMemberId == memberId).OrderBy(b => b.Name)
+            .Select(b => new { b.BoatId, b.Name, b.SailNumber, b.BoatClass, b.InsuranceExpiresOn }).ToListAsync();
+        if (boats.Count == 0) return [];
+
+        var season = await BoatCharges.SeasonOnAsync(db, today);
+        var ids = boats.Select(b => b.BoatId).ToList();
+        var spaces = season is null ? [] : (await db.StorageAllocations.AsNoTracking()
+                .Where(a => ids.Contains(a.BoatId) && a.SeasonId == season.SeasonId)
+                .Select(a => new { a.BoatId, a.Space.Code }).ToListAsync())
+            .GroupBy(a => a.BoatId).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(a => a.Code).Order()));
+
+        return boats.Select(b => new WelcomeBoat(b.BoatId, b.Name, b.SailNumber, b.BoatClass, b.InsuranceExpiresOn,
+            InsuranceRules.State(b.InsuranceExpiresOn, today), spaces.GetValueOrDefault(b.BoatId))).ToList();
     }
 
     /// <summary>Members can update how to reach them and their emergency and medical details. Name, email and address go through the secretary.</summary>
