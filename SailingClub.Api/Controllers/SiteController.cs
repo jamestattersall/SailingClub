@@ -40,6 +40,28 @@ public class SiteController(ClubDbContext db) : ControllerBase
         return File(c.File.Data, c.ContentType);
     }
 
+    /// <summary>The Club Office's picture and text for the membership information page. (Types and fees come from /api/signup/options.)</summary>
+    [HttpGet("join")]
+    public async Task<JoinPageDto> Join()
+    {
+        var p = await db.JoinPages.AsNoTracking()
+            .Select(x => new { x.Text, x.PictureDescription, x.PicturePublicId, x.PictureFileName }).FirstOrDefaultAsync();
+        return p is null ? new JoinPageDto("", null, "")
+            : new JoinPageDto(p.Text, SiteContentRules.JoinPictureUrl(p.PicturePublicId, p.PictureFileName), p.PictureDescription);
+    }
+
+    /// <summary>The membership information page's picture. A new picture gets a new link, so browsers may keep this one for good.</summary>
+    [HttpGet("join-picture/{publicId:guid}/{name?}")]
+    public async Task<IActionResult> JoinPicture(Guid publicId, string? name)
+    {
+        var p = await db.JoinPages.AsNoTracking().Where(x => x.PicturePublicId == publicId)
+            .Select(x => new { x.PictureContentType, x.Picture!.Data }).FirstOrDefaultAsync();
+        if (p is null) return NotFound();
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return File(p.Data, p.PictureContentType ?? "application/octet-stream");
+    }
+
     /// <summary>A menu item's page of text. Only items visible in the menus (and the home page item) can be opened.</summary>
     [HttpGet("pages/{id:int}")]
     public async Task<ActionResult<SitePageDto>> Page(int id)

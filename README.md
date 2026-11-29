@@ -75,6 +75,11 @@ without deleting them. They are served at `/api/site/pictures/{random id}/{file 
 never changes; a new upload gets a new link). On first start the three pictures in `wwwroot/img` are seeded, and they come back
 on the next start if every picture is deleted.
 
+**Membership information** (`#/website/join`, Admin) sets the picture and paragraph on the page the Join links open
+(`#/signup`). That page also lists the membership types with their annual and join-now prices and the boat storage fees,
+and its Apply to join button opens the form (`#/signup/apply`). Seeded on first start with `wwwroot/img/sail-race.jpg` and
+a paragraph about sailing and paddling membership.
+
 On first start the menu is seeded with the club's previous menus (links to combssailingclub.co.uk). Staff also see a fixed
 "Club office" link at the top. The sign-in and join pages share the same header. Everyone lands on the home page
 after signing in, and "Club website" in the side menu returns to the home page.

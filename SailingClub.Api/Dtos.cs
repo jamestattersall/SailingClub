@@ -344,3 +344,15 @@ public class CarouselImageInput
 }
 
 public record MoveCarouselImageRequest(bool Up);
+
+// ---- Membership information page (#/signup)
+/// <summary>The Club Office's part of the membership information page, as the public sees it. PictureUrl is null when there is no picture.</summary>
+public record JoinPageDto(string Text, string? PictureUrl, string PictureDescription);
+
+public record JoinPageAdminDto(string Text, string PictureDescription, string? PictureUrl, string? PictureFileName, long PictureSize, DateTime? UpdatedAt);
+
+public class JoinPageInput
+{
+    [StringLength(4000, ErrorMessage = "Keep the text to 4000 characters.")] public string Text { get; set; } = "";
+    [StringLength(200, ErrorMessage = "Keep the picture description to 200 characters.")] public string PictureDescription { get; set; } = "";
+}

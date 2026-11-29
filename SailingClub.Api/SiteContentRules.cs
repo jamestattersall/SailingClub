@@ -71,6 +71,10 @@ public static partial class SiteContentRules
 
     public static string PictureUrl(CarouselImage c) => $"/api/site/pictures/{c.PublicId:N}/{SafeFileName(c.FileName)}";
 
+    /// <summary>The membership information page's picture, or null when it has none.</summary>
+    public static string? JoinPictureUrl(Guid? publicId, string? fileName) =>
+        publicId is { } id ? $"/api/site/join-picture/{id:N}/{SafeFileName(fileName ?? "picture")}" : null;
+
     /// <summary>The file name for the link: letters, digits, dot, dash and underscore only.</summary>
     public static string SafeFileName(string name)
     {
