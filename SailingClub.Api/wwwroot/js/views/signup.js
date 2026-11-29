@@ -12,7 +12,7 @@ const blankForm = () => ({
   membershipTypeId: '', password: '', boats: []
 });
 
-// The public join form (#/signup), and the same form for staff adding a member (#/members/new, office = true). In the
+// The public join form (#/signup/apply, after the membership information page at #/signup), and the same form for staff adding a member (#/members/new, office = true). In the
 // office the form has no password: the new member is emailed a link, chooses a password and so finishes joining.
 export const SignupView = defineView('#signup-tpl', office => ({
     office: !!office,

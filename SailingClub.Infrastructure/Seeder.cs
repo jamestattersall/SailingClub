@@ -204,6 +204,31 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
+        if (!await db.JoinPages.AnyAsync())
+        {
+            // The membership information page the site started with. Admins change it on the Membership information screen.
+            var page = new JoinPageContent
+            {
+                Text = "Sailing membership includes paddling and the use of sailing dinghies, paddleboards, kayaks and canoes owned by " +
+                       "the club. Paddling membership is for paddling only (no sailing) and the use of the paddleboards, kayaks and " +
+                       "canoes owned by the club.",
+                UpdatedAt = DateTime.UtcNow
+            };
+            var path = webRoot is null ? null : Path.Combine(webRoot, "img", "sail-race.jpg");
+            if (path is not null && File.Exists(path))
+            {
+                var data = await File.ReadAllBytesAsync(path);
+                page.PictureDescription = "Dinghies racing on Combs Reservoir, with the hills behind";
+                page.PicturePublicId = Guid.NewGuid();
+                page.PictureFileName = "sail-race.jpg";
+                page.PictureContentType = "image/jpeg";
+                page.PictureSize = data.Length;
+                page.Picture = new JoinPagePicture { Data = data };
+            }
+            db.JoinPages.Add(page);
+            await db.SaveChangesAsync();
+        }
+
         if (demoData && !await db.ClubEvents.AnyAsync())
         {
             var today = DateOnly.FromDateTime(DateTime.Today);

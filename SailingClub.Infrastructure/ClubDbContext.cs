@@ -34,6 +34,8 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<SiteDocumentFile> SiteDocumentFiles => Set<SiteDocumentFile>();
     public DbSet<CarouselImage> CarouselImages => Set<CarouselImage>();
     public DbSet<CarouselImageFile> CarouselImageFiles => Set<CarouselImageFile>();
+    public DbSet<JoinPageContent> JoinPages => Set<JoinPageContent>();
+    public DbSet<JoinPagePicture> JoinPagePictures => Set<JoinPagePicture>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -182,6 +184,15 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.HasOne(x => x.File).WithOne().HasForeignKey<CarouselImageFile>(x => x.CarouselImageId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<CarouselImageFile>().HasKey(x => x.CarouselImageId);
+        b.Entity<JoinPageContent>(e =>
+        {
+            e.Property(x => x.Text).HasMaxLength(4000);
+            e.Property(x => x.PictureDescription).HasMaxLength(200);
+            e.Property(x => x.PictureFileName).HasMaxLength(200);
+            e.Property(x => x.PictureContentType).HasMaxLength(100);
+            e.HasOne(x => x.Picture).WithOne().HasForeignKey<JoinPagePicture>(x => x.JoinPageContentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<JoinPagePicture>().HasKey(x => x.JoinPageContentId);
         b.Entity<ProcessedWebhookEvent>(e =>
         {
             e.HasKey(x => x.EventId);

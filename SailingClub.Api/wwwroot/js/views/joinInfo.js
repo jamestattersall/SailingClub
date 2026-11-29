@@ -1,0 +1,26 @@
+import { defineView } from '../defineView.js';
+import { api, describeError } from '../api.js';
+
+// The membership information page (#/signup), opened by the Join links before the join form (#/signup/apply).
+// The picture and paragraph are set on the Membership information screen; the membership types, prices and boat fees
+// are the ones the join form uses.
+export const JoinInfoView = defineView('#join-info-tpl', () => ({
+    page: null, options: null, loading: true, error: '',
+
+    // Who a membership type is for, from its age limits and whether it covers a family.
+    whoFor(t) {
+      const ages = t.minAge && t.maxAge ? `Ages ${t.minAge} to ${t.maxAge}`
+        : t.minAge ? `Ages ${t.minAge} and over`
+        : t.maxAge ? `Ages ${t.maxAge} and under` : '';
+      const family = t.isHousehold ? 'A family living at one address' : '';
+      return [family, ages].filter(Boolean).join('. ');
+    },
+
+    async load() {
+      const page = api('/site/join').then(r => { this.page = r; }).catch(() => { this.page = null; });   // the page still works without it
+      try { this.options = await api('/signup/options'); }
+      catch (e) { this.error = describeError(e); }
+      await page;
+      this.loading = false;
+    }
+}));
