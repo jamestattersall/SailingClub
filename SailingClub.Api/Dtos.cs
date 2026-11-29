@@ -48,7 +48,9 @@ public class MemberInput
 public record LoginCreated(string Email, string TemporaryPassword);
 
 // ---- Invoices
-public record InvoiceListItem(int InvoiceId, string MemberName, DateOnly IssuedOn, DateOnly DueOn, InvoiceStatus Status, decimal Total, decimal Paid, decimal Balance);
+/// <summary>An invoice in a list. OnlinePaymentPending: a GoCardless payment is in flight (only the member's own list fills it in).</summary>
+public record InvoiceListItem(int InvoiceId, string MemberName, DateOnly IssuedOn, DateOnly DueOn, InvoiceStatus Status, decimal Total, decimal Paid, decimal Balance,
+    bool OnlinePaymentPending = false);
 public record LineDto(string Description, decimal Amount);
 public record PaymentDto(int PaymentId, DateOnly PaidOn, decimal Amount, PaymentMethod Method, string? Reference);
 public record InvoiceDetail(int InvoiceId, string MemberName, DateOnly IssuedOn, DateOnly DueOn, InvoiceStatus Status,

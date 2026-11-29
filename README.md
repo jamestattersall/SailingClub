@@ -206,7 +206,7 @@ a payment reversed after it was collected is removed again and the invoice goes 
 with a warning in the log.
 
 While a payment is in progress the treasurer cannot record payments, change discounts or void that invoice. An attempt the member
-abandons stops blocking after an hour.
+abandons stops blocking after 15 minutes; the member can then start again, which cancels the old attempt with GoCardless.
 
 Set-up (sandbox first):
 1. Create a GoCardless sandbox account, make an access token (read-write), and check Instant Bank Pay is enabled on the account.

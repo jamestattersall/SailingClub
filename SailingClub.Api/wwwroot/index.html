@@ -849,7 +849,13 @@
     <tbody>
       <tr v-for="i in items" :key="i.invoiceId" class="click" :class="{ sel: detail?.invoiceId === i.invoiceId }" @click="select(i.invoiceId)">
         <td>{{ i.memberName }}</td><td>{{ fmtDate(i.dueOn) }}</td>
-        <td><span class="pennant" :class="i.status.toLowerCase()">{{ i.status }}</span></td>
+        <!-- A payment on its way through GoCardless shows as Payment in progress. Otherwise a member with something to pay gets
+             a Pay now button instead of the status flag (not when staff act for them). -->
+        <td>
+          <span v-if="i.onlinePaymentPending" class="pennant inprogress">Payment in progress</span>
+          <button v-else-if="payable(i)" type="button" class="small primary" @click.stop="payNow(i.invoiceId)">Pay now</button>
+          <span v-else class="pennant" :class="i.status.toLowerCase()">{{ i.status }}</span>
+        </td>
         <td class="num">{{ money(i.total) }}</td><td class="num">{{ money(i.balance) }}</td>
       </tr>
       <tr v-if="!loading && !items.length"><td colspan="5" class="empty">You have no invoices.</td></tr>
