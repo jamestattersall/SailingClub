@@ -1190,8 +1190,10 @@
       <thead><tr><th>Menu item</th><th>When clicked</th><th>On the website</th><th></th></tr></thead>
       <tbody>
         <tr v-for="r in rows(p.value)" :key="r.item.id" :class="{ sel: editing && form.id === r.item.id }">
-          <td :style="{ paddingLeft: (0.8 + r.depth * 1.5) + 'rem' }">
-            <span v-if="r.depth" aria-hidden="true">&#x2514; </span>{{ r.item.label }}
+          <td :style="{ paddingLeft: (0.4 + r.depth * 1.5) + 'rem' }">
+            <button v-if="r.hasKids" type="button" class="tree-toggle" @click="toggle(r)" :aria-expanded="String(r.open)"
+                    :aria-label="(r.open ? 'Close ' : 'Open ') + r.item.label" :title="r.open ? 'Hide its sub-items' : 'Show its sub-items'">{{ r.open ? '▾' : '▸' }}</button>
+            <span v-else class="tree-toggle-space" aria-hidden="true"></span>{{ r.item.label }}
             <span class="pennant active" v-if="r.item.showOnHomePage">Home page text</span>
           </td>
           <td class="menu-what">{{ kindText(r.item) }}</td>
