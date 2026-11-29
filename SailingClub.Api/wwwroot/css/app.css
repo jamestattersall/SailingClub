@@ -249,3 +249,5 @@ fieldset.addr>div{display:grid;gap:.5rem}
 /* Website menus: the tree's open/close buttons (and the same space on items with no sub-items, so names line up) */
 .tree-toggle{display:inline-block;width:1.6rem;padding:0;margin-right:.3rem;border:0;background:none;color:var(--mooring);font-size:1rem;line-height:1;cursor:pointer;vertical-align:baseline}
 .tree-toggle-space{display:inline-block;width:1.6rem;margin-right:.3rem}
+/* Account: the boat park notice above My boats */
+.boat-park-note{margin:.25rem 0 .75rem;padding:.6rem .8rem;border-left:4px solid var(--tide);background:var(--sail)}
