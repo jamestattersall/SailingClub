@@ -13,13 +13,18 @@ namespace SailingClub.Api.Controllers;
 [ApiController, Route("api/upcoming-events"), AllowAnonymous]
 public class UpcomingEventsController(ClubDbContext db, UserManager<IdentityUser> users) : ControllerBase
 {
+    private const int First = 8;     // shown at first: the next few events in the coming months
+    private const int Most = 200;    // "Show all": every future event, up to this many
+
+    /// <summary>The next few events, or with all=true every future event. More says whether there are events not listed.</summary>
     [HttpGet]
-    public async Task<List<UpcomingEventDto>> List()
+    public async Task<UpcomingEventsDto> List(bool all = false)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var events = await db.ClubEvents.AsNoTracking().Include(e => e.EventType).Include(e => e.Duties)
-            .Where(e => e.Date >= today && e.Date <= today.AddDays(120))
-            .OrderBy(e => e.Date).ThenBy(e => e.StartTime).Take(8).ToListAsync();
+        var query = db.ClubEvents.AsNoTracking().Include(e => e.EventType).Include(e => e.Duties).Where(e => e.Date >= today);
+        if (!all) query = query.Where(e => e.Date <= today.AddDays(120));
+        var events = await query.OrderBy(e => e.Date).ThenBy(e => e.StartTime).Take(all ? Most : First).ToListAsync();
+        var more = await db.ClubEvents.CountAsync(e => e.Date >= today) > events.Count;
 
         // Only the linked member of a signed-in login counts; the "act as" header is not honoured on this public page.
         var userId = User.Identity?.IsAuthenticated == true ? users.GetUserId(User) : null;
@@ -37,8 +42,8 @@ public class UpcomingEventsController(ClubDbContext db, UserManager<IdentityUser
             mine = assignments.Where(a => a.MemberId == member.MemberId).Select(a => a.DutySlotId).ToHashSet();
         }
 
-        return events.Select(e => new UpcomingEventDto(e.ClubEventId, e.Title, e.Date, e.StartTime, e.EventType.Name,
+        return new UpcomingEventsDto(events.Select(e => new UpcomingEventDto(e.ClubEventId, e.Title, e.Date, e.StartTime, e.EventType.Name,
             member is null ? null : e.Duties.Sum(d => Math.Max(0, d.RequiredCount - filled.GetValueOrDefault(d.DutySlotId))),
-            member is null ? null : e.Duties.Where(d => mine.Contains(d.DutySlotId)).Select(d => d.Role).Distinct().Order().ToList())).ToList();
+            member is null ? null : e.Duties.Where(d => mine.Contains(d.DutySlotId)).Select(d => d.Role).Distinct().Order().ToList())).ToList(), more);
     }
 }
