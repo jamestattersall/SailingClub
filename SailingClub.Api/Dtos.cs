@@ -259,9 +259,14 @@ public enum WelcomeStanding { Active, AwaitingPayment, Inactive }
 /// <summary>
 /// The home page welcome for a signed-in member. Type, Season and EndsOn describe the active membership, or the one awaiting
 /// payment; they are null when Inactive. RenewalAwaitingPayment: active now, with next season's renewal not yet paid.
+/// Boats: the member's own boats.
 /// </summary>
 public record MyWelcome(string FirstName, string LastName, WelcomeStanding Standing, string? MembershipType, string? Season,
-    DateOnly? EndsOn, bool IsLeadMember, bool RenewalAwaitingPayment);
+    DateOnly? EndsOn, bool IsLeadMember, bool RenewalAwaitingPayment, List<WelcomeBoat> Boats);
+
+/// <summary>A boat in the home page welcome. Space is its storage space this season, or null if none is allocated.</summary>
+public record WelcomeBoat(int BoatId, string Name, string? SailNumber, string? BoatClass, DateOnly? InsuranceExpiresOn,
+    InsuranceState Insurance, string? Space);
 
 public record MyProfile(int MemberId, string FirstName, string LastName, string? Email, string? Phone, DateOnly? DateOfBirth,
     DateOnly JoinedOn, string? EmergencyContactName, string? EmergencyContactPhone, string? MedicalNotes,

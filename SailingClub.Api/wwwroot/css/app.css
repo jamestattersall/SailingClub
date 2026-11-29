@@ -241,3 +241,7 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .join-info table .num{white-space:nowrap}
 .join-text{margin:1rem 0}
 .join-picture-thumb{display:block;width:16rem;max-width:100%;height:9rem;object-fit:cover;border:1px solid var(--line)}
+/* Home page welcome: the member's boats */
+.welcome-boats-title{font-size:1.15rem;margin:1.25rem 0 .5rem}
+.welcome-boats td{vertical-align:top}
+.welcome-boats .pennant{display:inline-block;margin-top:.2rem}
