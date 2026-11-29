@@ -4,6 +4,8 @@ import { api } from './api.js';
 import { HomeView } from './views/home.js';
 import { LoginView } from './views/login.js';
 import { SignupView } from './views/signup.js';
+import { JoinInfoView } from './views/joinInfo.js';
+import { JoinPageAdminView } from './views/joinPageAdmin.js';
 import { VerifyView } from './views/verify.js';
 import { SetPasswordView } from './views/setPassword.js';
 import { MembersView } from './views/members.js';
@@ -42,7 +44,9 @@ const routes = [
   { path: '/page/:id(\\d+)', component: HomeView, props: true, meta: { page: 'home', public: true } },
   { path: '/login', component: LoginView, meta: { page: 'login', public: true } },
   { path: '/verify', component: VerifyView, props: r => ({ token: String(r.query.token ?? '') }), meta: { page: 'verify', public: true } },
-  { path: '/signup', component: SignupView, meta: { page: 'signup', public: true, guestOnly: true } },
+  // The Join links open the membership information page; its Apply to join button opens the form.
+  { path: '/signup', component: JoinInfoView, meta: { page: 'signup', public: true } },   // signed-in admins can view it too
+  { path: '/signup/apply', component: SignupView, meta: { page: 'signup', public: true, guestOnly: true } },
   // From the "choose your password" email sent to family members given a login.
   { path: '/set-password', component: SetPasswordView, props: r => ({ email: String(r.query.email ?? ''), token: String(r.query.token ?? '') }),
     meta: { page: 'setPassword', public: true } },
@@ -64,6 +68,7 @@ const routes = [
   { path: '/event-types', component: EventTypesView, meta: { page: 'eventTypes', roles: staff } },
   { path: '/website', component: SiteMenuAdminView, meta: { page: 'website', roles: admin } },
   { path: '/website/pictures', component: CarouselAdminView, meta: { page: 'pictures', roles: admin } },
+  { path: '/website/join', component: JoinPageAdminView, meta: { page: 'joinPage', roles: admin } },
 
   // My details: the parent of a member's own pages, with each page docked in it as a child. Account (#/me) is the default.
   // Staff open Account too (it says so if their login is not linked to a member record), inside the club office layout.

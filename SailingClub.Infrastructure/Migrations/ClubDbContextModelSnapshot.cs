@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128164030_AddCarouselImages";
+    public override string LastMigrationId => "20261129102413_AddJoinPage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -721,6 +721,60 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("InvoiceLines");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.JoinPageContent", b =>
+            {
+                var joinPageContentId = b.Property<int>("JoinPageContentId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(joinPageContentId);
+
+                b.Property<string>("PictureContentType")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("PictureDescription")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("PictureFileName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("PicturePublicId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("PictureSize")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("JoinPageContentId");
+
+                b.ToTable("JoinPages");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.JoinPagePicture", b =>
+            {
+                b.Property<int>("JoinPageContentId")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("Data")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.HasKey("JoinPageContentId");
+
+                b.ToTable("JoinPagePictures");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
             {
                 var memberId = b.Property<int>("MemberId")
@@ -1352,6 +1406,15 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("SailingClub.Domain.JoinPagePicture", b =>
+            {
+                b.HasOne("SailingClub.Domain.JoinPageContent", null)
+                    .WithOne("Picture")
+                    .HasForeignKey("SailingClub.Domain.JoinPagePicture", "JoinPageContentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
             {
                 b.HasOne("SailingClub.Domain.Address", "Address")
@@ -1499,6 +1562,11 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Lines");
 
                 b.Navigation("Payments");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.JoinPageContent", b =>
+            {
+                b.Navigation("Picture");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
