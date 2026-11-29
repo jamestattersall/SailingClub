@@ -31,18 +31,31 @@ public static class InvoiceRules
             m.Status = MembershipStatus.Pending;
     }
 
-    /// <summary>How long a member has to finish on the GoCardless pages before that attempt stops blocking a new one.</summary>
-    public static readonly TimeSpan OnlineStartWindow = TimeSpan.FromHours(1);
+    /// <summary>
+    /// How long a member has to finish on the GoCardless pages before that attempt stops blocking a new one. Kept short so a
+    /// member who abandons the page can soon try again; a new attempt cancels the old one with GoCardless first, so it cannot
+    /// be completed later and pay twice.
+    /// </summary>
+    public static readonly TimeSpan OnlineStartWindow = TimeSpan.FromMinutes(15);
 
     /// <summary>
     /// True while money may be on its way through GoCardless. Payments, discounts and voiding wait until it lands or fails,
     /// so the invoice cannot end up paid twice or discounted below what was collected.
     /// </summary>
-    public static Task<bool> OnlinePaymentInFlightAsync(ClubDbContext db, int invoiceId)
+    public static Task<bool> OnlinePaymentInFlightAsync(ClubDbContext db, int invoiceId) =>
+        InFlight(db).AnyAsync(p => p.InvoiceId == invoiceId);
+
+    /// <summary>Which of these invoices have an online payment in flight (the same rule as <see cref="OnlinePaymentInFlightAsync"/>).</summary>
+    public static async Task<HashSet<int>> OnlinePaymentsInFlightAsync(ClubDbContext db, IReadOnlyCollection<int> invoiceIds) =>
+        invoiceIds.Count == 0 ? []
+            : (await InFlight(db).Where(p => invoiceIds.Contains(p.InvoiceId)).Select(p => p.InvoiceId).Distinct().ToListAsync()).ToHashSet();
+
+    /// <summary>Attempts that count as in flight: approved and being collected, or started within the last few minutes.</summary>
+    private static IQueryable<GoCardlessPayment> InFlight(ClubDbContext db)
     {
         var since = DateTime.UtcNow - OnlineStartWindow;
-        return db.GoCardlessPayments.AnyAsync(p => p.InvoiceId == invoiceId &&
-            (p.Status == GoCardlessPaymentStatus.Submitted || (p.Status == GoCardlessPaymentStatus.Started && p.CreatedAt > since)));
+        return db.GoCardlessPayments.Where(p =>
+            p.Status == GoCardlessPaymentStatus.Submitted || (p.Status == GoCardlessPaymentStatus.Started && p.CreatedAt > since));
     }
 
     public const string InFlightMessage =

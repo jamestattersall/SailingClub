@@ -115,7 +115,7 @@ public class GoCardlessService(IOptions<GoCardlessOptions> options, IHttpClientF
         }
         catch (Exception ex) when (IsGoCardlessFailure(ex))
         {
-            // Do not leave a Started row behind: it would block paying for the next hour.
+            // Do not leave a Started row behind: it would block paying until InvoiceRules.OnlineStartWindow had passed.
             row.Status = GoCardlessPaymentStatus.Cancelled;
             row.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
