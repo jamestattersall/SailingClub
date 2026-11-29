@@ -785,6 +785,8 @@
 
     <section class="card">
       <h2>{{ store.actAs ? 'Boats' : 'My boats' }}</h2>
+      <p class="boat-park-note">Space in the boat park is limited, please check with the boat park manager before adding your boat.
+        <a href="mailto:boatpark@combssailingclub.co.uk">boatpark@combssailingclub.co.uk</a></p>
       <table class="slim" v-if="p.boats.length">
         <tr v-for="b in p.boats" :key="b.boatId">
           <td>{{ b.name }} {{ b.sailNumber }}<br><span class="hint">{{ b.boatTypeName ?? 'No type set' }} {{ b.boatClass }}{{ b.storageFee != null ? ', storage ' + money(b.storageFee) + ' a year' : '' }}</span></td>
@@ -811,9 +813,13 @@
         <label>Insurer <input v-model="boat.insurerName" maxlength="80"></label>
         <label>Policy number <input v-model="boat.insurancePolicyNumber" maxlength="40"></label>
         <label>Insurance expires on <input type="date" v-model="boat.insuranceExpiresOn"></label>
+        <!-- Only when adding a boat: editing one already stored (e.g. new insurance dates) needs no new agreement. -->
+        <label class="check wide" v-if="!boat.boatId"><input type="checkbox" v-model="boat.parkAgreed">
+          I confirm that the boat park manager has agreed to store this boat</label>
         <p class="err wide" v-if="boatError">{{ boatError }}</p>
         <div class="wide actions">
-          <button class="primary" :disabled="busy">Save boat</button>
+          <button class="primary" :disabled="busy || (!boat.boatId && !boat.parkAgreed)"
+                  :title="!boat.boatId && !boat.parkAgreed ? 'Tick the box above to confirm the boat park manager has agreed' : null">Save boat</button>
           <button type="button" @click="boat = null">Cancel</button>
         </div>
       </form>
