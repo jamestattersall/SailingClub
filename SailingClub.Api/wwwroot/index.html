@@ -1418,8 +1418,9 @@
 <template id="home-tpl">
   <div class="home-page">
   <!-- Pictures behind the page, taking turns; chosen on the Home page pictures screen. Only the one showing is read out. -->
-  <div class="carousel" v-if="site.pictures.length">
-    <img v-for="(p, i) in site.pictures" :key="p.url" :src="p.url" :class="{ on: i === current() }"
+  <!-- Every picture shows at the same height; the area's proportions are the widest picture's, so that one fills the width. -->
+  <div class="carousel" v-if="site.pictures.length" :style="pictureRatio ? { aspectRatio: pictureRatio } : null">
+    <img v-for="(p, i) in site.pictures" :key="p.url" :src="p.url" :class="{ on: i === current() }" @load="measurePicture($event)"
          :alt="i === current() ? p.description : ''" :aria-hidden="i === current() ? null : 'true'" :fetchpriority="i === 0 ? 'high' : 'low'">
   <!-- Inside the picture area, so the buttons sit on the bottom of the picture (or of the page, if that is shorter). -->
   <div class="carousel-controls" v-if="site.pictures.length > 1" role="group" aria-label="Pictures">
