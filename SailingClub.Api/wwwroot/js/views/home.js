@@ -20,6 +20,9 @@ export const HomeView = defineView('#home-tpl', id => ({
     events: [], moreEvents: false, allEvents: false, loading: true, showEvents: readShown(EVENTS_KEY), showWelcome: readShown(WELCOME_KEY),
 
     slide: 0, playing: !reducedMotion(), timer: null,
+    // Width ÷ height of the widest carousel picture loaded so far. The picture area takes these proportions, so every picture
+    // shows at the same height and the widest one fills the page width (0 until a picture loads; the CSS assumes 16:9).
+    pictureRatio: 0,
 
     // Only the home page's welcome text can be hidden: a page opened from the menu always shows.
     // A signed-in member's own welcome (name and membership), shown instead of the club's home page text. Null for visitors
@@ -59,6 +62,10 @@ export const HomeView = defineView('#home-tpl', id => ({
     },
 
     // ---- Carousel
+    measurePicture(event) {
+      const { naturalWidth: w, naturalHeight: h } = event.target;
+      if (w && h && w / h > this.pictureRatio) this.pictureRatio = w / h;
+    },
     current() { const n = this.site.pictures.length; return n ? this.slide % n : 0; },
     goTo(i) { this.slide = i; this.restartTimer(); },   // a picture chosen by hand gets its full time
     togglePlay() { this.playing = !this.playing; this.restartTimer(); },

@@ -1418,10 +1418,11 @@
 <template id="home-tpl">
   <div class="home-page">
   <!-- Pictures behind the page, taking turns; chosen on the Home page pictures screen. Only the one showing is read out. -->
-  <div class="carousel" v-if="site.pictures.length">
-    <img v-for="(p, i) in site.pictures" :key="p.url" :src="p.url" :class="{ on: i === current() }"
+  <!-- Every picture shows at the same height; the area's proportions are the widest picture's, so that one fills the width. -->
+  <div class="carousel" v-if="site.pictures.length" :style="pictureRatio ? { aspectRatio: pictureRatio } : null">
+    <img v-for="(p, i) in site.pictures" :key="p.url" :src="p.url" :class="{ on: i === current() }" @load="measurePicture($event)"
          :alt="i === current() ? p.description : ''" :aria-hidden="i === current() ? null : 'true'" :fetchpriority="i === 0 ? 'high' : 'low'">
-  </div>
+  <!-- Inside the picture area, so the buttons sit on the bottom of the picture (or of the page, if that is shorter). -->
   <div class="carousel-controls" v-if="site.pictures.length > 1" role="group" aria-label="Pictures">
     <button type="button" class="carousel-play" @click="togglePlay()" :aria-label="playing ? 'Pause the pictures' : 'Play the pictures'"
             :title="playing ? 'Pause the pictures' : 'Play the pictures'">
@@ -1431,6 +1432,7 @@
     <button v-for="(p, i) in site.pictures" :key="p.url" type="button" class="carousel-dot" :class="{ on: i === current() }"
             @click="goTo(i)" :aria-label="'Picture ' + (i + 1) + ' of ' + site.pictures.length + ': ' + p.description"
             :aria-current="i === current() ? 'true' : null" :title="p.description"></button>
+  </div>
   </div>
   <div class="home-grid" :class="{ 'has-left': site.left.length > 0, 'no-events': !showEvents }">
     <nav class="home-left" v-if="site.left.length" aria-label="Club information">

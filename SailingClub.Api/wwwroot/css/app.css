@@ -145,9 +145,15 @@ fieldset.addr>div{display:grid;gap:.5rem}
 
 /* Home page: coming events side panel */
 .home-page{position:relative;overflow:hidden;background:var(--mooring);padding:1px 0 3.5rem}
-/* Carousel: the pictures sit stacked behind the page and fade from one to the next. */
-.carousel{position:absolute;inset:0;z-index:0}
-.carousel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s ease}
+/* Carousel: the pictures sit stacked behind the top of the page and fade from one to the next. The area is the page's width
+   and takes the widest picture's proportions (set by home.js once the pictures load; 16:9 until then), capped at the page
+   height. Every picture fills the whole area at full width, keeping its proportions: the widest fits exactly, and taller
+   ones are trimmed equally at top and bottom so they stay centred. Below the area the club blue shows. The buttons sit on
+   its bottom edge. No z-index here, so the buttons (z-index 2) stay above the page content and can be clicked. */
+.carousel{position:absolute;top:0;left:0;right:0;aspect-ratio:16/9;max-height:100%;overflow:hidden;display:grid;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.carousel img{grid-area:1/1;display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+  opacity:0;transition:opacity 1.2s ease}
 .carousel img.on{opacity:1}
 .carousel-controls{position:absolute;z-index:2;left:50%;bottom:.75rem;transform:translateX(-50%);display:flex;align-items:center;gap:.15rem;
   padding:.2rem .5rem;border-radius:999px;background:rgba(0,0,0,.45)}
