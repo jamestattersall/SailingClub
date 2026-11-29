@@ -61,6 +61,7 @@
       <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
       <a v-if="can('Admin')" href="#/website" :class="{ on: page === 'website' }">Website menus</a>
       <a v-if="can('Admin')" href="#/website/pictures" :class="{ on: page === 'pictures' }">Home page pictures</a>
+      <a v-if="can('Admin')" href="#/website/join" :class="{ on: page === 'joinPage' }">Membership information</a>
       <a v-if="store.user" href="#/me" :class="{ on: page === 'me' }">My details</a>
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
       <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
@@ -960,7 +961,7 @@
     </form>
     <div v-if="error && !(info && info.needsPassword)">
       <p class="err">{{ error }}</p>
-      <p><a href="#/login">Sign in</a> &middot; <a href="#/signup">Sign up again</a></p>
+      <p><a href="#/login">Sign in</a> &middot; <a href="#/signup/apply">Sign up again</a></p>
     </div>
   </div>
 </template>
@@ -980,10 +981,55 @@
   </div>
 </template>
 
+<!-- Membership information (#/signup): what the Join links open, before the join form (#/signup/apply).
+     The picture and paragraph are set on the Membership information screen; types and fees come from their own screens. -->
+<template id="join-info-tpl">
+  <div class="signup join-info">
+    <h1>Join the club</h1>
+    <p class="hint">Already a member? <a href="#/login">Sign in</a></p>
+    <img v-if="page && page.pictureUrl" class="join-picture" :src="page.pictureUrl" :alt="page.pictureDescription">
+    <p v-if="loading">Loading...</p>
+    <p class="err" v-if="error">{{ error }}</p>
+
+    <template v-if="options">
+      <section class="card">
+        <h2>Membership types and prices</h2>
+        <p class="err" v-if="!options.open">{{ options.message }}</p>
+        <table class="slim" v-if="options.membershipTypes.length">
+          <thead><tr><th>Membership</th><th>Who it is for</th><th class="num">A year</th><th class="num">If you join now</th></tr></thead>
+          <tbody>
+            <tr v-for="t in options.membershipTypes" :key="t.membershipTypeId">
+              <td>{{ t.name }}</td><td>{{ whoFor(t) }}</td>
+              <td class="num">{{ money(t.annualFee) }}</td><td class="num">{{ money(t.feeToday) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="hint" v-if="options.open">The membership year runs to {{ fmtDate(options.seasonEnds) }}. If you join part-way through the
+          year, you pay only for the days that are left.</p>
+      </section>
+
+      <section class="card">
+        <h2>Boat storage fees</h2>
+        <table class="slim" v-if="options.boatTypes.length">
+          <thead><tr><th>Boat</th><th class="num">A year</th></tr></thead>
+          <tbody>
+            <tr v-for="b in options.boatTypes" :key="b.boatTypeId"><td>{{ b.name }}</td><td class="num">{{ money(b.annualStorageFee) }}</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">Charged once a year for each boat you keep at the club. You can add your boats on the application form.</p>
+      </section>
+    </template>
+
+    <div class="site-content join-text" v-if="page && page.text" v-html="renderText(page.text)"></div>
+
+    <p class="actions" v-if="options && options.open"><a class="btn primary" href="#/signup/apply">Apply to join</a></p>
+  </div>
+</template>
+
 <template id="signup-tpl">
   <div class="signup">
     <h1>{{ office ? 'Add a member' : 'Join the club' }}</h1>
-    <p class="hint" v-if="!office">Already a member? <a href="#/login">Sign in</a></p>
+    <p class="hint" v-if="!office">Already a member? <a href="#/login">Sign in</a> &middot; <a href="#/signup">Membership types and fees</a></p>
     <p class="hint" v-else>Sign the new member up with their details. They are emailed a link to choose their password; when they
       open it, their login, membership and invoice are created, just as if they had joined online. To add someone to an existing
       family, use that family's page instead.</p>
@@ -1301,6 +1347,52 @@
     <p class="err wide" v-if="uploadError">{{ uploadError }}</p>
     <div class="wide actions"><button class="primary" :disabled="busy">Upload picture</button></div>
   </form>
+</template>
+
+<template id="join-page-tpl">
+  <header class="bar"><h1>Membership information</h1>
+    <a class="btn" href="#/signup" target="_blank" rel="noopener">View the page</a></header>
+  <p class="hint">The page the Join links open, before the application form. It shows this picture, the membership types and
+    prices (from Membership types), the boat storage fees (from Boat types), this text, and an Apply to join button.</p>
+  <p class="err" v-if="error && !page">{{ error }}</p>
+
+  <template v-if="page">
+    <section class="card section">
+      <h2>Picture</h2>
+      <div v-if="page.pictureUrl">
+        <img class="join-picture-thumb" :src="page.pictureUrl" :alt="page.pictureDescription">
+        <p class="hint">{{ page.pictureFileName }}, {{ fileSize(page.pictureSize) }}</p>
+        <p><button class="small" type="button" @click="removePicture()" :disabled="busy">Remove picture</button></p>
+      </div>
+      <p class="hint" v-else>No picture. The page shows without one.</p>
+
+      <form class="grid" @submit.prevent="uploadPicture()">
+        <h3 class="wide">{{ page.pictureUrl ? 'Replace the picture' : 'Add a picture' }}</h3>
+        <label class="wide">Description <input v-model="uploadDescription" required maxlength="200"
+          placeholder="What the picture shows, e.g. Dinghies racing on the reservoir">
+          <span class="hint">Read out by screen readers for people who cannot see the picture.</span></label>
+        <label class="wide">Picture <input type="file" :key="uploadKey" @change="pickFile($event)" accept=".jpg,.jpeg,.png,.webp">
+          <span class="hint">JPG, PNG or WebP, up to 8 MB. Wide (landscape) pictures work best.</span></label>
+        <p class="err wide" v-if="uploadError">{{ uploadError }}</p>
+        <div class="wide actions"><button class="primary" :disabled="busy">Upload picture</button></div>
+      </form>
+    </section>
+
+    <form class="card section menu-form" @submit.prevent="save()">
+      <h2>Text</h2>
+      <label class="picture-edit" v-if="page.pictureUrl">Picture description
+        <input v-model="form.pictureDescription" required maxlength="200"></label>
+      <div class="bar">
+        <span class="hint">Shown under the boat storage fees.</span>
+        <button type="button" class="small" @click="preview = !preview">{{ preview ? 'Edit text' : 'Preview' }}</button>
+      </div>
+      <textarea v-if="!preview" v-model="form.text" rows="8" maxlength="4000" class="menu-text" aria-label="Text"></textarea>
+      <div v-else class="site-content menu-preview" v-html="renderText(form.text)"></div>
+      <p class="hint">**bold**, *italic*, [link text](https://...), - bulleted list. Leave a blank line between paragraphs.</p>
+      <p class="err" v-if="error">{{ error }}</p>
+      <div class="actions"><button class="primary" :disabled="busy">Save</button></div>
+    </form>
+  </template>
 </template>
 
 <!-- One public menu level; uses itself for sub-menus. 'bar' = drop-downs (top of page), 'tree' = expanding sections (left toolbar). -->

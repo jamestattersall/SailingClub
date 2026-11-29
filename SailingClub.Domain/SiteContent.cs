@@ -86,3 +86,30 @@ public class CarouselImageFile
     public int CarouselImageId { get; set; }
     public byte[] Data { get; set; } = [];
 }
+
+/// <summary>
+/// The membership information page (#/signup), shown before the join form. One row, edited by admins on the Membership
+/// information screen: a picture and a paragraph of text. The membership types and boat fees on the page come from their
+/// own tables. The picture's bytes live in <see cref="JoinPagePicture"/>; a new picture gets a new PublicId, so its link
+/// can be cached for good.
+/// </summary>
+public class JoinPageContent
+{
+    public int JoinPageContentId { get; set; }
+    /// <summary>Formatted like the website pages (blank line between paragraphs, **bold**, [links](https://...)).</summary>
+    public string Text { get; set; } = "";
+    /// <summary>What the picture shows, read out by screen readers.</summary>
+    public string PictureDescription { get; set; } = "";
+    public Guid? PicturePublicId { get; set; }
+    public string? PictureFileName { get; set; }
+    public string? PictureContentType { get; set; }
+    public long PictureSize { get; set; }
+    public DateTime UpdatedAt { get; set; } // UTC
+    public JoinPagePicture? Picture { get; set; }
+}
+
+public class JoinPagePicture
+{
+    public int JoinPageContentId { get; set; }
+    public byte[] Data { get; set; } = [];
+}
