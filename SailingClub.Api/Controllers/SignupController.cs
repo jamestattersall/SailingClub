@@ -48,7 +48,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         var options = types.Select(t =>
         {
             var (days, amount) = PricingRules.JoiningCharge(t.AnnualFee, Today, season.EndsOn);
-            return new MembershipTypeOption(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.IsHousehold, amount, days);
+            return new MembershipTypeOption(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.IsHousehold, amount, days, t.Description);
         }).ToList();
         return new(true, null, season.Name, season.EndsOn, options, boatTypes);
     }
