@@ -2,7 +2,8 @@ import { defineView } from '../defineView.js';
 import { api, ensureCsrf, describeError } from '../api.js';
 
 
-const blankBoat = () => ({ name: '', sailNumber: '', boatClass: '', boatTypeId: '', insurerName: '', insurancePolicyNumber: '', insuranceExpiresOn: null });
+// parkAgreed: the boat park manager has agreed to store it. Every boat needs it before the form can be sent (it is not sent).
+const blankBoat = () => ({ name: '', sailNumber: '', boatClass: '', boatTypeId: '', insurerName: '', insurancePolicyNumber: '', insuranceExpiresOn: null, parkAgreed: false });
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 const blankForm = () => ({
@@ -25,6 +26,7 @@ export const SignupView = defineView('#signup-tpl', office => ({
     total() { return (this.chosen()?.feeToday ?? 0) + this.storageTotal(); },
     boatTypeName(b) { return this.options?.boatTypes.find(t => t.boatTypeId === Number(b.boatTypeId))?.name ?? 'boat'; },
     addBoat() { this.form.boats.push(blankBoat()); },
+    boatsAgreed() { return this.form.boats.every(b => b.parkAgreed); },
     removeBoat(i) { this.form.boats.splice(i, 1); },
 
     async load() {
@@ -35,6 +37,7 @@ export const SignupView = defineView('#signup-tpl', office => ({
     async submit() {
       this.error = '';
       if (!this.office && this.form.password !== this.confirm) { this.error = 'The two passwords do not match.'; return; }
+      if (!this.boatsAgreed()) { this.error = 'Please confirm the boat park manager has agreed to store each boat.'; return; }
       const f = this.form;
       this.busy = true;
       try {
