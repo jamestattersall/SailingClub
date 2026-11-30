@@ -1094,6 +1094,8 @@
 
       <h2 class="wide">{{ office ? 'Their boats' : 'Your boats' }}</h2>
       <p class="hint wide">Add any boats you will keep at the club. Each boat is charged its type's annual storage fee and needs its own insurance details.</p>
+      <p class="boat-park-note wide">Space in the boat park is limited, please check with the boat park manager before adding your boat.
+        <a href="mailto:boatpark@combssailingclub.co.uk">boatpark@combssailingclub.co.uk</a></p>
       <fieldset class="wide addr" v-for="(b, i) in form.boats" :key="i">
         <legend>Boat {{ i + 1 }}</legend>
         <div class="grid">
@@ -1109,6 +1111,8 @@
           <label>Insurer <input v-model="b.insurerName" maxlength="80"></label>
           <label>Policy number <input v-model="b.insurancePolicyNumber" maxlength="40"></label>
           <label>Insurance expires on <input type="date" v-model="b.insuranceExpiresOn"></label>
+          <label class="check wide"><input type="checkbox" v-model="b.parkAgreed">
+            I confirm that the boat park manager has agreed to store this boat</label>
         </div>
         <p class="actions"><button type="button" class="small" @click="removeBoat(i)">Remove this boat</button></p>
       </fieldset>
@@ -1135,7 +1139,8 @@
       </section>
 
       <p class="err wide" v-if="error">{{ error }}</p>
-      <div class="wide actions"><button class="primary" :disabled="busy">{{ office ? 'Sign up and email them' : 'Continue' }}</button></div>
+      <p class="hint wide" v-if="!boatsAgreed()">Tick the boat park box for each boat to continue.</p>
+      <div class="wide actions"><button class="primary" :disabled="busy || !boatsAgreed()">{{ office ? 'Sign up and email them' : 'Continue' }}</button></div>
     </form>
   </div>
 </template>
