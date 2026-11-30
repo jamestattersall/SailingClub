@@ -252,3 +252,5 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .tree-toggle-space{display:inline-block;width:1.6rem;margin-right:.3rem}
 /* Account: the boat park notice above My boats */
 .boat-park-note{margin:.25rem 0 .75rem;padding:.6rem .8rem;border-left:4px solid var(--tide);background:var(--sail)}
+/* Join form: the chosen membership type's explanation, under the dropdown */
+.type-explanation{margin:-.5rem 0 0;padding:.5rem .75rem;border-left:4px solid var(--mooring);background:var(--sail)}
