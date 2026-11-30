@@ -37,7 +37,8 @@ tr.click{cursor:pointer}tr.click:hover,tr.sel{background:#eaf1f6}
 .pennant.void,.pennant.resigned{background:var(--buoy)}
 .pennant.inprogress{background:var(--mooring)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;max-width:44rem}
-.grid label,.login label{display:grid;gap:.25rem;font-weight:700;font-size:.9rem}
+/* align-content:start keeps a field's name and box at the top when the field beside it is taller (e.g. has a hint), so boxes line up */
+.grid label,.login label{display:grid;gap:.25rem;align-content:start;font-weight:700;font-size:.9rem}
 .grid input,.grid select,.grid textarea,.login input{font-weight:400}
 .wide{grid-column:1/-1}.actions{display:flex;gap:.75rem}
 .err{color:var(--buoy);font-weight:700;margin:0}

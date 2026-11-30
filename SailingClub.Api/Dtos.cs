@@ -102,6 +102,24 @@ public class SeasonInput
 // ---- Boats and storage
 public record BoatTypeDto(int BoatTypeId, string Name, decimal AnnualStorageFee, bool IsActive);
 
+// ---- Membership types (Club office)
+/// <summary>A membership type as the Membership types screen shows it. Memberships: how many memberships (any season) use it.</summary>
+public record MembershipTypeDto(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge, bool IsHousehold,
+    bool IsActive, int Memberships, string? Description);
+
+public class MembershipTypeInput
+{
+    [Required(ErrorMessage = "Give the membership type a name."), StringLength(40, ErrorMessage = "Keep the name to 40 characters.")]
+    public string Name { get; set; } = "";
+    [Range(0, 100000, ErrorMessage = "The annual fee must be between £0 and £100,000.")] public decimal AnnualFee { get; set; }
+    [Range(0, 120, ErrorMessage = "Ages must be between 0 and 120.")] public byte? MinAge { get; set; }
+    [Range(0, 120, ErrorMessage = "Ages must be between 0 and 120.")] public byte? MaxAge { get; set; }
+    public bool IsHousehold { get; set; }
+    public bool IsActive { get; set; } = true;
+    /// <summary>Optional words on who it is for. Left empty, the wording is made from the ages and family setting.</summary>
+    [StringLength(300, ErrorMessage = "Keep the explanation to 300 characters.")] public string? Description { get; set; }
+}
+
 public class BoatTypeInput
 {
     [Required, StringLength(40)] public string Name { get; set; } = "";
@@ -138,8 +156,9 @@ public class StorageSpaceInput
 public record AllocationRequest(int StorageSpaceId, int BoatId, int SeasonId);
 
 // ---- Sign-up (public)
+/// <summary>A membership type offered on the join form. Description: the Club Office's own words on who it is for (optional).</summary>
 public record MembershipTypeOption(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge,
-    bool IsHousehold, decimal FeeToday, int DaysToGo);
+    bool IsHousehold, decimal FeeToday, int DaysToGo, string? Description = null);
 public record SignupOptions(bool Open, string? Message, string? SeasonName, DateOnly? SeasonEnds,
     List<MembershipTypeOption> MembershipTypes, List<BoatTypeDto> BoatTypes);
 
