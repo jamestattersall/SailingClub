@@ -64,6 +64,11 @@ public class MembershipType
     public byte? MaxAge { get; set; }
     public bool IsHousehold { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>
+    /// Optional words on who the type is for, set on the Membership types screen. Shown on the membership information page
+    /// (instead of the wording made from the ages and family setting) and as a tooltip on the join form's list of types.
+    /// </summary>
+    public string? Description { get; set; }
 }
 
 public class Season

@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129102413_AddJoinPage";
+    public override string LastMigrationId => "20261130095657_AddMembershipTypeDescription";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -899,6 +899,10 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal>("AnnualFee")
                     .HasPrecision(9, 2)
                     .HasColumnType("decimal(9,2)");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
 
                 b.Property<bool>("IsActive")
                     .HasColumnType("bit");

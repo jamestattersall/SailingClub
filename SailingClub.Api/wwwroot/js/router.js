@@ -15,6 +15,7 @@ import { InvoicesView } from './views/invoices.js';
 import { RenewalsView } from './views/renewals.js';
 import { DiscountsView } from './views/discounts.js';
 import { BoatTypesView } from './views/boatTypes.js';
+import { MembershipTypesView } from './views/membershipTypes.js';
 import { BoatsView } from './views/boats.js';
 import { StorageView } from './views/storage.js';
 import { EventsView } from './views/events.js';
@@ -61,6 +62,7 @@ const routes = [
   { path: '/invoices', component: InvoicesView, meta: { page: 'invoices', roles: money } },
   { path: '/renewals', component: RenewalsView, meta: { page: 'renewals', roles: money } },
   { path: '/discounts', component: DiscountsView, meta: { page: 'discounts', roles: money } },
+  { path: '/membership-types', component: MembershipTypesView, meta: { page: 'membershipTypes', roles: money } },
   { path: '/boat-types', component: BoatTypesView, meta: { page: 'boatTypes', roles: money } },
   { path: '/boats', component: BoatsView, meta: { page: 'boats', roles: office } },
   { path: '/storage', component: StorageView, meta: { page: 'storage', roles: office } },
