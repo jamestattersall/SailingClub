@@ -7,8 +7,10 @@ import { api, describeError } from '../api.js';
 export const JoinInfoView = defineView('#join-info-tpl', () => ({
     page: null, options: null, loading: true, error: '',
 
-    // Who a membership type is for, from its age limits and whether it covers a family.
+    // Who a membership type is for: the Club Office's explanation if it has one, otherwise wording made from its age limits
+    // and whether it covers a family.
     whoFor(t) {
+      if (t.description) return t.description;
       const ages = t.minAge && t.maxAge ? `Ages ${t.minAge} to ${t.maxAge}`
         : t.minAge ? `Ages ${t.minAge} and over`
         : t.maxAge ? `Ages ${t.maxAge} and under` : '';

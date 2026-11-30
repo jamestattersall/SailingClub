@@ -54,6 +54,7 @@
       <a v-if="can('Admin', 'Treasurer')" href="#/invoices" :class="{ on: page === 'invoices' }">Invoices</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/renewals" :class="{ on: page === 'renewals' }">Renewals</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/discounts" :class="{ on: page === 'discounts' }">Discounts</a>
+      <a v-if="can('Admin', 'Treasurer')" href="#/membership-types" :class="{ on: page === 'membershipTypes' }">Membership types</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/boat-types" :class="{ on: page === 'boatTypes' }">Boat types</a>
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/boats" :class="{ on: page === 'boats' }">Boats</a>
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/storage" :class="{ on: page === 'storage' }">Storage</a>
@@ -929,6 +930,50 @@
   </div>
 </template>
 
+<template id="membership-types-tpl">
+  <header class="bar">
+    <h1>Membership types</h1>
+    <button class="primary" @click="startNew()">Add membership type</button>
+  </header>
+  <p class="hint">The memberships offered on the join form and used by the renewal run. A changed fee applies to invoices raised from
+    then on; invoices already issued are not changed. A type that is no longer offered can't be deleted (memberships use it):
+    untick "Available" instead. A new name also shows on past seasons' memberships of that type.</p>
+  <p class="err" v-if="error && !editing">{{ error }}</p>
+  <table>
+    <thead><tr><th>Type</th><th>Who it is for</th><th class="num">Annual fee</th><th class="num">Memberships</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      <tr v-for="t in items" :key="t.membershipTypeId" :class="{ sel: editing && form.membershipTypeId === t.membershipTypeId }">
+        <td>{{ t.name }}</td><td>{{ whoFor(t) }}</td>
+        <td class="num">{{ money(t.annualFee) }}</td><td class="num">{{ t.memberships }}</td>
+        <td><span class="pennant" :class="t.isActive ? 'active' : 'lapsed'">{{ t.isActive ? 'Available' : 'Not offered' }}</span></td>
+        <td class="num"><button class="small" @click="edit(t)">Edit</button></td>
+      </tr>
+      <tr v-if="!items.length"><td colspan="6" class="empty">No membership types yet.</td></tr>
+    </tbody>
+  </table>
+  <form class="grid card section" v-if="editing" @submit.prevent="save()">
+    <h2 class="wide">{{ form.membershipTypeId ? 'Edit ' + form.name : 'New membership type' }}</h2>
+    <label>Name <input v-model="form.name" required maxlength="40"></label>
+    <label>Annual fee (£) <input type="number" step="0.01" min="0" max="100000" v-model.number="form.annualFee" required></label>
+    <label>Lowest age <input type="number" min="0" max="120" step="1" v-model="form.minAge" placeholder="No limit">
+      <span class="hint">Age on the day of joining, or on 1 February for renewals.</span></label>
+    <label>Highest age <input type="number" min="0" max="120" step="1" v-model="form.maxAge" placeholder="No limit"></label>
+    <label class="wide">Explanation (optional)
+      <textarea v-model="form.description" rows="2" maxlength="300" :placeholder="madeUpWording(form)"></textarea>
+      <span class="hint">Who it is for, in your own words. Shown on the membership information page and as a tooltip on the join
+        form's list of types. Left empty, the page shows the wording in grey above, made from the ages and family setting.</span></label>
+    <label class="check wide"><input type="checkbox" v-model="form.isHousehold" :disabled="form.memberships > 0"> Covers a family living at one address</label>
+    <p class="hint wide" v-if="form.memberships > 0">This can't be changed, because {{ form.memberships }} membership{{ form.memberships === 1 ? ' uses' : 's use' }}
+      this type. To change it, add a new membership type and untick "Available" on this one.</p>
+    <label class="check wide"><input type="checkbox" v-model="form.isActive"> Available: offered on the join form and used by the renewal run</label>
+    <p class="err wide" v-if="error">{{ error }}</p>
+    <div class="wide actions">
+      <button class="primary" :disabled="busy">Save membership type</button>
+      <button type="button" @click="editing = false">Cancel</button>
+    </div>
+  </form>
+</template>
+
 <template id="boat-types-tpl">
   <header class="bar">
     <h1>Boat types</h1>
@@ -1083,7 +1128,7 @@
       <label class="wide">Membership type
         <select v-model.number="form.membershipTypeId" required>
           <option value="">Choose...</option>
-          <option v-for="t in options.membershipTypes" :value="t.membershipTypeId">{{ t.name }}: {{ money(t.annualFee) }} a year</option>
+          <option v-for="t in options.membershipTypes" :value="t.membershipTypeId" :title="t.description || null">{{ t.name }}: {{ money(t.annualFee) }} a year</option>
         </select>
       </label>
       <p class="hint wide" v-if="chosen()">

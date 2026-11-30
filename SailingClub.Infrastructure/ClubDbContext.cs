@@ -62,6 +62,7 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
         b.Entity<Membership>().HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId)
             .OnDelete(DeleteBehavior.NoAction); // avoids multiple cascade paths via Member
         b.Entity<Season>().HasIndex(x => x.Name).IsUnique();
+        b.Entity<MembershipType>().Property(x => x.Description).HasMaxLength(300);
         b.Entity<Invoice>().Property(x => x.VoidReason).HasMaxLength(200);
         b.Entity<DiscountCategory>().Property(x => x.Name).HasMaxLength(60);
         b.Entity<Boat>(e =>

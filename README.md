@@ -116,6 +116,13 @@ A membership year (season) runs 1 February to 31 January, e.g. "2026/27". The Re
 31 January. Fresh databases are seeded with the year we are in; an existing database needs the current year added there (Renewals >
 New season), otherwise online sign-up reports that it is closed.
 
+**Membership types** (`#/membership-types`, Admin/Treasurer) sets each type's name, annual fee, optional lowest and highest age (on
+the day of joining, or on 1 February for renewals) and whether it covers a family at one address. A changed fee applies to invoices raised from
+then on. Types are never deleted, because memberships use them: untick **Available** to take one off the join form and out of the
+renewal run. Whether a type covers a family can't change once a membership uses it; add a new type instead. An optional
+explanation of who each type is for replaces the made-up wording on the membership information page and is the tooltip on
+the join form's list of types.
+
 ## Boats, insurance and storage fees
 Each boat has a **boat type** (Sailing dinghy, Paddleboard, Kayak, Canoe, Skull; edit on the Boat types screen, Admin/Treasurer) and its own
 insurance: insurer, policy number and expiry date. Each type has an **annual storage fee**. Every boat is charged its type's fee once per
