@@ -1131,6 +1131,8 @@
           <option v-for="t in options.membershipTypes" :value="t.membershipTypeId" :title="t.description || null">{{ t.name }}: {{ money(t.annualFee) }} a year</option>
         </select>
       </label>
+      <!-- The chosen type's explanation from the Membership types screen (the tooltips on the list don't show on every device). -->
+      <p class="type-explanation wide" v-if="chosen() && chosen().description">{{ chosen().description }}</p>
       <p class="hint wide" v-if="chosen()">
         <span v-if="chosen().isHousehold">You will be the lead member of the family and pay for it. The club adds the rest of your family.</span>
         <span v-if="chosen().minAge || chosen().maxAge"> A date of birth is needed ({{ chosen().minAge ? 'from ' + chosen().minAge : '' }} {{ chosen().maxAge ? 'up to ' + chosen().maxAge : '' }}).</span>
