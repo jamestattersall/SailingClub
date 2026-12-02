@@ -72,6 +72,11 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.Property(x => x.BoatClass).HasMaxLength(60);
             e.Property(x => x.InsurerName).HasMaxLength(80);
             e.Property(x => x.InsurancePolicyNumber).HasMaxLength(40);
+            e.Property(x => x.DeclineReason).HasMaxLength(300);
+            // Boats that existed before requests were introduced are all kept at the club.
+            // The sentinel is the same value, so a Stored boat is simply left to the default (and EF has no 0 to worry about).
+            e.Property(x => x.Status).HasDefaultValue(BoatStatus.Stored).HasSentinel(BoatStatus.Stored);
+            e.HasIndex(x => x.Status);
             e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerMemberId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.BoatType).WithMany().HasForeignKey(x => x.BoatTypeId).OnDelete(DeleteBehavior.Restrict);
         });

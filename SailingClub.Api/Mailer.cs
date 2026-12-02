@@ -15,6 +15,8 @@ public class EmailOptions
     public string FromName { get; set; } = "Combs Sailing Club";
     /// <summary>Public address of this site, e.g. https://www.combssailingclub.co.uk. Required outside Development.</summary>
     public string BaseUrl { get; set; } = "";
+    /// <summary>The boat park manager: told about requests for a space and about boats members remove.</summary>
+    public string BoatParkAddress { get; set; } = "boatpark@combssailingclub.co.uk";
 }
 
 /// <summary>
@@ -26,6 +28,8 @@ public class Mailer(IOptions<EmailOptions> options, IHostEnvironment env, ILogge
     private readonly EmailOptions o = options.Value;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(o.Host);
+
+    public string BoatParkAddress => o.BoatParkAddress;
 
     public string? BaseUrl(HttpRequest request)
     {

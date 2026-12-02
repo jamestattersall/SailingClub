@@ -3,6 +3,7 @@ import { api, upload, describeError } from '../api.js';
 import { toast } from '../store.js';
 import { loadSite } from '../siteMenu.js';
 import { fileSize } from './siteMenuAdmin.js';
+import { shrinkPicture } from '../shrinkPicture.js';
 
 // The Home page pictures screen (#/website/pictures): the carousel behind the public home page.
 export const CarouselAdminView = defineView('#pictures-tpl', () => ({
@@ -52,10 +53,10 @@ export const CarouselAdminView = defineView('#pictures-tpl', () => ({
     async uploadPicture() {
       if (!this.uploadFile) { this.uploadError = 'Choose a picture to upload.'; return; }
       this.busy = true; this.uploadError = '';
-      const data = new FormData();
-      data.append('file', this.uploadFile);
-      data.append('description', this.uploadDescription);
       try {
+        const data = new FormData();
+        data.append('file', await shrinkPicture(this.uploadFile));
+        data.append('description', this.uploadDescription);
         await upload('/carousel-images', data);
         toast('Picture added');
         this.uploadDescription = ''; this.uploadFile = null; this.uploadKey++;   // a new key gives a fresh, empty file input

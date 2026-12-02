@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using SailingClub.Infrastructure;
 namespace SailingClub.Api.Controllers;
 
 [ApiController, Route("api/auth")]
-public class AuthController(SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, IAntiforgery antiforgery) : ControllerBase
+public class AuthController(SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, IAntiforgery antiforgery, ClubDbContext db) : ControllerBase
 {
     public record LoginRequest(string Email, string Password, bool Remember);
     public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
@@ -83,5 +85,10 @@ public class AuthController(SignInManager<IdentityUser> signIn, UserManager<Iden
         return Ok(await Describe(user));
     }
 
-    private async Task<object> Describe(IdentityUser u) => new { email = u.Email, roles = await users.GetRolesAsync(u) };
+    // hasMember: false for a login made online whose membership application has not been sent yet (it goes to #/join).
+    private async Task<object> Describe(IdentityUser u) => new
+    {
+        email = u.Email, roles = await users.GetRolesAsync(u),
+        hasMember = await db.Members.AnyAsync(m => m.IdentityUserId == u.Id)
+    };
 }

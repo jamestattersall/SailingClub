@@ -24,12 +24,14 @@ public static class BoatCharges
     }
 
     /// <summary>
-    /// Adds the storage fee for one boat and season, unless it has no type, the type is free, or it was charged already.
+    /// Adds the storage fee for one boat and season, unless it is not kept at the club (a request still waiting, declined or
+    /// removed), has no type, the type is free, or it was charged already.
     /// With <paramref name="into"/> the line goes on that (new) invoice; otherwise on the payer's open invoice for the
     /// season, or a new invoice. Nothing is saved here. Returns true when a charge was added.
     /// </summary>
     public static async Task<bool> ChargeAsync(ClubDbContext db, Boat boat, Member owner, Season season, Invoice? into = null)
     {
+        if (boat.Status != BoatStatus.Stored) return false;
         if (boat.BoatTypeId is not int typeId) return false;
         var type = await db.BoatTypes.FindAsync(typeId);
         if (type is null || type.AnnualStorageFee <= 0) return false;

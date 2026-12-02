@@ -1,9 +1,11 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
-import { store, roleHas, homeFor } from './store.js';
+import { store, roleHas, homeFor, stillJoining } from './store.js';
 import { api } from './api.js';
 import { HomeView } from './views/home.js';
 import { LoginView } from './views/login.js';
 import { SignupView } from './views/signup.js';
+import { CreateAccountView } from './views/createAccount.js';
+import { JoinChoiceView } from './views/joinChoice.js';
 import { JoinInfoView } from './views/joinInfo.js';
 import { JoinPageAdminView } from './views/joinPageAdmin.js';
 import { VerifyView } from './views/verify.js';
@@ -18,6 +20,7 @@ import { BoatTypesView } from './views/boatTypes.js';
 import { MembershipTypesView } from './views/membershipTypes.js';
 import { BoatsView } from './views/boats.js';
 import { StorageView } from './views/storage.js';
+import { BoatRequestsView } from './views/boatRequests.js';
 import { EventsView } from './views/events.js';
 import { EventTypesView } from './views/eventTypes.js';
 import { SiteMenuAdminView } from './views/siteMenuAdmin.js';
@@ -27,6 +30,8 @@ import { MeView } from './views/me.js';
 import { MeInvoicesView } from './views/meInvoices.js';
 import { MeDutiesView } from './views/meDuties.js';
 import { MeFamilyView } from './views/meFamily.js';
+import { MeBoatsView } from './views/meBoats.js';
+import { BoatParkMapView } from './views/boatParkMap.js';
 
 const staff = ['Admin', 'Secretary'];
 const money = ['Admin', 'Treasurer'];
@@ -45,12 +50,21 @@ const routes = [
   { path: '/page/:id(\\d+)', component: HomeView, props: true, meta: { page: 'home', public: true } },
   { path: '/login', component: LoginView, meta: { page: 'login', public: true } },
   { path: '/verify', component: VerifyView, props: r => ({ token: String(r.query.token ?? '') }), meta: { page: 'verify', public: true } },
-  // The Join links open the membership information page; its Apply to join button opens the form.
+  // Joining online. The Join links open the membership information page; its Apply to join button opens the form that
+  // creates a login (#/signup/apply). After confirming their email the person chooses whether to ask for a boat space
+  // (#/join), then sends the membership application (#/join/apply; ?boats=1 adds the boat park request).
   { path: '/signup', component: JoinInfoView, meta: { page: 'signup', public: true } },   // signed-in admins can view it too
-  { path: '/signup/apply', component: SignupView, meta: { page: 'signup', public: true, guestOnly: true } },
+  { path: '/signup/apply', component: CreateAccountView, meta: { page: 'signup', public: true, guestOnly: true } },
+  { path: '/join', component: JoinChoiceView, meta: { page: 'signup', public: true, roles: member, joining: true } },
+  { path: '/join/apply', component: SignupView, props: r => ({ withBoats: r.query.boats === '1' }),
+    meta: { page: 'signup', public: true, roles: member, joining: true } },
   // From the "choose your password" email sent to family members given a login.
   { path: '/set-password', component: SetPasswordView, props: r => ({ email: String(r.query.email ?? ''), token: String(r.query.token ?? '') }),
     meta: { page: 'setPassword', public: true } },
+
+  // The boat park map on its own, in the club website layout (for a link on the website menus). Members only: it names boats
+  // and owners. #/me/boat-park is the same page inside My details or the club office.
+  { path: '/boat-park', component: BoatParkMapView, meta: { page: 'boatParkMap', public: true, roles: signedIn } },
 
   { path: '/members', component: MembersView, meta: { page: 'members', roles: staff } },
   // Adding a member is signing them up: the same form as the public one, without a password (they choose it from the email).
@@ -66,6 +80,8 @@ const routes = [
   { path: '/boat-types', component: BoatTypesView, meta: { page: 'boatTypes', roles: money } },
   { path: '/boats', component: BoatsView, meta: { page: 'boats', roles: office } },
   { path: '/storage', component: StorageView, meta: { page: 'storage', roles: office } },
+  // Requests for a space in the boat park. The boat park manager has an Admin login.
+  { path: '/boat-requests', component: BoatRequestsView, meta: { page: 'boatRequests', roles: staff } },
   { path: '/duties', component: EventsView, meta: { page: 'duties', roles: staff } },   // the events calendar (path kept for old bookmarks)
   { path: '/event-types', component: EventTypesView, meta: { page: 'eventTypes', roles: staff } },
   { path: '/website', component: SiteMenuAdminView, meta: { page: 'website', roles: admin } },
@@ -76,6 +92,9 @@ const routes = [
   // Staff open Account too (it says so if their login is not linked to a member record), inside the club office layout.
   { path: '/me', component: MyDetailsView, meta: { roles: signedIn }, children: [
     { path: '', component: MeView, meta: { page: 'me', roles: signedIn } },
+    { path: 'boats', component: MeBoatsView, meta: { page: 'meBoats', roles: member } },
+    // Every member can see who is kept where; staff open it from the office menu.
+    { path: 'boat-park', component: BoatParkMapView, meta: { page: 'boatParkMap', roles: signedIn } },
     { path: 'duties', component: MeDutiesView, meta: { page: 'meDuties', roles: member } },
     { path: 'invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: member } },
     { path: 'family', component: MeFamilyView, meta: { page: 'meFamily', roles: member } }
@@ -86,6 +105,7 @@ const routes = [
   { path: '/as/:id(\\d+)/me', component: MeView, meta: { page: 'me', roles: staff, acting: true } },
   { path: '/as/:id(\\d+)/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: admin, acting: true } },
   { path: '/as/:id(\\d+)/family', component: MeFamilyView, meta: { page: 'meFamily', roles: staff, acting: true } },
+  { path: '/as/:id(\\d+)/boats', component: MeBoatsView, meta: { page: 'meBoats', roles: staff, acting: true } },
   { path: '/as/:id(\\d+)/duties', component: MeDutiesView, meta: { page: 'meDuties', roles: staff, acting: true } },
 
   { path: '/:pathMatch(.*)*', component: NotFound, meta: { page: 'notfound' } }
@@ -108,5 +128,8 @@ router.beforeEach(to => {
     if (!roleHas(store.user, ...roles)) return home;
   }
   if (guestOnly && store.user) return home;   // already signed in
+  // A login that has not applied to join yet has no member pages; once it has applied, the joining pages are done with.
+  if (stillJoining(store.user) && to.path.startsWith('/me')) return '/join';
+  if (to.meta.joining && !stillJoining(store.user)) return '/home';
   setActing(to.meta.acting ? Number(to.params.id) : null);
 });

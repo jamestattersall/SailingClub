@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -13,12 +13,14 @@ using SailingClub.Infrastructure;
 namespace SailingClub.Api.Controllers;
 
 /// <summary>
-/// Public sign-up with email verification. Step 1 (POST): the form is checked and parked as a PendingSignup, and a
-/// link is emailed. Step 2 (POST verify): using the link creates, in one transaction, the login (email confirmed),
-/// the member (and a family for a family membership), address, boats, a Pending membership and the invoice, then
-/// signs the person in. The membership starts when the invoice is paid. Pro-rata is worked out on the day of verifying.
-/// Staff (Admin, Secretary) can fill in the same form for someone (POST office): it has no password, and the new member
-/// chooses one when they open the link. That is how members are added, so every member has a login.
+/// Creating a login with email verification. Step 1 (POST): the form is checked and parked as a PendingSignup, and a link
+/// is emailed. Step 2 (POST verify): using the link creates the login (email confirmed) and signs the person in.
+/// Joining online: the person creates a login only (name, email, password). Once signed in they fill in the membership
+/// application, and ask for boat spaces if they want them (JoinController).
+/// Staff (Admin, Secretary) sign someone up with the whole application (POST office): it has no password, and the new
+/// member chooses one when they open the link, which creates the login, member, Pending membership and invoice in one
+/// transaction. That is how members are added, so every member has a login. Boats are added afterwards on the Boats screen.
+/// A pending sign-up with a password is an online login; one without is a staff sign-up.
 /// [AllowAnonymous] is on each public action rather than the class, because on the class it would override the
 /// staff-only [Authorize] on Office.
 /// </summary>
@@ -30,24 +32,19 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
     private static readonly TimeSpan ResendGap = TimeSpan.FromMinutes(1);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
-
-    // Someone joining on 31 January belongs to the year that starts the next day; otherwise the year they are in.
-    private Task<Season?> SeasonAsync() => BoatCharges.SeasonOnAsync(db, Today.AddDays(1));
-
     [HttpGet("options"), AllowAnonymous]
     public async Task<SignupOptions> Options()
     {
-        var season = await SeasonAsync();
+        var today = Joining.Today;
+        var season = await Joining.SeasonAsync(db);
         var boatTypes = await db.BoatTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.Name)
             .Select(t => new BoatTypeDto(t.BoatTypeId, t.Name, t.AnnualStorageFee, t.IsActive)).ToListAsync();
-        if (season is null)
-            return new(false, "Online sign-up is not open at the moment. Please contact the club.", null, null, [], boatTypes);
+        if (season is null) return new(false, Joining.Closed, null, null, [], boatTypes);
 
         var types = await db.MembershipTypes.AsNoTracking().Where(t => t.IsActive).OrderByDescending(t => t.AnnualFee).ToListAsync();
         var options = types.Select(t =>
         {
-            var (days, amount) = PricingRules.JoiningCharge(t.AnnualFee, Today, season.EndsOn);
+            var (days, amount) = PricingRules.JoiningCharge(t.AnnualFee, today, season.EndsOn);
             return new MembershipTypeOption(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.IsHousehold, amount, days, t.Description);
         }).ToList();
         return new(true, null, season.Name, season.EndsOn, options, boatTypes);
@@ -55,30 +52,8 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
     private static string NewToken() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-    private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    /// <summary>Checks the form against the membership year, types and ages. Returns an error message, or null.</summary>
-    private async Task<(string? Error, int Status, Season? Season, MembershipType? Type)> CheckAsync(SignupInput input, DateOnly today)
-    {
-        var season = await SeasonAsync();
-        if (season is null) return ("Online sign-up is not open at the moment. Please contact the club.", 409, null, null);
-
-        var type = await db.MembershipTypes.FirstOrDefaultAsync(t => t.MembershipTypeId == input.MembershipTypeId && t.IsActive);
-        if (type is null) return ("Choose a membership type.", 400, null, null);
-        if (type.MinAge is not null || type.MaxAge is not null)
-        {
-            if (input.DateOfBirth is not { } dob) return ($"A date of birth is needed for {type.Name} membership.", 400, null, null);
-            var age = PricingRules.AgeOn(dob, today);
-            if ((type.MinAge is not null && age < type.MinAge) || (type.MaxAge is not null && age > type.MaxAge))
-                return ($"{type.Name} membership does not fit that date of birth. Choose another type.", 400, null, null);
-        }
-        if (input.DateOfBirth is { } d && (d > today || d < today.AddYears(-120))) return ("Check the date of birth.", 400, null, null);
-
-        var boatTypeIds = input.Boats.Select(b => b.BoatTypeId).Distinct().ToList();
-        var activeIds = await db.BoatTypes.Where(t => boatTypeIds.Contains(t.BoatTypeId) && t.IsActive).Select(t => t.BoatTypeId).ToListAsync();
-        if (boatTypeIds.Any(id => !activeIds.Contains(id))) return ("Choose a boat type for each boat.", 400, null, null);
-        return (null, 200, season, type);
-    }
+    private const string Taken = "That email address is already registered. Sign in, or contact the club if you cannot.";
 
     private async Task<bool> EmailTakenAsync(string email) =>
         await db.Members.AnyAsync(m => m.Email == email) || await users.FindByEmailAsync(email) is not null;
@@ -98,9 +73,9 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
             ? $"Hello {firstName},\n\nCombs Sailing Club has signed you up as a member. To finish joining, open this link and choose a password for signing in:\n\n{link}\n\n" +
               $"The link works for {(int)LinkLife.TotalHours} hours. Your membership invoice is created when you finish.\n\n" +
               "If you were not expecting this, you can ignore this message."
-            : $"Hello {firstName},\n\nThank you for joining Combs Sailing Club. Please confirm your email address by opening this link:\n\n{link}\n\n" +
-              $"The link works for {(int)LinkLife.TotalHours} hours. Your membership invoice is created when you confirm.\n\n" +
-              "If you did not ask to join, you can ignore this message.";
+            : $"Hello {firstName},\n\nThank you for creating a login with Combs Sailing Club. Please confirm your email address by opening this link:\n\n{link}\n\n" +
+              $"The link works for {(int)LinkLife.TotalHours} hours. You then fill in your membership application, and can ask for a space " +
+              "in the boat park.\n\nIf you did not ask for this, you can ignore this message.";
         var subject = pending.PasswordHash is null ? "Finish joining Combs Sailing Club" : "Confirm your email address - Combs Sailing Club";
         try { await mailer.SendAsync(pending.Email, subject, body); }
         catch (Exception ex)
@@ -124,46 +99,46 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         return problems.Count > 0 ? string.Join(" ", problems) : null;
     }
 
-    /// <summary>The public form: the person joining fills it in, password included.</summary>
+    /// <summary>Joining online, step 1: a login. The membership application follows once the email is confirmed.</summary>
     [HttpPost, AllowAnonymous, EnableRateLimiting("signup")]
-    public async Task<IActionResult> Register(SignupInput input)
+    public async Task<IActionResult> Register(AccountInput input)
     {
-        // Check the password now so the person finds out before waiting for an email.
-        var passwordProblem = await PasswordProblemAsync(input.Email.Trim(), input.Password);
-        if (passwordProblem is not null) return Problem(passwordProblem, statusCode: 400);
+        if (await Joining.SeasonAsync(db) is null) return Problem(Joining.Closed, statusCode: 409);
         var email = input.Email.Trim();
-        return await ParkAsync(input, users.PasswordHasher.HashPassword(new IdentityUser { UserName = email, Email = email }, input.Password!));
+        // Check the password now so the person finds out before waiting for an email.
+        var passwordProblem = await PasswordProblemAsync(email, input.Password);
+        if (passwordProblem is not null) return Problem(passwordProblem, statusCode: 400);
+        var passwordHash = users.PasswordHasher.HashPassword(new IdentityUser { UserName = email, Email = email }, input.Password!);
+        input.Password = null;   // never stored in the payload
+        input.Email = email;
+        return await ParkAsync(email, input.FirstName.Trim(), JsonSerializer.Serialize(input, Json), passwordHash);
     }
 
     /// <summary>
-    /// Staff sign someone up with the same form, without a password. The person is emailed a link; opening it, they choose
-    /// a password, and that creates their login, membership and invoice exactly as a public sign-up does.
+    /// Staff sign someone up with the whole application, without a password. The person is emailed a link; opening it, they
+    /// choose a password, and that creates their login, membership and invoice.
     /// </summary>
     [HttpPost("office"), Authorize(Roles = "Admin,Secretary")]
     public async Task<IActionResult> Office(SignupInput input)
     {
-        var result = await ParkAsync(input, passwordHash: null);
-        if (result is AcceptedResult) log.LogInformation("{User} signed up {Email} for membership", User.Identity?.Name, input.Email);
+        var (error, status, _, _) = await Joining.CheckAsync(db, input, Joining.Today);
+        if (error is not null) return Problem(error, statusCode: status);
+        var email = input.Email.Trim();
+        input.Email = email;
+        var result = await ParkAsync(email, input.FirstName.Trim(), JsonSerializer.Serialize(input, Json), passwordHash: null);
+        if (result is AcceptedResult) log.LogInformation("{User} signed up {Email} for membership", User.Identity?.Name, email);
         return result;
     }
 
-    /// <summary>Checks the form and parks it as a PendingSignup, then emails the link that completes it.</summary>
-    private async Task<IActionResult> ParkAsync(SignupInput input, string? passwordHash)
+    /// <summary>Parks a checked form as a PendingSignup, then emails the link that completes it.</summary>
+    private async Task<IActionResult> ParkAsync(string email, string firstName, string payloadJson, string? passwordHash)
     {
-        var today = Today;
-        var (error, status, _, _) = await CheckAsync(input, today);
-        if (error is not null) return Problem(error, statusCode: status);
-
-        var email = input.Email.Trim();
-        if (await EmailTakenAsync(email))
-            return Problem("That email address is already registered. Sign in, or contact the club if you cannot.", statusCode: 409);
+        if (await EmailTakenAsync(email)) return Problem(Taken, statusCode: 409);
 
         // Tidy away abandoned sign-ups, then park this one (replacing any earlier attempt with the same email).
         var cutoff = DateTime.UtcNow - PendingKeep;
         await db.PendingSignups.Where(p => p.CreatedAtUtc < cutoff).ExecuteDeleteAsync();
 
-        input.Password = null;   // never stored in the payload
-        input.Email = email;
         var pending = await db.PendingSignups.FirstOrDefaultAsync(p => p.Email == email);
         if (pending is null)
         {
@@ -171,10 +146,10 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
             db.PendingSignups.Add(pending);
         }
         pending.PasswordHash = passwordHash;
-        pending.PayloadJson = JsonSerializer.Serialize(input, Json);
+        pending.PayloadJson = payloadJson;
         pending.CreatedAtUtc = DateTime.UtcNow;
 
-        var failure = await SendLinkAsync(pending, input.FirstName.Trim());
+        var failure = await SendLinkAsync(pending, firstName);
         if (failure is not null) return Problem(failure, statusCode: 502);
         return Accepted(new SignupPending(email));
     }
@@ -186,7 +161,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         var email = req.Email.Trim();
         var pending = await db.PendingSignups.FirstOrDefaultAsync(p => p.Email == email);
         if (pending is null || DateTime.UtcNow - pending.LastSentAtUtc < ResendGap) return NoContent();
-        var input = JsonSerializer.Deserialize<SignupInput>(pending.PayloadJson, Json);
+        var input = JsonSerializer.Deserialize<AccountInput>(pending.PayloadJson, Json);
         pending.CreatedAtUtc = DateTime.UtcNow;   // a resend restarts the clock
         var failure = await SendLinkAsync(pending, input?.FirstName ?? "");
         if (failure is not null) return Problem(failure, statusCode: 502);
@@ -219,7 +194,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
     {
         var pending = await FindPendingAsync(req.Token);
         if (pending is null) return Problem(LinkGone, statusCode: 410);
-        var input = JsonSerializer.Deserialize<SignupInput>(pending.PayloadJson, Json);
+        var input = JsonSerializer.Deserialize<AccountInput>(pending.PayloadJson, Json);
         return new VerifyInfo(pending.Email, input?.FirstName ?? "", pending.PasswordHash is null);
     }
 
@@ -230,99 +205,75 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
     {
         var pending = await FindPendingAsync(req.Token);
         if (pending is null) return Problem(LinkGone, statusCode: 410);
-
-        var input = JsonSerializer.Deserialize<SignupInput>(pending.PayloadJson, Json)!;
         var email = pending.Email;
-
-        // Signed up by staff: the person chooses their password now.
-        var passwordHash = pending.PasswordHash;
-        if (passwordHash is null)
-        {
-            if (string.IsNullOrEmpty(req.Password)) return Problem("Choose a password.", statusCode: 400);
-            var passwordProblem = await PasswordProblemAsync(email, req.Password);
-            if (passwordProblem is not null) return Problem(passwordProblem, statusCode: 400);
-            passwordHash = users.PasswordHasher.HashPassword(new IdentityUser { UserName = email, Email = email }, req.Password);
-        }
-        var today = Today;
-        var (error, status, season, type) = await CheckAsync(input, today);
-        if (error is not null) return Problem(error, statusCode: status);
         if (await EmailTakenAsync(email))
         {
             db.PendingSignups.Remove(pending);
             await db.SaveChangesAsync();
-            return Problem("That email address is already registered. Sign in, or contact the club if you cannot.", statusCode: 409);
+            return Problem(Taken, statusCode: 409);
         }
+        return pending.PasswordHash is not null ? await CreateLoginAsync(pending) : await FinishOfficeSignupAsync(pending, req.Password);
+    }
+
+    /// <summary>Joining online: creates the login only, with the person's name kept on it for the membership application.</summary>
+    private async Task<IActionResult> CreateLoginAsync(PendingSignup pending)
+    {
+        var input = JsonSerializer.Deserialize<AccountInput>(pending.PayloadJson, Json)!;
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (user, error) = await NewUserAsync(pending.Email, pending.PasswordHash!);
+        if (error is not null) return error;
+        await users.AddClaimsAsync(user!, [new Claim(ClaimTypes.GivenName, input.FirstName.Trim()), new Claim(ClaimTypes.Surname, input.LastName.Trim())]);
+        db.PendingSignups.Remove(pending);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        await signIn.SignInAsync(user!, isPersistent: false);
+        return Ok(new SignupResult(pending.Email, ["Member"], false, null, null));
+    }
+
+    /// <summary>Signed up by staff: the person chooses their password now, and their member record, membership and invoice are created.</summary>
+    private async Task<IActionResult> FinishOfficeSignupAsync(PendingSignup pending, string? password)
+    {
+        var email = pending.Email;
+        if (string.IsNullOrEmpty(password)) return Problem("Choose a password.", statusCode: 400);
+        var passwordProblem = await PasswordProblemAsync(email, password);
+        if (passwordProblem is not null) return Problem(passwordProblem, statusCode: 400);
+        var passwordHash = users.PasswordHasher.HashPassword(new IdentityUser { UserName = email, Email = email }, password);
+
+        var input = JsonSerializer.Deserialize<SignupInput>(pending.PayloadJson, Json)!;
+        var today = Joining.Today;
+        var (checkError, status, season, type) = await Joining.CheckAsync(db, input, today);
+        if (checkError is not null) return Problem(checkError, statusCode: status);
 
         await using var tx = await db.Database.BeginTransactionAsync();
+        var (user, error) = await NewUserAsync(email, passwordHash);
+        if (error is not null) return error;
 
-        var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true, PasswordHash = passwordHash };
-        var created = await users.CreateAsync(user);
-        if (!created.Succeeded)
-        {
-            if (created.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail"))
-                return Problem("That email address is already registered. Sign in, or contact the club if you cannot.", statusCode: 409);
-            return Problem(string.Join(" ", created.Errors.Select(e => e.Description)), statusCode: 400);
-        }
-        await users.AddToRoleAsync(user, "Member");
-
-        var member = new Member
-        {
-            FirstName = input.FirstName.Trim(), LastName = input.LastName.Trim(), Email = email, Phone = Clean(input.Phone),
-            DateOfBirth = input.DateOfBirth, JoinedOn = today, Status = MemberStatus.Active, IdentityUserId = user.Id,
-            EmergencyContactName = Clean(input.EmergencyContactName), EmergencyContactPhone = Clean(input.EmergencyContactPhone),
-            Address = new Address
-            {
-                Line1 = input.AddressLine1.Trim(), Line2 = Clean(input.AddressLine2), City = input.City.Trim(),
-                Postcode = input.Postcode.Trim().ToUpperInvariant()
-            }
-        };
-        if (type!.IsHousehold)
-        {
-            // The person signing up leads the family and pays for it. Staff add the other family members later.
-            member.Household = new Household { Name = $"{member.LastName} family" };
-            member.IsBillingContact = true;
-        }
+        var member = Joining.NewMember(input, email, user!.Id, type!, today);
         db.Members.Add(member);
-
-        // The invoice: membership for the rest of this membership year, then each boat's storage fee.
-        var (days, fee) = PricingRules.JoiningCharge(type.AnnualFee, today, season!.EndsOn);
-        var inv = CultureInfo.InvariantCulture;
-        var description = days >= 365
-            ? $"{type.Name} membership {season.Name}"
-            : $"{type.Name} membership {season.Name}, joining {today.ToString("d MMM yyyy", inv)}: " +
-              $"£{type.AnnualFee.ToString("0.00", inv)} ÷ 365 × {days} days to {season.EndsOn.ToString("d MMM yyyy", inv)}";
-        var invoice = new Invoice
-        {
-            Member = member, SeasonId = season.SeasonId, IssuedOn = today, DueOn = today.AddDays(30),
-            Status = InvoiceStatus.Issued, Lines = [new InvoiceLine { Description = description, Amount = fee }]
-        };
-        db.Invoices.Add(invoice);
-
-        foreach (var b in input.Boats)
-        {
-            var boat = new Boat
-            {
-                Owner = member, Name = b.Name.Trim(), SailNumber = Clean(b.SailNumber), BoatClass = Clean(b.BoatClass),
-                BoatTypeId = b.BoatTypeId, InsurerName = Clean(b.InsurerName),
-                InsurancePolicyNumber = Clean(b.InsurancePolicyNumber), InsuranceExpiresOn = b.InsuranceExpiresOn
-            };
-            db.Boats.Add(boat);
-            await BoatCharges.ChargeAsync(db, boat, member, season, invoice);
-        }
-
-        var settled = invoice.Total <= 0;
-        if (settled) invoice.Status = InvoiceStatus.Paid;
-        db.Memberships.Add(new Membership
-        {
-            Member = member, SeasonId = season.SeasonId, MembershipTypeId = type.MembershipTypeId, Invoice = invoice,
-            Status = settled ? MembershipStatus.Active : MembershipStatus.Pending
-        });
+        var membership = new Membership { Member = member, SeasonId = season!.SeasonId, MembershipTypeId = type!.MembershipTypeId };
+        db.Memberships.Add(membership);
+        var invoice = await Joining.IssueAsync(db, member, membership, type, season, today);
 
         db.PendingSignups.Remove(pending);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
 
         await signIn.SignInAsync(user, isPersistent: false);
-        return Ok(new SignupResult(email, ["Member"], invoice.InvoiceId, invoice.Total));
+        return Ok(new SignupResult(email, ["Member"], true, invoice.InvoiceId, invoice.Total));
+    }
+
+    /// <summary>A confirmed login in the Member role. Returns the user, or the problem to answer with.</summary>
+    private async Task<(IdentityUser? User, IActionResult? Error)> NewUserAsync(string email, string passwordHash)
+    {
+        var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true, PasswordHash = passwordHash };
+        var created = await users.CreateAsync(user);
+        if (!created.Succeeded)
+        {
+            if (created.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail")) return (null, Problem(Taken, statusCode: 409));
+            return (null, Problem(string.Join(" ", created.Errors.Select(e => e.Description)), statusCode: 400));
+        }
+        await users.AddToRoleAsync(user, "Member");
+        return (user, null);
     }
 }
