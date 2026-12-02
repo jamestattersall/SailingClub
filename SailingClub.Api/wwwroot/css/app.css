@@ -252,5 +252,59 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .tree-toggle-space{display:inline-block;width:1.6rem;margin-right:.3rem}
 /* Account: the boat park notice above My boats */
 .boat-park-note{margin:.25rem 0 .75rem;padding:.6rem .8rem;border-left:4px solid var(--tide);background:var(--sail)}
+/* Home welcome and Account: invoices still to pay, beside the Pay now button */
+.owing{margin:.5rem 0}
+.owing .btn{margin-left:.75rem}
 /* Join form: the chosen membership type's explanation, under the dropdown */
 .type-explanation{margin:-.5rem 0 0;padding:.5rem .75rem;border-left:4px solid var(--mooring);background:var(--sail)}
+/* Boat park: a boat waiting for a space, one the boat park could not take, and a membership waiting for a space */
+.pennant.requested,.pennant.awaitingboatspace{background:var(--mooring)}
+.pennant.declined{background:var(--buoy)}
+a.pennant{text-decoration:none}
+/* Joining online: the two ways to join (#/join), and the step a form is on */
+.join-choices{display:grid;grid-template-columns:1fr 1fr;gap:1rem;max-width:44rem}
+.join-choice{display:grid;gap:.5rem;align-content:start;margin:0;color:var(--ink);text-decoration:none;border-left:4px solid var(--mooring)}
+.join-choice strong{color:var(--mooring);font-size:1.05rem}
+.join-choice:hover{border-color:var(--mooring)}
+@media(max-width:720px){.join-choices{grid-template-columns:1fr}}
+.steps{margin:0;font-weight:700;color:var(--muted)}
+
+/* Boat park map (#/me/boat-park): an SVG drawn from data/boat-park-map.json, at full size in a box that scrolls sideways */
+.park-map{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#eef3e8;margin:.5rem 0 1rem;-webkit-overflow-scrolling:touch}
+.park-map svg{display:block;font-family:inherit}
+.park-map.fit svg{width:100%;height:auto}
+.park-map .water{fill:#cfe3f1}
+.park-map .shore{fill:none;stroke:#4a78a8;stroke-width:2}
+.park-map .water-label{fill:#4a78a8;font-size:18px;font-style:italic}
+.park-map .road{fill:#c4c4c4}
+.park-map .building rect{fill:var(--mooring)}
+.park-map .building.container rect{fill:#d9a521}
+.park-map .building text{fill:#fff;font-size:13px;font-weight:600}
+.park-map .building.container text{fill:#1b2a35;font-size:11px}
+.park-map .zone rect{fill:#fff;stroke:var(--kelp);stroke-width:1.5;stroke-dasharray:5 3}
+.park-map .zone text{fill:var(--kelp);font-size:11px}
+.park-map .area-label rect{fill:#8cc63f}
+.park-map .area-label text{fill:#1b2a35;font-size:18px;font-weight:700}
+.park-map .caption{fill:var(--ink);font-size:12px;font-weight:600}
+.park-map .slot{cursor:pointer;outline:none}
+.park-map .slot rect{fill:#fff;stroke:var(--kelp);stroke-width:1.5}
+.park-map .slot text{fill:var(--ink)}
+.park-map .slot text.n{font-weight:700}
+.park-map .slot text.b{font-weight:600}
+.park-map .slot.taken rect{fill:#dcefd2}
+.park-map .slot.mine rect{fill:#fde49a;stroke:var(--tide);stroke-width:2.5}
+.park-map .slot.expired rect{stroke:var(--buoy);stroke-width:3}
+.park-map .slot.unset rect{fill:#eee;stroke:#999;stroke-dasharray:4 3}
+.park-map .slot.inactive rect{fill:#eee;stroke:#999}
+.park-map .slot.hit rect{fill:#ffd166;stroke:var(--buoy);stroke-width:3}
+.park-map .slot:hover rect,.park-map .slot:focus-visible rect{stroke:var(--mooring);stroke-width:3}
+.park-map .slot.sel rect{stroke:var(--mooring);stroke-width:4}
+.map-key{display:flex;flex-wrap:wrap;gap:.35rem 1rem;align-items:center;margin:.25rem 0}
+.map-key .swatch{display:inline-block;width:14px;height:14px;margin-right:.35rem;vertical-align:-2px;border:1.5px solid var(--kelp);background:#fff}
+.map-key .swatch.taken{background:#dcefd2}
+.map-key .swatch.mine{background:#fde49a;border-color:var(--tide)}
+.map-key .swatch.expired{border:3px solid var(--buoy)}
+.map-key .swatch.hit{background:#ffd166;border-color:var(--buoy)}
+.site-page .boat-park-page{padding:1rem 1.5rem 2rem;background:var(--paper)}
+@media (max-width:600px){.site-page .boat-park-page{padding:1rem}}
+.map-detail h2 small{font-weight:400;color:var(--muted)}

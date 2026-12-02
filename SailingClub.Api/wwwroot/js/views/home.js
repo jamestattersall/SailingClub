@@ -1,5 +1,6 @@
 import { defineView } from '../defineView.js';
-import { api } from '../api.js';
+import { api, describeError } from '../api.js';
+import { store, toast } from '../store.js';
 import { loadSite } from '../siteMenu.js';
 
 // The visitor's choice to show or hide the events and welcome panels, remembered in this browser only. Storage can be
@@ -30,6 +31,27 @@ export const HomeView = defineView('#home-tpl', id => ({
     welcome: null,
     personal() { return this.store.user && this.welcome ? this.welcome : null; },   // goes as soon as they sign out
     welcomeHidden() { return !this.pageId && !this.showWelcome && (!!this.site.home || !!this.personal()); },
+
+    // An applicant the boat park had no space for chooses: join without a space (the invoice is issued now), or cancel.
+    joinError: '', joinBusy: false,
+    async joinWithoutSpace() {
+      if (!confirm('Join the club without a boat space? Your membership invoice is issued now.')) return;
+      await this.joinAction('/join/without-boat-space', () => { toast('Your membership invoice is ready.'); location.hash = '#/me/invoices'; });
+    },
+    async cancelApplication() {
+      if (!confirm('Cancel your application to join? Your login stays, so you can apply again later.')) return;
+      await this.joinAction('/join/cancel', async () => {
+        store.user = { ...store.user, hasMember: false };
+        toast('Your application has been cancelled.');
+        this.welcome = await api('/me/welcome').catch(() => null);
+      });
+    },
+    async joinAction(path, then) {
+      this.joinBusy = true; this.joinError = '';
+      try { await api(path, { method: 'POST' }); await then(); }
+      catch (e) { this.joinError = describeError(e); }
+      finally { this.joinBusy = false; }
+    },
 
     async load() {
       this.restartTimer();

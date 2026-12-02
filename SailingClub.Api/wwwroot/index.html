@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Combs Sailing Club</title>
   <link rel="stylesheet" href="/css/app.css">
-  <link rel="icon" type="image/png" href="/img/logo.png">
+  <!-- Tab and home-screen icons: a tighter crop of the logo so it shows bigger in a browser tab (the page logos use logo.png).
+       Browsers that ignore these ask for /favicon.ico, which holds the same icon at 16, 32 and 48 px. -->
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/tab-icon-32.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <!-- Vue 3 and Vue Router, pinned. For offline use save these two files under /lib and point the paths there (see README). -->
   <script type="importmap">
   { "imports": {
@@ -58,12 +61,15 @@
       <a v-if="can('Admin', 'Treasurer')" href="#/boat-types" :class="{ on: page === 'boatTypes' }">Boat types</a>
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/boats" :class="{ on: page === 'boats' }">Boats</a>
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/storage" :class="{ on: page === 'storage' }">Storage</a>
+      <a href="#/me/boat-park" :class="{ on: page === 'boatParkMap' }">Boat park map</a>
+      <a v-if="can('Admin', 'Secretary')" href="#/boat-requests" :class="{ on: page === 'boatRequests' }">Boat park requests</a>
       <a v-if="can('Admin', 'Secretary')" href="#/duties" :class="{ on: page === 'duties' }">Events calendar</a>
       <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
       <a v-if="can('Admin')" href="#/website" :class="{ on: page === 'website' }">Website menus</a>
       <a v-if="can('Admin')" href="#/website/pictures" :class="{ on: page === 'pictures' }">Home page pictures</a>
       <a v-if="can('Admin')" href="#/website/join" :class="{ on: page === 'joinPage' }">Membership information</a>
       <a v-if="store.user" href="#/me" :class="{ on: page === 'me' }">My details</a>
+      <a v-if="can('Member')" href="#/me/boats" :class="{ on: page === 'meBoats' }">My boats</a>
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
       <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
       <a v-if="can('Member')" href="#/me/duties" :class="{ on: page === 'meDuties' }">My duties</a>
@@ -76,7 +82,8 @@
     <main>
       <div class="acting" v-if="store.actAs">
         <strong>Acting for {{ store.actAsName || 'member' }}</strong>
-        <a :href="'#/as/' + store.actAs + '/me'" :class="{ on: page === 'me' }">Member details and boats</a>
+        <a :href="'#/as/' + store.actAs + '/me'" :class="{ on: page === 'me' }">Member details</a>
+        <a :href="'#/as/' + store.actAs + '/boats'" :class="{ on: page === 'meBoats' }">Boats</a>
         <a :href="'#/as/' + store.actAs + '/family'" :class="{ on: page === 'meFamily' }">Family</a>
         <a v-if="can('Admin')" :href="'#/as/' + store.actAs + '/invoices'" :class="{ on: page === 'meInvoices' }">Invoices</a>
         <a :href="'#/as/' + store.actAs + '/duties'" :class="{ on: page === 'meDuties' }">Duties</a>
@@ -121,7 +128,7 @@
         <td>{{ m.email }}</td>
         <td>{{ [m.addressLine1, m.addressPostcode].filter(Boolean).join(', ') || '–' }}</td>
         <td>{{ m.membershipType ?? '–' }}</td>
-        <td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status }}</span></td>
+        <td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status === 'AwaitingBoatSpace' ? 'Waiting for a boat space' : m.status }}</span></td>
       </tr>
       <tr v-if="!loading && !items.length"><td colspan="5" class="empty">No members match. Try a different search or status.</td></tr>
     </tbody>
@@ -319,7 +326,7 @@
         <tr v-for="m in members" :key="m.memberId">
           <td><a :href="'#/as/' + m.memberId + '/me'">{{ m.name }}</a></td>
           <td>{{ m.membershipType ?? '–' }}</td>
-          <td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status }}</span></td>
+          <td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status === 'AwaitingBoatSpace' ? 'Waiting for a boat space' : m.status }}</span></td>
           <td>
             <strong v-if="m.isBillingContact">Lead member</strong>
             <button class="small" v-else @click="setLead(m.memberId)">Make lead member</button>
@@ -483,7 +490,9 @@
     <tbody>
       <tr v-for="b in items" :key="b.boatId">
         <td>{{ b.name }} <span class="hint">{{ b.sailNumber }} {{ b.boatClass }}</span></td>
-        <td>{{ b.boatTypeName }}<span class="pennant resigned" v-if="!b.boatTypeName">Set type</span></td>
+        <td>{{ b.boatTypeName }}<span class="pennant resigned" v-if="!b.boatTypeName">Set type</span>
+          <br v-if="b.status !== 'Stored'"><a class="pennant requested" v-if="b.status === 'Requested'" href="#/boat-requests">Waiting for a space</a>
+          <span class="pennant declined" v-if="b.status === 'Declined'">No space</span></td>
         <td>{{ b.ownerName }}</td>
         <td>{{ b.insurerName }} <span class="hint">{{ b.insurancePolicyNumber }}</span><br>
           <span v-if="b.insuranceExpiresOn">to {{ fmtDate(b.insuranceExpiresOn) }}</span>
@@ -545,6 +554,23 @@
   </div>
   <p class="empty" v-else>No seasons yet. Create a season on the Renewals screen first.</p>
   <p class="err" v-if="error">{{ error }}</p>
+  <p class="hint"><a href="#/me/boat-park">See the boat park map</a></p>
+  <!-- The spaces should be the ones on the boat park map (wwwroot/data/boat-park-map.json). -->
+  <section class="card section" v-if="mapDiffers()">
+    <h2>Match spaces to the map</h2>
+    <p>The storage spaces here are not the same as the boat park map.</p>
+    <ul>
+      <li v-if="mapCheck.missing.length">{{ mapCheck.missing.length }} space{{ mapCheck.missing.length === 1 ? ' is' : 's are' }} on the map
+        but not set up here: {{ mapCheck.missing.slice(0, 12).join(', ') }}{{ mapCheck.missing.length > 12 ? ' …' : '' }}</li>
+      <li v-if="mapCheck.extra.length">{{ mapCheck.extra.length }} space{{ mapCheck.extra.length === 1 ? ' is' : 's are' }} not on the map
+        and will be deleted: {{ mapCheck.extra.map(x => x.code + (x.allocations ? ' (' + x.allocations + ' allocation' + (x.allocations === 1 ? '' : 's') + ')' : '')).join(', ') }}</li>
+      <li v-if="mapCheck.changed">{{ mapCheck.changed }} space{{ mapCheck.changed === 1 ? ' has' : 's have' }} a different area, or {{ mapCheck.changed === 1 ? 'is' : 'are' }} not in use.</li>
+    </ul>
+    <p class="hint" v-if="lostBoats()">Deleting a space also deletes its allocations, past seasons included. The boats keep their storage
+      charge, so give them a space from the map afterwards.</p>
+    <p class="actions" v-if="can('Admin', 'Secretary')"><button class="primary" :disabled="busy" @click="matchMap()">Match spaces to the map</button></p>
+    <p class="hint" v-else>The Admin or Secretary can match them.</p>
+  </section>
   <table v-if="seasons.length">
     <thead><tr><th>Space</th><th>Area</th><th>Boat</th><th>Owner</th><th></th></tr></thead>
     <tbody>
@@ -580,6 +606,81 @@
       <div class="actions"><button class="primary" :disabled="busy">Add space</button></div>
     </form>
   </section>
+</template>
+
+<!-- The boat park map (#/me/boat-park, or #/boat-park on its own in the club website layout). The layout comes from /data/boat-park-map.json; each space shows the boat kept there. -->
+<template id="boat-park-map-tpl">
+<div class="boat-park-page">
+  <header class="bar"><h1>Boat park map</h1></header>
+  <p class="err" v-if="error">{{ error }}</p>
+  <div class="filters" v-if="plan">
+    <label class="inline" v-if="seasons.length > 1">Season
+      <select v-model.number="seasonId" @change="changeSeason()">
+        <option v-for="s in seasons" :key="s.seasonId" :value="s.seasonId">{{ s.name }}</option>
+      </select>
+    </label>
+    <input type="search" v-model="search" @input="findBoat()" placeholder="Find a boat, sail number, owner or space" aria-label="Find a boat">
+    <span class="hint" v-if="search.trim()">{{ hits().length === 1 ? '1 match' : hits().length + ' matches' }}</span>
+    <button type="button" @click="fit = !fit">{{ fit ? 'Zoom in' : 'See the whole park' }}</button>
+    <span class="hint">{{ taken() }} boats in {{ plan.slots.length }} spaces</span>
+  </div>
+  <p class="map-key" v-if="plan">
+    <span><i class="swatch free"></i>Free</span>
+    <span><i class="swatch taken"></i>Boat kept here</span>
+    <span v-if="hasMine()"><i class="swatch mine"></i>Your boat</span>
+    <span v-if="can('Admin', 'Secretary', 'Treasurer')"><i class="swatch expired"></i>Insurance expired</span>
+    <span v-if="search.trim()"><i class="swatch hit"></i>Matches your search</span>
+    <span class="hint">{{ fit ? 'Zoom in to read the names.' : 'Scroll sideways to see the whole park.' }} Select a space for its details.</span>
+  </p>
+  <div class="park-map" :class="{ fit }" v-if="plan">
+    <!-- .camel: the browser lowercases attribute names in index.html, and SVG ignores "viewbox" (it needs "viewBox"). -->
+    <svg :view-box.camel="'0 0 ' + plan.width + ' ' + plan.height" :width="fit ? null : plan.width" :height="fit ? null : plan.height"
+         role="img" aria-label="Map of the boat park, with the boat kept in each space">
+      <path class="water" :d="plan.water"></path>
+      <path class="shore" :d="plan.shore"></path>
+      <text class="water-label" :x="plan.waterLabel.x" :y="plan.waterLabel.y" text-anchor="middle">{{ plan.waterLabel.text }}</text>
+      <rect class="road" v-for="(r, i) in plan.roads" :key="'road' + i" :x="r.x" :y="r.y" :width="r.w" :height="r.h"></rect>
+      <g v-for="(b, i) in plan.buildings" :key="'b' + i" class="building" :class="b.kind" :transform="turn(b)">
+        <rect :x="b.x" :y="b.y" :width="b.w" :height="b.h"></rect>
+        <text :x="b.x + b.w / 2" :y="b.y + b.h / 2 - (b.lines.length - 1) * 7 + 4" text-anchor="middle">
+          <tspan v-for="(l, j) in b.lines" :key="j" :x="b.x + b.w / 2" :dy="j ? 14 : 0">{{ l }}</tspan>
+        </text>
+      </g>
+      <g v-for="(z, i) in plan.zones" :key="'z' + i" class="zone" :transform="turn(z)">
+        <rect :x="z.x" :y="z.y" :width="z.w" :height="z.h"></rect>
+        <text :x="z.x + z.w / 2" :y="z.y + z.h / 2 - (z.lines.length - 1) * 6 + 4" text-anchor="middle">
+          <tspan v-for="(l, j) in z.lines" :key="j" :x="z.x + z.w / 2" :dy="j ? 12 : 0">{{ l }}</tspan>
+        </text>
+      </g>
+      <g v-for="l in plan.labels" :key="'l' + l.text" class="area-label">
+        <rect :x="l.x" :y="l.y" width="28" height="28" rx="3"></rect>
+        <text :x="l.x + 14" :y="l.y + 20" text-anchor="middle">{{ l.text }}</text>
+      </g>
+      <text v-for="c in plan.captions" :key="c.text" class="caption" :x="c.x" :y="c.y" text-anchor="middle">{{ c.text }}</text>
+      <g v-for="s in plan.slots" :key="s.code" class="slot" :class="slotClass(s)" :transform="turn(s)"
+         tabindex="0" role="button" :aria-label="tip(s)" @click="choose(s)" @keydown.enter="choose(s)" @keydown.space.prevent="choose(s)">
+        <title>{{ tip(s) }}</title>
+        <rect :x="s.x" :y="s.y" :width="s.w" :height="s.h"></rect>
+        <text v-for="(t, j) in texts(s)" :key="j" :x="t.x" :y="t.y" :font-size="t.size" :class="t.cls" :text-anchor="t.anchor || null">{{ t.text }}</text>
+      </g>
+    </svg>
+  </div>
+  <section class="card section map-detail" v-if="chosen">
+    <h2>Space {{ chosen.code }} <small>{{ chosen.area }}</small></h2>
+    <template v-if="chosen.boatName">
+      <p><strong>{{ chosen.boatName }}</strong>{{ chosen.boatClass ? ', ' + chosen.boatClass : '' }}{{ chosen.sailNumber ? ', sail number ' + chosen.sailNumber : '' }}</p>
+      <p>Owner: {{ chosen.owner }}<span v-if="chosen.mine"> (your boat)</span></p>
+      <p v-if="chosen.insurance === 'Expired'"><span class="pennant resigned">Insurance expired</span></p>
+      <p v-else-if="chosen.insurance === 'ExpiresSoon'"><span class="pennant lapsed">Insurance expires within a month</span></p>
+    </template>
+    <p v-else-if="chosen.active === undefined">This space is on the map but is not set up as a storage space yet.
+      <span v-if="can('Admin', 'Secretary')">Use "Match spaces to the map" on the <a href="#/storage">Storage</a> screen.</span></p>
+    <p v-else>Free for {{ seasons.find(x => x.seasonId === seasonId)?.name ?? 'this season' }}.
+      <span v-if="can('Member') && !can('Admin', 'Secretary')">To ask for a space, go to <a href="#/me/boats">My boats</a>.</span>
+      <span v-if="can('Admin', 'Secretary')">Allocate it on <a href="#/boat-requests">Boat park requests</a> or <a href="#/storage">Storage</a>.</span></p>
+    <p><button type="button" class="small" @click="chosen = null">Close</button></p>
+  </section>
+</div>
 </template>
 
 <template id="events-tpl">
@@ -777,53 +878,14 @@
       <p class="hint" v-if="!store.actAs">To change your name, email or address, ask the membership secretary.</p>
     </section>
 
-    <section class="card" v-if="p.memberships.length">
+    <section class="card" v-if="p.memberships.length || p.unpaidInvoices">
       <h2>Memberships</h2>
-      <table class="slim">
-        <tr v-for="m in p.memberships"><td>{{ m.season }}</td><td>{{ m.type }}</td><td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status }}</span></td></tr>
+      <table class="slim" v-if="p.memberships.length">
+        <tr v-for="m in p.memberships"><td>{{ m.season }}</td><td>{{ m.type }}</td><td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status === 'AwaitingBoatSpace' ? 'Waiting for a boat space' : m.status }}</span></td></tr>
       </table>
-    </section>
-
-    <section class="card">
-      <h2>{{ store.actAs ? 'Boats' : 'My boats' }}</h2>
-      <p class="boat-park-note">Space in the boat park is limited, please check with the boat park manager before adding your boat.
-        <a href="mailto:boatpark@combssailingclub.co.uk">boatpark@combssailingclub.co.uk</a></p>
-      <table class="slim" v-if="p.boats.length">
-        <tr v-for="b in p.boats" :key="b.boatId">
-          <td>{{ b.name }} {{ b.sailNumber }}<br><span class="hint">{{ b.boatTypeName ?? 'No type set' }} {{ b.boatClass }}{{ b.storageFee != null ? ', storage ' + money(b.storageFee) + ' a year' : '' }}</span></td>
-          <td>{{ b.storageSpace ? 'Space ' + b.storageSpace : '' }}</td>
-          <td>{{ b.insurerName }} {{ b.insurancePolicyNumber }}<br>{{ b.insuranceExpiresOn ? 'Insured to ' + fmtDate(b.insuranceExpiresOn) : 'No insurance recorded' }}</td>
-          <td class="num"><button class="small" @click="editBoat(b)">Edit</button></td>
-        </tr>
-      </table>
-      <p class="hint" v-else>No boats yet.</p>
-      <p class="actions"><button class="small" @click="startAddBoat()">Add a boat</button></p>
-
-      <form class="grid" v-if="boat" @submit.prevent="saveBoat()">
-        <label class="wide">Boat name <input v-model="boat.name" required maxlength="80"></label>
-        <label>Boat type
-          <select v-model.number="boat.boatTypeId" :disabled="boat.typeLocked" required>
-            <option value="">Choose...</option>
-            <option v-for="t in boatTypes" :value="t.boatTypeId">{{ t.name }}: {{ money(t.annualStorageFee) }} a year</option>
-          </select>
-        </label>
-        <span class="hint" v-if="boat.typeLocked">To change the type, contact the club.</span>
-        <span class="hint" v-else-if="boatFee() != null">{{ money(boatFee()) }} storage a year is added to the invoice.</span>
-        <label>Sail number <input v-model="boat.sailNumber" maxlength="20"></label>
-        <label>Class <input v-model="boat.boatClass" maxlength="60"></label>
-        <label>Insurer <input v-model="boat.insurerName" maxlength="80"></label>
-        <label>Policy number <input v-model="boat.insurancePolicyNumber" maxlength="40"></label>
-        <label>Insurance expires on <input type="date" v-model="boat.insuranceExpiresOn"></label>
-        <!-- Only when adding a boat: editing one already stored (e.g. new insurance dates) needs no new agreement. -->
-        <label class="check wide" v-if="!boat.boatId"><input type="checkbox" v-model="boat.parkAgreed">
-          I confirm that the boat park manager has agreed to store this boat</label>
-        <p class="err wide" v-if="boatError">{{ boatError }}</p>
-        <div class="wide actions">
-          <button class="primary" :disabled="busy || (!boat.boatId && !boat.parkAgreed)"
-                  :title="!boat.boatId && !boat.parkAgreed ? 'Tick the box above to confirm the boat park manager has agreed' : null">Save boat</button>
-          <button type="button" @click="boat = null">Cancel</button>
-        </div>
-      </form>
+      <p class="owing" v-if="p.unpaidInvoices">{{ store.actAs ? 'This member has' : 'You have' }} {{ p.unpaidInvoices === 1 ? 'an invoice' : p.unpaidInvoices + ' invoices' }}
+        to pay: <strong>{{ money(p.amountOwed) }}</strong>.
+        <a class="btn primary" :href="store.actAs ? '#/as/' + store.actAs + '/invoices' : '#/me/invoices'">Pay now</a></p>
     </section>
 
     <form class="grid card" v-if="!store.actAs" @submit.prevent="save()">
@@ -1073,121 +1135,296 @@
             <tr v-for="b in options.boatTypes" :key="b.boatTypeId"><td>{{ b.name }}</td><td class="num">{{ money(b.annualStorageFee) }}</td></tr>
           </tbody>
         </table>
-        <p class="hint">Charged once a year for each boat you keep at the club. You can add your boats on the application form.</p>
+        <p class="hint">Charged once a year for each boat you keep at the club. Space in the boat park is limited: when you apply you can
+          ask the boat park manager for a space, and your invoice is issued once they have allocated one.</p>
       </section>
     </template>
 
     <div class="site-content join-text" v-if="page && page.text" v-html="renderText(page.text)"></div>
 
-    <p class="actions" v-if="options && options.open"><a class="btn primary" href="#/signup/apply">Apply to join</a></p>
+    <p class="actions" v-if="options && options.open">
+      <a class="btn primary" v-if="!store.user" href="#/signup/apply">Apply to join</a>
+      <a class="btn primary" v-else-if="store.user.hasMember === false" href="#/join">Continue your application</a>
+    </p>
   </div>
 </template>
 
+<!-- The membership application. #/join/apply: someone signed in with the login they created online (withBoats: the
+     boat park request is a second step). #/members/new (office): staff signing someone up; boats are added later. -->
 <template id="signup-tpl">
   <div class="signup">
-    <h1>{{ office ? 'Add a member' : 'Join the club' }}</h1>
-    <p class="hint" v-if="!office">Already a member? <a href="#/login">Sign in</a> &middot; <a href="#/signup">Membership types and fees</a></p>
-    <p class="hint" v-else>Sign the new member up with their details. They are emailed a link to choose their password; when they
+    <h1>{{ office ? 'Add a member' : withBoats ? 'Apply to join, with a boat space' : 'Apply to join' }}</h1>
+    <p class="hint" v-if="!office && !sent"><a href="#/signup">Membership types and fees</a> &middot;
+      <a href="#/join">{{ withBoats ? 'Join without a boat space instead' : 'Ask for a boat space instead' }}</a></p>
+    <p class="hint" v-if="office">Sign the new member up with their details. They are emailed a link to choose their password; when they
       open it, their login, membership and invoice are created, just as if they had joined online. To add someone to an existing
-      family, use that family's page instead.</p>
+      family, use that family's page instead. Add their boats afterwards on the Boats screen.</p>
     <p v-if="loading">Loading...</p>
     <p class="err" v-if="options && !options.open">{{ options.message }}</p>
     <p class="err" v-if="error && !options">{{ error }}</p>
 
     <div class="card" v-if="sentTo">
-      <h2>{{ office ? 'Email sent' : 'Check your email' }}</h2>
-      <p v-if="office">We have emailed <strong>{{ sentTo }}</strong> a link to choose their password and finish joining. Their login,
+      <h2>Email sent</h2>
+      <p>We have emailed <strong>{{ sentTo }}</strong> a link to choose their password and finish joining. Their login,
         membership and invoice are created when they open it, and they then appear in the members list.</p>
-      <p v-else>We have sent a confirmation link to <strong>{{ sentTo }}</strong>. Open it to finish joining. Your invoice is created when you confirm.</p>
-      <p class="hint">The link works for 48 hours. {{ office ? 'If it does not arrive, ask them to check their junk folder.' : 'Nothing in your inbox? Check your junk folder.' }}</p>
+      <p class="hint">The link works for 48 hours. If it does not arrive, ask them to check their junk folder.</p>
       <p class="ok" v-if="resent">Sent again.</p>
       <p class="err" v-if="error">{{ error }}</p>
       <div class="actions row-actions">
         <button type="button" :disabled="busy" @click="resend()">Send the email again</button>
-        <button type="button" class="primary" v-if="office" @click="another()">Add another member</button>
-        <a class="btn" v-if="office" href="#/members">Back to members</a>
+        <button type="button" class="primary" @click="another()">Add another member</button>
+        <a class="btn" href="#/members">Back to members</a>
       </div>
     </div>
 
-    <form class="grid" v-if="options && options.open && !sentTo" @submit.prevent="submit()">
-      <h2 class="wide">{{ office ? 'About the new member' : 'About you' }}</h2>
-      <label>First name <input v-model="form.firstName" required maxlength="80" autocomplete="given-name"></label>
-      <label>Last name <input v-model="form.lastName" required maxlength="80" autocomplete="family-name"></label>
-      <label>Email ({{ office ? 'their' : 'your' }} sign-in) <input type="email" v-model="form.email" required :autocomplete="office ? 'off' : 'username'"></label>
-      <label>Phone <input v-model="form.phone" required maxlength="30" autocomplete="tel"></label>
-      <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
-      <span></span>
-      <label class="wide">Address line 1 <input v-model="form.addressLine1" required maxlength="150" autocomplete="address-line1"></label>
-      <label class="wide">Address line 2 <input v-model="form.addressLine2" maxlength="150" autocomplete="address-line2"></label>
-      <label>Town or city <input v-model="form.city" required maxlength="80" autocomplete="address-level2"></label>
-      <label>Postcode <input v-model="form.postcode" required maxlength="12" autocomplete="postal-code"></label>
-      <label>Emergency contact <input v-model="form.emergencyContactName" maxlength="100"></label>
-      <label>Emergency phone <input v-model="form.emergencyContactPhone" maxlength="30"></label>
+    <div class="card" v-if="sent">
+      <h2>Application sent</h2>
+      <p>Thank you. We have sent your request for a boat space to the boat park manager. When they have allocated a space,
+        we will email you and your membership invoice will be ready to pay. Your membership starts when it is paid.</p>
+      <p>If the boat park has no space, we will email you too. You can then join without a boat space, or cancel your application.</p>
+      <p class="actions row-actions"><a class="btn primary" href="#/home">Go to the home page</a> <a class="btn" href="#/me/boats">My boats</a></p>
+    </div>
 
-      <h2 class="wide">Membership</h2>
-      <label class="wide">Membership type
-        <select v-model.number="form.membershipTypeId" required>
-          <option value="">Choose...</option>
-          <option v-for="t in options.membershipTypes" :value="t.membershipTypeId" :title="t.description || null">{{ t.name }}: {{ money(t.annualFee) }} a year</option>
-        </select>
-      </label>
-      <!-- The chosen type's explanation from the Membership types screen (the tooltips on the list don't show on every device). -->
-      <p class="type-explanation wide" v-if="chosen() && chosen().description">{{ chosen().description }}</p>
-      <p class="hint wide" v-if="chosen()">
-        <span v-if="chosen().isHousehold">You will be the lead member of the family and pay for it. The club adds the rest of your family.</span>
-        <span v-if="chosen().minAge || chosen().maxAge"> A date of birth is needed ({{ chosen().minAge ? 'from ' + chosen().minAge : '' }} {{ chosen().maxAge ? 'up to ' + chosen().maxAge : '' }}).</span>
-      </p>
-      <p class="hint wide">Membership runs to {{ fmtDate(options.seasonEnds) }}. For the rest of this year you pay the annual cost ÷ 365 × the days remaining.</p>
+    <form class="grid" v-if="options && options.open && !sentTo && !sent" @submit.prevent="submit()">
+      <p class="steps wide" v-if="withBoats">Step {{ step === 'details' ? 1 : 2 }} of 2:
+        {{ step === 'details' ? 'your membership application' : 'your boat park request' }}</p>
 
-      <h2 class="wide">{{ office ? 'Their boats' : 'Your boats' }}</h2>
-      <p class="hint wide">Add any boats you will keep at the club. Each boat is charged its type's annual storage fee and needs its own insurance details.</p>
-      <p class="boat-park-note wide">Space in the boat park is limited, please check with the boat park manager before adding your boat.
-        <a href="mailto:boatpark@combssailingclub.co.uk">boatpark@combssailingclub.co.uk</a></p>
-      <fieldset class="wide addr" v-for="(b, i) in form.boats" :key="i">
-        <legend>Boat {{ i + 1 }}</legend>
-        <div class="grid">
-          <label>Boat name <input v-model="b.name" required maxlength="80"></label>
-          <label>Type
-            <select v-model.number="b.boatTypeId" required>
-              <option value="">Choose...</option>
-              <option v-for="t in options.boatTypes" :value="t.boatTypeId">{{ t.name }}: {{ money(t.annualStorageFee) }} a year</option>
-            </select>
-          </label>
-          <label>Sail number <input v-model="b.sailNumber" maxlength="20"></label>
-          <label>Class <input v-model="b.boatClass" maxlength="60"></label>
-          <label>Insurer <input v-model="b.insurerName" maxlength="80"></label>
-          <label>Policy number <input v-model="b.insurancePolicyNumber" maxlength="40"></label>
-          <label>Insurance expires on <input type="date" v-model="b.insuranceExpiresOn"></label>
-          <label class="check wide"><input type="checkbox" v-model="b.parkAgreed">
-            I confirm that the boat park manager has agreed to store this boat</label>
-        </div>
-        <p class="actions"><button type="button" class="small" @click="removeBoat(i)">Remove this boat</button></p>
-      </fieldset>
-      <p class="wide actions"><button type="button" @click="addBoat()">Add a boat</button></p>
+      <template v-if="step === 'details'">
+        <h2 class="wide">{{ office ? 'About the new member' : 'About you' }}</h2>
+        <label>First name <input v-model="form.firstName" required maxlength="80" autocomplete="given-name"></label>
+        <label>Last name <input v-model="form.lastName" required maxlength="80" autocomplete="family-name"></label>
+        <label v-if="office">Email (their sign-in) <input type="email" v-model="form.email" required autocomplete="off"></label>
+        <p class="wide" v-else-if="me">Signing in as <strong>{{ me.email }}</strong></p>
+        <label>Phone <input v-model="form.phone" required maxlength="30" autocomplete="tel"></label>
+        <label>Date of birth <input type="date" v-model="form.dateOfBirth"></label>
+        <label class="wide">Address line 1 <input v-model="form.addressLine1" required maxlength="150" autocomplete="address-line1"></label>
+        <label class="wide">Address line 2 <input v-model="form.addressLine2" maxlength="150" autocomplete="address-line2"></label>
+        <label>Town or city <input v-model="form.city" required maxlength="80" autocomplete="address-level2"></label>
+        <label>Postcode <input v-model="form.postcode" required maxlength="12" autocomplete="postal-code"></label>
+        <label>Emergency contact <input v-model="form.emergencyContactName" maxlength="100"></label>
+        <label>Emergency phone <input v-model="form.emergencyContactPhone" maxlength="30"></label>
 
-      <template v-if="!office">
-        <h2 class="wide">Choose a password</h2>
-        <label>Password (at least 10 characters) <input type="password" v-model="form.password" required minlength="10" autocomplete="new-password"></label>
-        <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+        <h2 class="wide">Membership</h2>
+        <label class="wide">Membership type
+          <select v-model.number="form.membershipTypeId" required>
+            <option value="">Choose...</option>
+            <option v-for="t in options.membershipTypes" :value="t.membershipTypeId" :title="t.description || null">{{ t.name }}: {{ money(t.annualFee) }} a year</option>
+          </select>
+        </label>
+        <!-- The chosen type's explanation from the Membership types screen (the tooltips on the list don't show on every device). -->
+        <p class="type-explanation wide" v-if="chosen() && chosen().description">{{ chosen().description }}</p>
+        <p class="hint wide" v-if="chosen()">
+          <span v-if="chosen().isHousehold">You will be the lead member of the family and pay for it. The club adds the rest of your family.</span>
+          <span v-if="chosen().minAge || chosen().maxAge"> A date of birth is needed ({{ chosen().minAge ? 'from ' + chosen().minAge : '' }} {{ chosen().maxAge ? 'up to ' + chosen().maxAge : '' }}).</span>
+        </p>
+        <p class="hint wide">Membership runs to {{ fmtDate(options.seasonEnds) }}. For the rest of this year you pay the annual cost ÷ 365 × the days remaining.</p>
       </template>
 
-      <section class="card wide" v-if="chosen()">
+      <template v-if="step === 'boats'">
+        <h2 class="wide">Your boat park request</h2>
+        <p class="boat-park-note wide">Space in the boat park is limited. The boat park manager is emailed your request and allocates a
+          space if there is one. Nothing is charged until they do. Each boat needs its own insurance details.</p>
+        <fieldset class="wide addr" v-for="(b, i) in form.boats" :key="i">
+          <legend>Boat {{ i + 1 }}</legend>
+          <div class="grid">
+            <boat-fields :boat="b" :boat-types="options.boatTypes"></boat-fields>
+          </div>
+          <p class="actions" v-if="form.boats.length > 1"><button type="button" class="small" @click="removeBoat(i)">Remove this boat</button></p>
+        </fieldset>
+        <p class="wide actions"><button type="button" @click="addBoat()">Add another boat</button></p>
+      </template>
+
+      <section class="card wide" v-if="chosen() && (step === 'boats' || !withBoats)">
         <h2>{{ office ? 'Their invoice' : 'Your invoice' }}</h2>
         <table class="slim">
           <tr>
             <td>{{ chosen().name }} membership<span v-if="chosen().daysToGo < 365" class="hint"><br>{{ money(chosen().annualFee) }} ÷ 365 × {{ chosen().daysToGo }} days to {{ fmtDate(options.seasonEnds) }}</span></td>
             <td class="num">{{ money(chosen().feeToday) }}</td>
           </tr>
-          <tr v-for="(b, i) in form.boats.filter(x => x.boatTypeId)" :key="i"><td>Boat storage: {{ b.name || 'your boat' }} ({{ boatTypeName(b) }})</td><td class="num">{{ money(boatFee(b)) }}</td></tr>
+          <tr v-for="(b, i) in form.boats.filter(x => x.boatTypeId)" :key="i"><td>Boat storage: {{ b.name || 'your boat' }} ({{ boatTypeName(b) }}), if a space is allocated</td><td class="num">{{ money(boatFee(b)) }}</td></tr>
           <tr class="total"><td>Total</td><td class="num">{{ money(total()) }}</td></tr>
         </table>
         <p class="hint" v-if="office">Worked out on the day they finish joining. Their membership starts when the invoice is paid.</p>
-        <p class="hint" v-else>Your membership starts when this invoice is paid. You will see it as soon as you join.</p>
+        <p class="hint" v-else-if="withBoats">Your invoice is issued when the boat park manager has allocated a space, and the membership
+          is worked out on that day. Your membership starts when it is paid.</p>
+        <p class="hint" v-else>Your invoice is issued as soon as you apply. Your membership starts when it is paid.</p>
       </section>
 
       <p class="err wide" v-if="error">{{ error }}</p>
-      <p class="hint wide" v-if="!boatsAgreed()">Tick the boat park box for each boat to continue.</p>
-      <div class="wide actions"><button class="primary" :disabled="busy || !boatsAgreed()">{{ office ? 'Sign up and email them' : 'Continue' }}</button></div>
+      <div class="wide actions">
+        <button type="button" v-if="withBoats && step === 'boats'" @click="back()">Back</button>
+        <button class="primary" :disabled="busy">{{ office ? 'Sign up and email them'
+          : withBoats && step === 'details' ? 'Next: your boat'
+          : withBoats ? 'Send my application and boat request' : 'Join and get my invoice' }}</button>
+      </div>
+    </form>
+  </div>
+</template>
+
+<!-- Joining online, step 1: creating a login (#/signup/apply). -->
+<template id="create-account-tpl">
+  <div class="signup">
+    <h1>Join the club</h1>
+    <p class="hint">Already a member? <a href="#/login">Sign in</a> &middot; <a href="#/signup">Membership types and fees</a></p>
+
+    <div class="card" v-if="sentTo">
+      <h2>Check your email</h2>
+      <p>We have sent a confirmation link to <strong>{{ sentTo }}</strong>. Open it to confirm your email address. You will then be
+        signed in, and can fill in your membership application and ask for a space in the boat park.</p>
+      <p class="hint">The link works for 48 hours. Nothing in your inbox? Check your junk folder.</p>
+      <p class="ok" v-if="resent">Sent again.</p>
+      <p class="err" v-if="error">{{ error }}</p>
+      <div class="actions row-actions"><button type="button" :disabled="busy" @click="resend()">Send the email again</button></div>
+    </div>
+
+    <form class="grid" v-else @submit.prevent="submit()">
+      <p class="steps wide">First, create your login. After you confirm your email address you fill in your membership application.</p>
+      <label>First name <input v-model="form.firstName" required maxlength="80" autocomplete="given-name"></label>
+      <label>Last name <input v-model="form.lastName" required maxlength="80" autocomplete="family-name"></label>
+      <label class="wide">Email (your sign-in) <input type="email" v-model="form.email" required maxlength="256" autocomplete="username"></label>
+      <label>Password (at least 10 characters) <input type="password" v-model="form.password" required minlength="10" autocomplete="new-password"></label>
+      <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+      <p class="hint wide">Use upper and lower case letters, a number and a symbol.</p>
+      <p class="err wide" v-if="error">{{ error }}</p>
+      <div class="wide actions"><button class="primary" :disabled="busy">Create my login</button></div>
+    </form>
+  </div>
+</template>
+
+<!-- Joining online, step 2 (#/join): with a confirmed login, choose whether to ask for a boat space before joining. -->
+<template id="join-choice-tpl">
+  <div class="signup">
+    <h1>{{ status && status.firstName ? 'Welcome ' + status.firstName : 'Join the club' }}</h1>
+    <p class="err" v-if="error">{{ error }}</p>
+    <p>Your login is ready. How would you like to join?</p>
+    <div class="join-choices">
+      <a class="join-choice card" href="#/join/apply?boats=1">
+        <strong>Request a space to store my paddlecraft or sailing dinghy at the club before joining</strong>
+        <span>Fill in your membership application and your boat details. The boat park manager allocates a space, then your
+          invoice for membership and storage is issued.</span>
+      </a>
+      <a class="join-choice card" href="#/join/apply">
+        <strong>Join the club now, and maybe request a space for my paddlecraft or dinghy later</strong>
+        <span>Fill in your membership application and your invoice is issued straight away. You can ask for a boat space at any
+          time from My boats.</span>
+      </a>
+    </div>
+  </div>
+</template>
+
+<!-- A boat's details and insurance, inside a form's .grid (the boat-fields component, see main.js). -->
+<template id="boat-fields-tpl">
+  <label class="wide">Boat name <input v-model="boat.name" required maxlength="80"></label>
+  <label v-if="typeLocked">Boat type <input :value="typeName" disabled></label>
+  <label v-else>Boat type
+    <select v-model.number="boat.boatTypeId" required>
+      <option value="">Choose...</option>
+      <option v-for="t in boatTypes" :value="t.boatTypeId">{{ t.name }}: {{ money(t.annualStorageFee) }} a year</option>
+    </select>
+  </label>
+  <label>Class <input v-model="boat.boatClass" maxlength="60" placeholder="For example Laser, Topper, sit-on-top kayak"></label>
+  <label>Sail number <input v-model="boat.sailNumber" maxlength="20"></label>
+  <span></span>
+  <label>Insurer <input v-model="boat.insurerName" maxlength="80"></label>
+  <label>Policy number <input v-model="boat.insurancePolicyNumber" maxlength="40"></label>
+  <label>Insurance expires on <input type="date" v-model="boat.insuranceExpiresOn"></label>
+</template>
+
+<!-- My boats (#/me/boats; #/as/{id}/boats for staff acting for a member). -->
+<template id="me-boats-tpl">
+  <header class="bar"><h1>{{ store.actAs ? 'Boats' : 'My boats' }}</h1></header>
+  <p class="err" v-if="error">{{ error }}</p>
+  <div v-if="data">
+    <p class="boat-park-note" v-if="data.applying">Your application to join is waiting for the boat park manager. Your membership
+      invoice is issued once they have decided on your boats.</p>
+    <section class="card">
+      <table class="slim" v-if="data.boats.length">
+        <thead><tr><th>Boat</th><th>Space</th><th>Insurance</th><th></th></tr></thead>
+        <tbody>
+          <tr v-for="b in data.boats" :key="b.boatId">
+            <td><strong>{{ b.name }}</strong> {{ b.sailNumber }}<br><span class="hint">{{ b.boatTypeName ?? 'No type set' }} {{ b.boatClass }}{{ b.storageFee != null ? ', storage ' + money(b.storageFee) + ' a year' : '' }}</span></td>
+            <td>
+              <span class="pennant requested" v-if="b.status === 'Requested'">Waiting for a space</span>
+              <span class="pennant declined" v-else-if="b.status === 'Declined'">No space</span>
+              <span v-else>{{ where(b) }}</span>
+              <br v-if="b.requestedOn && b.status === 'Requested'"><span class="hint" v-if="b.requestedOn && b.status === 'Requested'">Asked on {{ fmtDate(b.requestedOn) }}</span>
+              <br v-if="b.declineReason && b.status === 'Declined'"><span class="hint" v-if="b.declineReason && b.status === 'Declined'">{{ b.declineReason }}</span>
+            </td>
+            <td>{{ b.insurerName }} {{ b.insurancePolicyNumber }}<br>{{ b.insuranceExpiresOn ? 'Insured to ' + fmtDate(b.insuranceExpiresOn) : 'No insurance recorded' }}</td>
+            <td class="num"><div class="row-actions">
+              <button class="small" v-if="b.status !== 'Declined'" @click="edit(b)">Edit</button>
+              <button class="small" :disabled="busy" @click="remove(b)">{{ b.status === 'Stored' ? 'Remove' : b.status === 'Requested' ? 'Withdraw' : 'Clear' }}</button>
+            </div></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="hint" v-else>No boats yet.</p>
+      <p class="hint" v-if="data.boats.some(b => b.status === 'Stored')">Removing a boat releases its space for someone else. There is no
+        refund for the rest of the year, and it is not charged when you renew.</p>
+      <p class="actions" v-if="!editing"><button class="primary" @click="startRequest()">Request a space for a boat</button></p>
+    </section>
+
+    <form class="grid card" v-if="editing" @submit.prevent="save()">
+      <h2 class="wide">{{ editing.boatId ? 'Edit ' + editing.name : 'Request a space in the boat park' }}</h2>
+      <p class="boat-park-note wide" v-if="!editing.boatId">Space in the boat park is limited. The boat park manager is emailed your request
+        and allocates a space if there is one. The storage fee{{ fee() != null ? ' of ' + money(fee()) + ' a year' : '' }} is charged only once they do.</p>
+      <p class="hint wide" v-if="editing.typeLocked">To change the boat type, contact the boat park manager.</p>
+      <boat-fields :boat="editing" :boat-types="data.boatTypes" :type-locked="editing.typeLocked" :type-name="editing.typeName"></boat-fields>
+      <p class="err wide" v-if="formError">{{ formError }}</p>
+      <div class="wide actions">
+        <button class="primary" :disabled="busy">{{ editing.boatId ? 'Save boat' : 'Send request' }}</button>
+        <button type="button" @click="editing = null">Cancel</button>
+      </div>
+    </form>
+  </div>
+</template>
+
+<!-- Boat park requests (#/boat-requests): Admin (the boat park manager) and Secretary. -->
+<template id="boat-requests-tpl">
+  <header class="bar"><h1>Boat park requests <small v-if="data">{{ data.requests.length }}</small></h1></header>
+  <p class="err" v-if="error">{{ error }}</p>
+  <div v-if="data">
+    <p class="hint" v-if="data.seasonName">Spaces are allocated for {{ data.seasonName }}: {{ data.freeSpaces.length }} free.
+      Allocating a space charges the boat's storage fee. For someone joining, it issues their membership invoice. The owner is emailed either way.</p>
+    <p class="err" v-else>There is no membership season for tomorrow, so spaces cannot be allocated. Create it on the Renewals screen.</p>
+    <table v-if="data.requests.length">
+      <thead><tr><th>Boat</th><th>Owner</th><th>Insurance</th><th>Asked</th><th>Space</th></tr></thead>
+      <tbody>
+        <tr v-for="r in data.requests" :key="r.boatId">
+          <td><strong>{{ r.name }}</strong> {{ r.sailNumber }}<br><span class="hint">{{ r.boatTypeName }} {{ r.boatClass }}{{ r.storageFee != null ? ', ' + money(r.storageFee) + ' a year' : '' }}</span></td>
+          <td>{{ r.ownerName }}<br><span class="hint">{{ r.ownerEmail }} {{ r.ownerPhone }}</span>
+            <br><span class="pennant awaitingboatspace" v-if="r.joiningAs">Joining: {{ r.joiningAs }}</span>
+            <a v-else-if="can('Admin', 'Secretary')" class="hint" :href="'#/as/' + r.ownerMemberId + '/boats'">Member's boats</a></td>
+          <td>{{ r.insurerName }} <span class="hint">{{ r.insurancePolicyNumber }}</span><br>
+            <span v-if="r.insuranceExpiresOn">to {{ fmtDate(r.insuranceExpiresOn) }}</span><span class="pennant resigned" v-else>No insurance</span></td>
+          <td>{{ r.requestedOn ? fmtDate(r.requestedOn) : '' }}</td>
+          <td>
+            <div class="row-actions">
+              <select v-model="chosen[r.boatId]" :aria-label="'Space for ' + r.name">
+                <option :value="undefined">Choose a space...</option>
+                <option v-for="s in data.freeSpaces" :value="s.storageSpaceId">{{ spaceLabel(s) }}</option>
+              </select>
+              <button class="small primary" :disabled="busy || !data.seasonId" @click="allocate(r)">Allocate</button>
+              <button class="small" :disabled="busy" @click="startDecline(r)">No space</button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="empty" v-else>No requests are waiting.</p>
+    <p class="hint" v-if="data.requests.length && !data.freeSpaces.length">No spaces are free. Add spaces on the <a href="#/storage">Storage</a> screen,
+      or tell the owner there is no space.</p>
+
+    <form class="grid card section" v-if="declining" @submit.prevent="decline()">
+      <h2 class="wide">No space for {{ declining.name }}</h2>
+      <p class="wide">{{ declining.ownerName }} is emailed to say there is no space.
+        <span v-if="declining.joiningAs">As they are joining, they can then join without a boat space or cancel their application.</span></p>
+      <label class="wide">Reason or note for the owner (optional)
+        <textarea v-model="reason" rows="2" maxlength="300" placeholder="For example: the dinghy park is full; we have added you to the waiting list"></textarea></label>
+      <div class="wide actions">
+        <button class="primary" :disabled="busy">Tell them there is no space</button>
+        <button type="button" @click="declining = null">Cancel</button>
+      </div>
     </form>
   </div>
 </template>
@@ -1409,7 +1646,8 @@
       placeholder="What the picture shows, e.g. Dinghies racing on the reservoir">
       <span class="hint">Read out by screen readers for people who cannot see the picture.</span></label>
     <label class="wide">Picture <input type="file" :key="uploadKey" @change="pickFile($event)" accept=".jpg,.jpeg,.png,.webp">
-      <span class="hint">JPG, PNG or WebP, up to 8 MB. It goes at the end; move it up to show it sooner.</span></label>
+      <span class="hint">JPG, PNG or WebP. Large photos are made smaller (2000 pixels on the longest side) as they upload.
+        It goes at the end; move it up to show it sooner.</span></label>
     <p class="err wide" v-if="uploadError">{{ uploadError }}</p>
     <div class="wide actions"><button class="primary" :disabled="busy">Upload picture</button></div>
   </form>
@@ -1438,7 +1676,8 @@
           placeholder="What the picture shows, e.g. Dinghies racing on the reservoir">
           <span class="hint">Read out by screen readers for people who cannot see the picture.</span></label>
         <label class="wide">Picture <input type="file" :key="uploadKey" @change="pickFile($event)" accept=".jpg,.jpeg,.png,.webp">
-          <span class="hint">JPG, PNG or WebP, up to 8 MB. Wide (landscape) pictures work best.</span></label>
+          <span class="hint">JPG, PNG or WebP. Large photos are made smaller (2000 pixels on the longest side) as they upload.
+            Wide (landscape) pictures work best.</span></label>
         <p class="err wide" v-if="uploadError">{{ uploadError }}</p>
         <div class="wide actions"><button class="primary" :disabled="busy">Upload picture</button></div>
       </form>
@@ -1533,16 +1772,36 @@
         <h1>Welcome {{ welcome.firstName }} {{ welcome.lastName }}</h1>
         <template v-if="welcome.standing === 'Active'">
           <p>Your <strong>{{ welcome.membershipType }}</strong> membership is active, and your renewal date is <strong>{{ fmtDate(welcome.endsOn) }}</strong>.</p>
-          <p v-if="welcome.renewalAwaitingPayment">Your renewal for next season is waiting for payment.
-            <a v-if="welcome.isLeadMember" href="#/me/invoices">View my invoices</a></p>
+          <p v-if="welcome.renewalAwaitingPayment">Your renewal for next season is waiting for payment.</p>
         </template>
         <template v-else-if="welcome.standing === 'AwaitingPayment'">
           <p>Your <strong>{{ welcome.membershipType }}</strong> membership for {{ welcome.season }} is waiting for payment.
             It becomes active as soon as {{ welcome.isLeadMember ? 'your' : "your family's" }} invoice is paid.</p>
-          <p v-if="welcome.isLeadMember"><a href="#/me/invoices">View my invoices</a></p>
+        </template>
+        <template v-else-if="welcome.standing === 'NotJoined'">
+          <p>Your login is ready. The next step is your membership application, and you can ask for a space in the boat park at the same time.</p>
+          <p><a class="btn primary" href="#/join">Continue joining</a></p>
+        </template>
+        <template v-else-if="welcome.standing === 'AwaitingBoatSpace'">
+          <p>Thank you for applying for <strong>{{ welcome.membershipType }}</strong> membership. Your request for a boat space is with the
+            boat park manager. When they have allocated a space we will email you, and your membership invoice will be ready to pay.</p>
+        </template>
+        <template v-else-if="welcome.standing === 'BoatSpaceDeclined'">
+          <p>Sorry, the boat park does not have a space for your boat at the moment.</p>
+          <p v-for="b in welcome.boats.filter(x => x.status === 'Declined' && x.declineReason)" :key="b.boatId" class="boat-park-note">
+            {{ b.name }}: {{ b.declineReason }}</p>
+          <p>You can still join as a <strong>{{ welcome.membershipType }}</strong> member without a boat space, and ask for one later from
+            My boats. Or you can cancel your application.</p>
+          <p class="err" v-if="joinError">{{ joinError }}</p>
+          <p class="actions row-actions">
+            <button type="button" class="primary" :disabled="joinBusy" @click="joinWithoutSpace()">Join without a boat space</button>
+            <button type="button" :disabled="joinBusy" @click="cancelApplication()">Cancel my application</button>
+          </p>
         </template>
         <p v-else>You do not have an active membership at the moment. To join or renew, please contact the membership secretary.</p>
-        <template v-if="welcome.boats && welcome.boats.length">
+        <p class="owing" v-if="welcome.unpaidInvoices">You have {{ welcome.unpaidInvoices === 1 ? 'an invoice' : welcome.unpaidInvoices + ' invoices' }}
+          to pay: <strong>{{ money(welcome.amountOwed) }}</strong>.</p>
+        <template v-if="welcome.boats && welcome.boats.length && welcome.standing !== 'BoatSpaceDeclined'">
           <h2 class="welcome-boats-title">My boats</h2>
           <table class="slim welcome-boats">
             <thead><tr><th>Boat</th><th>Class</th><th>Insurance</th><th>Space this season</th></tr></thead>
@@ -1556,13 +1815,22 @@
                   <span class="pennant resigned" v-if="b.insurance === 'Expired'">Insurance expired</span>
                   <span class="pennant lapsed" v-else-if="b.insurance === 'ExpiresSoon'">Expires within a month</span>
                 </td>
-                <td>{{ b.space ? b.space : 'Space not allocated' }}</td>
+                <td>
+                  <span class="pennant requested" v-if="b.status === 'Requested'">Waiting for a space</span>
+                  <span class="pennant declined" v-else-if="b.status === 'Declined'">No space</span>
+                  <span v-else>{{ b.space ? b.space : 'Space not allocated' }}</span>
+                </td>
               </tr>
             </tbody>
           </table>
-          <p class="hint" v-if="welcome.boats.some(b => b.insurance !== 'Ok')">You can update your insurance details on <a href="#/me">My details</a>.</p>
+          <p class="hint" v-if="welcome.boats.some(b => b.insurance !== 'Ok')">You can update your insurance details on <a href="#/me/boats">My boats</a>.</p>
         </template>
-        <p><a class="btn primary" href="#/me">My details</a></p>
+        <!-- Straight to the boats page: edit or remove a boat, update its insurance, or ask for a space. -->
+        <p class="actions row-actions" v-if="welcome.standing !== 'NotJoined'">
+          <a class="btn primary" v-if="welcome.unpaidInvoices" :href="store.actAs ? '#/as/' + store.actAs + '/invoices' : '#/me/invoices'">Pay now</a>
+          <a class="btn" :class="{ primary: !welcome.unpaidInvoices }" href="#/me">My details</a>
+          <a class="btn" href="#/me/boats">{{ welcome.boats && welcome.boats.length ? 'Edit or remove my boats' : 'My boats' }}</a>
+        </p>
       </article>
       <article class="site-content" id="welcome-panel" v-else-if="!pageId && site.home && showWelcome">
         <button type="button" class="panel-hide" @click="toggleWelcome()" aria-label="Hide welcome" title="Hide welcome">
