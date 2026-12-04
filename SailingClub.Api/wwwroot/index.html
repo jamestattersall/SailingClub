@@ -1721,13 +1721,13 @@
 </template>
 
 <template id="home-tpl">
-  <div class="home-page">
+  <div class="home-page" :class="{ 'has-pictures': site.pictures.length > 0 }" :style="pictureRatio ? { '--picture-ratio': pictureRatio } : null">
   <!-- Pictures behind the page, taking turns; chosen on the Home page pictures screen. Only the one showing is read out. -->
-  <!-- Every picture shows at the same height; the area's proportions are the widest picture's, so that one fills the width. -->
-  <div class="carousel" v-if="site.pictures.length" :style="pictureRatio ? { aspectRatio: pictureRatio } : null">
+  <!-- Every picture fills the page width at the same height: the widest picture's, so taller ones are trimmed top and bottom. -->
+  <div class="carousel" v-if="site.pictures.length">
     <img v-for="(p, i) in site.pictures" :key="p.url" :src="p.url" :class="{ on: i === current() }" @load="measurePicture($event)"
          :alt="i === current() ? p.description : ''" :aria-hidden="i === current() ? null : 'true'" :fetchpriority="i === 0 ? 'high' : 'low'">
-  <!-- Inside the picture area, so the buttons sit on the bottom of the picture (or of the page, if that is shorter). -->
+  <!-- Inside the picture area, so the buttons sit on the bottom of the picture. -->
   <div class="carousel-controls" v-if="site.pictures.length > 1" role="group" aria-label="Pictures">
     <button type="button" class="carousel-play" @click="togglePlay()" :aria-label="playing ? 'Pause the pictures' : 'Play the pictures'"
             :title="playing ? 'Pause the pictures' : 'Play the pictures'">
