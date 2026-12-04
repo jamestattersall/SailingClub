@@ -12,6 +12,7 @@ export const StorageView = defineView('#storage-tpl', () => ({
     seasons: [], seasonId: null, spaces: [], error: '', busy: false,
     showSpace: false, space: { code: '', area: '' },
     picking: null, boatSearch: '', boats: [], boatSearched: false,
+    mapCheck: null,   // how the spaces differ from the boat park map (see BoatParkMap.cs)
 
     seasonName() { return this.seasons.find(s => s.seasonId === this.seasonId)?.name ?? ''; },
     taken() { return this.spaces.filter(s => s.allocationId).length; },
@@ -24,6 +25,7 @@ export const StorageView = defineView('#storage-tpl', () => ({
           this.seasonId = currentSeason(this.seasons)?.seasonId ?? null;
         }
         this.spaces = await api(`/storage/spaces?seasonId=${this.seasonId ?? ''}`);
+        this.mapCheck = await api('/storage/map-check');
       } catch (e) { this.error = describeError(e); }
     },
     async addSpace() {
@@ -32,6 +34,19 @@ export const StorageView = defineView('#storage-tpl', () => ({
         await api('/storage/spaces', { method: 'POST', body: { code: this.space.code, area: this.space.area || null, isActive: true } });
         toast('Space added');
         this.space = { code: '', area: this.space.area };
+        await this.load();
+      } catch (e) { this.error = describeError(e); }
+      finally { this.busy = false; }
+    },
+    mapDiffers() { const c = this.mapCheck; return !!c && (c.missing.length > 0 || c.extra.length > 0 || c.changed > 0); },
+    lostBoats() { return this.mapCheck ? this.mapCheck.extra.reduce((n, x) => n + x.allocations, 0) : 0; },
+    async matchMap() {
+      const lost = this.lostBoats();
+      if (lost && !confirm(`Deleting the spaces that are not on the map also removes ${lost} allocation${lost === 1 ? '' : 's'} of boats to them. Carry on?`)) return;
+      this.busy = true; this.error = '';
+      try {
+        const r = await api('/storage/match-map', { method: 'POST' });
+        toast(`Spaces now match the map: ${r.added} added, ${r.deleted} deleted, ${r.updated} updated`);
         await this.load();
       } catch (e) { this.error = describeError(e); }
       finally { this.busy = false; }

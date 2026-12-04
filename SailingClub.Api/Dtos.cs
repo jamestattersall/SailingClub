@@ -18,8 +18,12 @@ public class AddressInput
 }
 
 // ---- Members
+/// <summary>
+/// Waiting: for an Active member with no paid membership for this season or a later one, why their membership is not
+/// active yet: Pending (invoice not paid) or AwaitingBoatSpace (joined with a boat; no invoice until the boat park decides). Otherwise null.
+/// </summary>
 public record MemberListItem(int MemberId, string FirstName, string LastName, string? Email, MemberStatus Status,
-    string? MembershipType, int? AddressId, string? AddressLine1, string? AddressPostcode);
+    string? MembershipType, int? AddressId, string? AddressLine1, string? AddressPostcode, MembershipStatus? Waiting);
 
 public record MemberDetail(int MemberId, string FirstName, string LastName, string? Email, string? Phone,
     DateOnly? DateOfBirth, DateOnly JoinedOn, MemberStatus Status, string? EmergencyContactName,
@@ -129,7 +133,7 @@ public class BoatTypeInput
 
 public record BoatDto(int BoatId, int OwnerMemberId, string OwnerName, string Name, string? SailNumber, string? BoatClass,
     int? BoatTypeId, string? BoatTypeName, decimal? StorageFee,
-    string? InsurerName, string? InsurancePolicyNumber, DateOnly? InsuranceExpiresOn);
+    string? InsurerName, string? InsurancePolicyNumber, DateOnly? InsuranceExpiresOn, BoatStatus Status);
 
 public class BoatInput
 {
@@ -155,6 +159,35 @@ public class StorageSpaceInput
 
 public record AllocationRequest(int StorageSpaceId, int BoatId, int SeasonId);
 
+// ---- The boat park map (see BoatParkMap)
+/// <summary>Missing: codes on the plan with no storage space. Extra: spaces not on the plan. Changed: spaces whose area differs or that are inactive.</summary>
+public record MapCheck(List<string> Missing, List<MapCheckExtra> Extra, int Changed);
+/// <summary>Allocations: how many boats this space holds or has held, in any season (deleting the space removes them).</summary>
+public record MapCheckExtra(int StorageSpaceId, string Code, string? Area, int Allocations);
+public record MapMatchResult(int Added, int Updated, int Deleted, int AllocationsRemoved);
+public record MapSeason(int SeasonId, string Name);
+/// <summary>The map page's data for one season: every storage space, with the boat in it if it is taken.</summary>
+public record BoatParkMapData(List<MapSeason> Seasons, int? SeasonId, List<MapSpace> Spaces);
+/// <summary>
+/// One storage space. Mine: the boat belongs to the signed-in member or their family. Insurance: for staff only (null for members).
+/// </summary>
+public record MapSpace(string Code, bool Active, string? BoatName, string? SailNumber, string? BoatClass, string? Owner, bool Mine,
+    InsuranceState? Insurance);
+
+// ---- Boat park requests (Admin, Secretary)
+/// <summary>
+/// A boat waiting for a space. JoiningAs: the membership type applied for, when the owner is joining the club (their
+/// invoice waits for this decision); null for an existing member.
+/// </summary>
+public record BoatRequestItem(int BoatId, string Name, string? SailNumber, string? BoatClass, string? BoatTypeName, decimal? StorageFee,
+    string? InsurerName, string? InsurancePolicyNumber, DateOnly? InsuranceExpiresOn, DateOnly? RequestedOn,
+    int OwnerMemberId, string OwnerName, string? OwnerEmail, string? OwnerPhone, string? JoiningAs);
+public record FreeSpace(int StorageSpaceId, string Code, string? Area);
+/// <summary>The requests and the spaces still free in the season spaces are allocated for (the one covering tomorrow).</summary>
+public record BoatRequests(int? SeasonId, string? SeasonName, List<BoatRequestItem> Requests, List<FreeSpace> FreeSpaces);
+public record AllocateSpaceInput(int StorageSpaceId);
+public class DeclineInput { [StringLength(300, ErrorMessage = "Keep the reason to 300 characters.")] public string? Reason { get; set; } }
+
 // ---- Sign-up (public)
 /// <summary>A membership type offered on the join form. Description: the Club Office's own words on who it is for (optional).</summary>
 public record MembershipTypeOption(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge,
@@ -162,22 +195,21 @@ public record MembershipTypeOption(int MembershipTypeId, string Name, decimal An
 public record SignupOptions(bool Open, string? Message, string? SeasonName, DateOnly? SeasonEnds,
     List<MembershipTypeOption> MembershipTypes, List<BoatTypeDto> BoatTypes);
 
-public class SignupBoat
-{
-    [Required, StringLength(80)] public string Name { get; set; } = "";
-    [StringLength(20)] public string? SailNumber { get; set; }
-    [StringLength(60)] public string? BoatClass { get; set; }
-    [Range(1, int.MaxValue, ErrorMessage = "Choose the boat type.")] public int BoatTypeId { get; set; }
-    [StringLength(80)] public string? InsurerName { get; set; }
-    [StringLength(40)] public string? InsurancePolicyNumber { get; set; }
-    public DateOnly? InsuranceExpiresOn { get; set; }
-}
-
-public class SignupInput
+/// <summary>Step 1 of joining online: a login only. The membership application comes after the email is confirmed.</summary>
+public class AccountInput
 {
     [Required, StringLength(80)] public string FirstName { get; set; } = "";
     [Required, StringLength(80)] public string LastName { get; set; } = "";
     [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
+    /// <summary>Never stored in the parked payload (cleared before it is saved).</summary>
+    [StringLength(100)] public string? Password { get; set; }
+}
+
+/// <summary>A membership application: what the join form and the club's "Add a member" form both ask for.</summary>
+public class JoinDetails
+{
+    [Required, StringLength(80)] public string FirstName { get; set; } = "";
+    [Required, StringLength(80)] public string LastName { get; set; } = "";
     [Required, StringLength(30)] public string Phone { get; set; } = "";
     public DateOnly? DateOfBirth { get; set; }
     [Required, StringLength(150)] public string AddressLine1 { get; set; } = "";
@@ -187,10 +219,31 @@ public class SignupInput
     [StringLength(100)] public string? EmergencyContactName { get; set; }
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "Choose a membership type.")] public int MembershipTypeId { get; set; }
-    /// <summary>Required on the public form (checked there). Not sent when staff sign someone up: the member chooses it from the email.</summary>
-    [StringLength(100)] public string? Password { get; set; }
-    [MaxLength(10)] public List<SignupBoat> Boats { get; set; } = [];
 }
+
+/// <summary>Staff signing someone up (Add a member). The member chooses a password from the emailed link.</summary>
+public class SignupInput : JoinDetails
+{
+    [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
+}
+
+/// <summary>
+/// The signed-in applicant's membership application. With Boats, it asks the boat park manager for a space for each, and
+/// the invoice waits until the request is decided. Without, the invoice is issued straight away.
+/// </summary>
+public class JoinInput : JoinDetails
+{
+    [MaxLength(10, ErrorMessage = "Ask for up to 10 boats here; contact the boat park manager about more.")]
+    public List<MyBoatInput> Boats { get; set; } = [];
+}
+
+/// <summary>
+/// Where a login stands with joining. Choose: no application yet. AwaitingBoatSpace: applied, waiting for the boat park
+/// manager. BoatSpaceDeclined: no space, so the applicant chooses to join without one or cancel. Joined: has an invoice.
+/// </summary>
+public enum JoinStage { Choose, AwaitingBoatSpace, BoatSpaceDeclined, Joined }
+public record JoinStatus(string FirstName, string LastName, string Email, JoinStage Stage);
+public record JoinResult(bool AwaitingBoatSpace, int? InvoiceId, decimal? Total);
 
 public record SignupPending(string Email);
 public class VerifyRequest
@@ -208,7 +261,13 @@ public class SetPasswordRequest
     [Required, StringLength(100)] public string Password { get; set; } = "";
 }
 public class ResendRequest { [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = ""; }
-public record SignupResult(string Email, List<string> Roles, int InvoiceId, decimal Total);
+/// <summary>"Forgot your password?" on the sign-in page.</summary>
+public class ForgotPasswordRequest { [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = ""; }
+/// <summary>
+/// After the emailed link. HasMember false: someone joining online, who now fills in the membership application (no invoice
+/// yet). HasMember true: someone the club signed up, whose membership and invoice now exist.
+/// </summary>
+public record SignupResult(string Email, List<string> Roles, bool HasMember, int? InvoiceId, decimal? Total);
 
 // ---- Events and duties
 public record DutyAssignmentDto(int MemberId, string Name, DutyStatus Status);
@@ -272,26 +331,35 @@ public record DutyStatusRequest(DutyStatus Status);
 
 // ---- Member self-service
 public record MyMembership(string Season, string Type, MembershipStatus Status);
+/// <summary>A boat on the My boats page (removed boats are not listed). StorageSpace: its latest space and season.</summary>
 public record MyBoat(int BoatId, string Name, string? SailNumber, string? BoatClass, int? BoatTypeId, string? BoatTypeName, decimal? StorageFee,
-    string? InsurerName, string? InsurancePolicyNumber, DateOnly? InsuranceExpiresOn, string? StorageSpace);
-/// <summary>How the signed-in member's membership stands, for the welcome on the home page.</summary>
-public enum WelcomeStanding { Active, AwaitingPayment, Inactive }
+    string? InsurerName, string? InsurancePolicyNumber, DateOnly? InsuranceExpiresOn, string? StorageSpace,
+    BoatStatus Status, DateOnly? RequestedOn, string? DeclineReason);
+/// <summary>The My boats page. Applying: the member's application to join is waiting for the boat park manager.</summary>
+public record MyBoats(List<MyBoat> Boats, List<BoatTypeDto> BoatTypes, bool Applying);
+/// <summary>
+/// How the signed-in member's membership stands, for the welcome on the home page. NotJoined: a login with no application yet.
+/// AwaitingBoatSpace and BoatSpaceDeclined: applied to join with a boat (see <see cref="JoinStage"/>).
+/// </summary>
+public enum WelcomeStanding { Active, AwaitingPayment, Inactive, NotJoined, AwaitingBoatSpace, BoatSpaceDeclined }
 
 /// <summary>
 /// The home page welcome for a signed-in member. Type, Season and EndsOn describe the active membership, or the one awaiting
-/// payment; they are null when Inactive. RenewalAwaitingPayment: active now, with next season's renewal not yet paid.
-/// Boats: the member's own boats.
+/// payment or a boat space; they are null when Inactive or NotJoined. RenewalAwaitingPayment: active now, with next season's
+/// renewal not yet paid. UnpaidInvoices and AmountOwed: invoices on My invoices with something left to pay. Boats: the member's own boats that are kept at the club or waiting for a space (and, for an
+/// applicant, any the boat park could not take).
 /// </summary>
 public record MyWelcome(string FirstName, string LastName, WelcomeStanding Standing, string? MembershipType, string? Season,
-    DateOnly? EndsOn, bool IsLeadMember, bool RenewalAwaitingPayment, List<WelcomeBoat> Boats);
+    DateOnly? EndsOn, bool IsLeadMember, bool RenewalAwaitingPayment, List<WelcomeBoat> Boats, int UnpaidInvoices, decimal AmountOwed);
 
 /// <summary>A boat in the home page welcome. Space is its storage space this season, or null if none is allocated.</summary>
 public record WelcomeBoat(int BoatId, string Name, string? SailNumber, string? BoatClass, DateOnly? InsuranceExpiresOn,
-    InsuranceState Insurance, string? Space);
+    InsuranceState Insurance, string? Space, BoatStatus Status, string? DeclineReason);
 
 public record MyProfile(int MemberId, string FirstName, string LastName, string? Email, string? Phone, DateOnly? DateOfBirth,
     DateOnly JoinedOn, string? EmergencyContactName, string? EmergencyContactPhone, string? MedicalNotes,
-    string? FamilyName, bool IsLeadMember, AddressDto? Address, List<MyMembership> Memberships, List<MyBoat> Boats);
+    string? FamilyName, bool IsLeadMember, AddressDto? Address, List<MyMembership> Memberships,
+    int UnpaidInvoices, decimal AmountOwed);
 
 public class MyBoatInput
 {
@@ -343,7 +411,7 @@ public record CarouselPictureDto(string Url, string Description);
 public record SiteDto(List<SiteMenuNode> Top, List<SiteMenuNode> Left, SitePageDto? Home, List<CarouselPictureDto> Pictures);
 
 public record SiteMenuItemDto(int Id, int? ParentId, string Label, int SortOrder, MenuPlacement Placement, bool IsVisible,
-    MenuItemKind Kind, string? Url, int? SiteDocumentId, string? Content, bool ShowOnHomePage);
+    MenuItemKind Kind, string? Url, int? SiteDocumentId, string? Content, bool ShowOnHomePage, bool MembersOnly);
 
 public class SiteMenuItemInput
 {
@@ -356,6 +424,8 @@ public class SiteMenuItemInput
     public int? SiteDocumentId { get; set; }
     [StringLength(20000)] public string? Content { get; set; }
     public bool ShowOnHomePage { get; set; }
+    /// <summary>Shown, with its sub-items, only to current members and staff.</summary>
+    public bool MembersOnly { get; set; }
 }
 
 public record MoveMenuItemRequest(bool Up);

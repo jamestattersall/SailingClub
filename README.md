@@ -77,7 +77,7 @@ on the next start if every picture is deleted.
 
 **Membership information** (`#/website/join`, Admin) sets the picture and paragraph on the page the Join links open
 (`#/signup`). That page also lists the membership types with their annual and join-now prices and the boat storage fees,
-and its Apply to join button opens the form (`#/signup/apply`). Seeded on first start with `wwwroot/img/sail-race.jpg` and
+and its Apply to join button opens the form that creates a login (`#/signup/apply`, see Sign-up). Seeded on first start with `wwwroot/img/sail-race.jpg` and
 a paragraph about sailing and paddling membership.
 
 On first start the menu is seeded with the club's previous menus (links to combssailingclub.co.uk). Staff also see a fixed
@@ -125,34 +125,74 @@ the join form's list of types.
 
 ## Boats, insurance and storage fees
 Each boat has a **boat type** (Sailing dinghy, Paddleboard, Kayak, Canoe, Skull; edit on the Boat types screen, Admin/Treasurer) and its own
-insurance: insurer, policy number and expiry date. Each type has an **annual storage fee**. Every boat is charged its type's fee once per
-season on an invoice line: at renewal (one invoice per family/individual), at sign-up, or when staff add a boat (added to the owner's open
-invoice for the current season, or a new one; the family lead pays for a family). A record per boat and season stops double billing, and
+insurance: insurer, policy number and expiry date. Each type has an **annual storage fee**. Every boat kept at the club is charged its type's
+fee once per season on an invoice line: at renewal (one invoice per family/individual), when the boat park manager allocates it a space, or
+when staff add a boat on the Boats screen (added to the owner's open invoice for the current season, or a new one; the family lead pays for a
+family). A record per boat and season stops double billing, and
 voiding an invoice clears its charges. Seeded fees are placeholders, so set the real ones. Boats that existed before types were introduced
 show "Set type"; they are billed as soon as staff give them a type.
 Storage **spaces** now only record where a boat is kept and carry no fee.
 
+### The boat park
+Space is limited, so members and people joining **ask** for a space. A boat has a status: **Stored** (kept at the club, charged each season),
+**Requested** (waiting for the boat park manager, not charged), **Declined** (no space) or **Removed** (taken away by the owner).
+- **Asking:** members use **My boats** (`#/me/boats`, also linked from the home page welcome); people joining ask on their membership
+  application. Each request emails the boat park manager (`Email:BoatParkAddress`, default boatpark@combssailingclub.co.uk).
+- **Deciding:** **Boat park requests** (`#/boat-requests`, Admin and Secretary; the boat park manager has an Admin login) lists the requests with
+  the free spaces for the season covering tomorrow. **Allocate** makes the boat Stored, records the space and charges the storage fee (on the
+  member's open invoice, or a new one; for someone joining it issues their joining invoice). **No space** declines it with an optional note.
+  The owner is emailed either way. A requested boat cannot be allocated on the Storage screen, so the fee and the email are never missed.
+- **Removing:** on My boats a member removes a boat they take away. Its spaces from this season on are released and the boat park manager is
+  emailed. There is no refund for the rest of the year, and Removed boats are not charged at the next renewal (renewals charge Stored boats only).
+  A request still waiting can be withdrawn, and a declined one cleared. Members also edit a boat's details and insurance there.
+- **Boat park map:** `#/me/boat-park` (every signed-in member, and staff from the office menu; `#/boat-park` shows it on its own in the
+  club website layout, for a link on the website menus) draws the park with the boat allocated to each
+  space for a season, a search box that picks out a boat, sail number or owner, and the member's own boats highlighted. Staff also see
+  expired insurance. The layout is `wwwroot/data/boat-park-map.json`, traced from the club's plan (Oct 2025 V1): one line per space
+  with its code (`B7`, `R1-A` for Rack 1 cell A, `R3-R2` for Rack 3's canoe rack R2), area and position, plus the buildings, tracks and
+  shore. To change the park, edit that file; the Storage screen then offers **Match spaces to the map**, which adds the missing spaces,
+  sets their areas, and deletes spaces that are not on the map (with their allocations, after asking).
+
 ## Sign-up
-`#/signup` (linked from the sign-in page) is public. A new member enters name, contact details and address, picks a membership type, sets a
-password and lists any boats (type and insurance for each). One transaction creates the login (Member role), the member and address, a Pending
-membership, the boats, and the invoice, then signs them in. A family membership also creates the family with the new member as lead.
+`#/signup` (linked from the sign-in page) is public. Joining online has three steps:
+1. **Create a login** (`#/signup/apply`): name, email and password. Nothing else is created yet (see Email verification).
+2. **Choose** (`#/join`, after confirming the email): "Request a space to store my paddlecraft or sailing dinghy at the club before joining"
+   or "Join the club now, and maybe request a space for my paddlecraft or dinghy later".
+3. **Membership application** (`#/join/apply`): contact details, address and membership type. Joining now creates the member, a Pending
+   membership and the invoice at once. Asking for a space adds a second step, the boat park request (boat details and insurance); the member and
+   their Requested boats are created with the membership **waiting for a boat space** and no invoice, and the boat park manager is emailed.
+   Once none of their boats is still waiting, allocating a space issues the joining invoice (membership plus storage). If the boat park has no
+   space for any of them, the applicant's home page offers **Join without a boat space** (the membership invoice is issued then) or **Cancel my
+   application** (removes the member record and requests; the login stays so they can apply again).
+
+A login with no application yet goes to `#/join` (its home page welcome says "Continue joining"). A family membership also creates the family
+with the new member as lead. People waiting for a boat space are left out of the renewal run.
 For the year of joining the membership line is **annual fee / 365 x days remaining until the season ends on 31 January** (rounded to the
 penny, never more than the annual fee); the line text shows the working. Boat storage fees are not pro-rated. Discounts are not offered at
 sign-up; the treasurer can apply one on the invoice afterwards. The membership becomes Active when the invoice is paid in full.
 ### Email verification
-Submitting the form does not create anything: the details are parked in `PendingSignups` (password stored only as a hash, link token stored only
-as a SHA-256 hash) and a confirmation link (`#/verify?token=...`) is emailed. Opening it, within 48 hours, creates the login (email confirmed),
-member, boats, invoice and membership, and signs the person in. The pro-rata fee is worked out on the day of confirming. The sign-up page has a
+Creating a login does not create anything yet: the name and email are parked in `PendingSignups` (password stored only as a hash, link token
+stored only as a SHA-256 hash) and a confirmation link (`#/verify?token=...`) is emailed. Opening it, within 48 hours, creates the login (email
+confirmed, Member role, with the name kept on it) and signs the person in, ready for the membership application. The pro-rata fee is worked out
+on the day the invoice is issued. The sign-up page has a
 "send again" button; unconfirmed sign-ups are deleted after 7 days. Sign-up, resend and verify are rate limited per IP.
 ### Members added by staff
-Every member has a login, so **Add member** (Members list, `#/members/new`, Admin and Secretary) is the same sign-up form, filled in by staff
-and without a password (`POST /api/signup/office`). The new member is emailed a link; opening it they choose their password, and that
-creates their login, membership and invoice exactly as a public sign-up does. Staff never know the password. The form follows the same
+Every member has a login, so **Add member** (Members list, `#/members/new`, Admin and Secretary) is the membership application, filled in by
+staff with the member's email and without a password (`POST /api/signup/office`). The new member is emailed a link; opening it they choose
+their password, and that creates their login, membership and invoice in one go. Add their boats afterwards on the Boats screen. Staff never know the password. The form follows the same
 rules (an open membership year, membership types and ages, an email address not already registered).
+### Forgot your password?
+The sign-in page links to `#/forgot-password`, which asks for an email address (`POST /api/auth/forgot-password`, rate limited by the
+"signup" policy). If the address has a login, it is emailed a `#/set-password` link carrying an Identity password-reset token: it works
+once, for 3 days (the same links as for family logins, `LoginInvites`). The answer is the same whether or not the address has a login, so
+the page cannot be used to find out who is a member. The old password keeps working until a new one is saved; saving it also lifts a
+lockout from wrong guesses and signs the person in.
 
 Configure the `Email` section of appsettings (keep the password in user-secrets: `dotnet user-secrets set "Email:Password" "..." --project SailingClub.Api`):
-`Host`, `Port` (587), `EnableSsl` (STARTTLS; implicit TLS on port 465 is not supported), `User`, `Password`, `FromAddress`, `FromName`,
-`BaseUrl` (public site address, e.g. `https://www.example.org`; required outside Development so links cannot be forged via the Host header).
+`Host`, `Port` (587), `EnableSsl` (TLS from the start on port 465, STARTTLS on other ports; sent with MailKit), `User`, `Password`, `FromAddress`, `FromName`,
+`ReplyTo` (where members' replies go, e.g. when sending from a DoNotReply address; empty sends replies to the sender),
+`BaseUrl` (public site address, e.g. `https://www.example.org`; required outside Development so links cannot be forged via the Host header),
+`BoatParkAddress` (where boat park requests and removals are emailed).
 In Development with no `Host`, the email is written to the console log so you can copy the link.
 
 ## Home page: coming events
@@ -176,17 +216,18 @@ In Development a set of demo race days is seeded.
 
 ## A member's page (office view)
 There is one page per member. In the Members list (or Families list) clicking a member opens `#/as/{id}/me`: the member's own pages, used on
-their behalf by an **Admin or Secretary**. A yellow banner shows who is being acted for and links to the pages: Member details and boats, Family,
+their behalf by an **Admin or Secretary**. A yellow banner shows who is being acted for and links to the pages: Member details, Boats, Family,
 Invoices (Admin only), Duties.
-- **Member details and boats** starts with the office record (name, email, phone, date of birth, status, emergency and medical details, address, and
-  for Admins the member's login: create it or reset the password), then the member's own sections: memberships and boats and insurance (add/edit).
+- **Member details** starts with the office record (name, email, phone, date of birth, status, emergency and medical details, address, and
+  for Admins the member's login: create it or reset the password), then the member's memberships.
+- **Boats** is the member's My boats page (ask for a space, edit, remove).
   New members are added by signing them up (see "Members added by staff"). The old `#/members/{id}` address redirects here.
 - **Family, Duties** are the same screens members use (add family members, sign up for duties).
 - **Invoices** is read-only and Admin only; payments, discounts and voiding stay on the Invoices screen for the Admin and Treasurer.
 How it works: those pages call `/api/me/*` with an `X-Act-As-Member` header, which the server honours only for the Admin and Secretary roles
 (`ActingMember.cs`), and the invoice endpoints refuse a Secretary acting. For everyone else the header is ignored. Password change is hidden while
-acting (use Reset password). Members add and look after their own boats too (type is set once because it sets the storage fee; later changes go
-through the club).
+acting (use Reset password). Members look after their own boats on My boats too (type is set once because it sets the storage fee; later changes
+go through the club).
 
 ## Family members adding family
 The lead member of a family sees **My family** in the portal: the family's people and their membership status for the current season, and an
@@ -199,7 +240,7 @@ it works once and for 3 days (an Identity password-reset token), and saving sign
 family membership without a login. If the email cannot be sent, the person is still added; an Admin can then use Reset password on their page.
 
 ## Member portal
-Members with a login see My details (edit phone, emergency contact and medical notes; change password), My invoices (with Pay by bank when GoCardless is set up) and My duties.
+Members with a login see My details (edit phone, emergency contact and medical notes; change password), My invoices (with Pay by bank when GoCardless is set up) and My duties. While an invoice they can see is unpaid, the home page welcome and the Memberships panel on Account show what is owed and a **Pay now** button that opens My invoices.
 Admin creates a login on the member's page: a one-time temporary password is shown, and the same button resets it.
 Demo data (Development only) includes the login `callum@example.org` / `Change-me-123!`.
 
@@ -218,7 +259,7 @@ abandons stops blocking after 15 minutes; the member can then start again, which
 Set-up (sandbox first):
 1. Create a GoCardless sandbox account, make an access token (read-write), and check Instant Bank Pay is enabled on the account.
 2. Add a webhook endpoint pointing at `https://<your site>/api/webhooks/gocardless` and note its secret. For local testing the URL must be
-   public: use a tunnel (Visual Studio Dev Tunnels or ngrok) to https://localhost:7082.
+   public: use a tunnel (Visual Studio Dev Tunnels or ngrok) to https://localhost:7083.
 3. Store both as secrets:
    `dotnet user-secrets set "GoCardless:AccessToken" "..." --project SailingClub.Api`
    `dotnet user-secrets set "GoCardless:WebhookSecret" "..." --project SailingClub.Api`

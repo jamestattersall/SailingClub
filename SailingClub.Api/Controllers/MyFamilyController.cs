@@ -62,11 +62,13 @@ public class MyFamilyController(ClubDbContext db, UserManager<IdentityUser> user
             MedicalNotes = Clean(input.MedicalNotes)
         };
         db.Members.Add(member);
-        if (held is not null && held.Status is MembershipStatus.Active or MembershipStatus.Pending)
+        // Pending until the family's invoice is paid, then Active. AwaitingBoatSpace: the family's application has no invoice
+        // yet; when it is issued, everyone waiting in the family goes on it (see Joining.IssueAsync).
+        if (held is not null && held.Status is MembershipStatus.Active or MembershipStatus.Pending or MembershipStatus.AwaitingBoatSpace)
             db.Memberships.Add(new Membership
             {
                 Member = member, SeasonId = held.SeasonId, MembershipTypeId = held.MembershipTypeId,
-                InvoiceId = held.InvoiceId, Status = held.Status // Pending until the family's invoice is paid, then Active
+                InvoiceId = held.InvoiceId, Status = held.Status
             });
 
         // The member and their login are saved together, or not at all. Identity uses this same DbContext.

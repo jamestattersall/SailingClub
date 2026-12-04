@@ -2,7 +2,16 @@ using System.ComponentModel.DataAnnotations;
 namespace SailingClub.Domain;
 
 public enum MemberStatus : byte { Active = 1, Lapsed = 2, Resigned = 3 }
-public enum MembershipStatus : byte { Pending = 1, Active = 2, Expired = 3, Cancelled = 4 }
+/// <summary>
+/// AwaitingBoatSpace: a new member asked for a boat space when joining. No invoice yet: it is issued when the boat park
+/// manager allocates a space (or, if there is no space, when the applicant chooses to join without one).
+/// </summary>
+public enum MembershipStatus : byte { Pending = 1, Active = 2, Expired = 3, Cancelled = 4, AwaitingBoatSpace = 5 }
+/// <summary>
+/// Stored: kept at the club, and charged storage each season. Requested: waiting for the boat park manager to allocate a space
+/// (not charged). Declined: the boat park had no space. Removed: the owner took it away; not charged again.
+/// </summary>
+public enum BoatStatus : byte { Stored = 1, Requested = 2, Declined = 3, Removed = 4 }
 public enum InvoiceStatus : byte { Draft = 1, Issued = 2, PartPaid = 3, Paid = 4, Void = 5 }
 public enum PaymentMethod : byte { Cash = 1, Bacs = 2, Card = 3, Cheque = 4, GoCardless = 5 }
 /// <summary>
@@ -191,6 +200,13 @@ public class Boat
     public string? InsurerName { get; set; }
     public string? InsurancePolicyNumber { get; set; }
     public DateOnly? InsuranceExpiresOn { get; set; }
+    /// <summary>Only Stored boats are charged storage (see BoatCharges and the renewal run).</summary>
+    public BoatStatus Status { get; set; } = BoatStatus.Stored;
+    /// <summary>When the owner asked for a space (members and people joining). Null for boats staff added.</summary>
+    public DateOnly? RequestedOn { get; set; }
+    /// <summary>The boat park manager's reason, when there was no space.</summary>
+    public string? DeclineReason { get; set; }
+    public DateOnly? RemovedOn { get; set; }
 }
 
 /// <summary>Records that a boat's storage fee for a season is on an invoice line, so it is never billed twice.</summary>

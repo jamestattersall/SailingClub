@@ -2,6 +2,7 @@ import { defineView } from '../defineView.js';
 import { api, upload, describeError } from '../api.js';
 import { toast } from '../store.js';
 import { fileSize } from './siteMenuAdmin.js';
+import { shrinkPicture } from '../shrinkPicture.js';
 
 // The Membership information screen (#/website/join): the picture and paragraph on the page the Join links open.
 export const JoinPageAdminView = defineView('#join-page-tpl', () => ({
@@ -28,10 +29,10 @@ export const JoinPageAdminView = defineView('#join-page-tpl', () => ({
     async uploadPicture() {
       if (!this.uploadFile) { this.uploadError = 'Choose a picture to upload.'; return; }
       this.busy = true; this.uploadError = '';
-      const data = new FormData();
-      data.append('file', this.uploadFile);
-      data.append('description', this.uploadDescription);
       try {
+        const data = new FormData();
+        data.append('file', await shrinkPicture(this.uploadFile));
+        data.append('description', this.uploadDescription);
         this.apply(await upload('/join-page/picture', data));
         toast('Picture replaced');
         this.uploadDescription = ''; this.uploadFile = null; this.uploadKey++;   // a new key gives a fresh, empty file input

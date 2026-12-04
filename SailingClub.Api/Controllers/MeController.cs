@@ -31,11 +31,33 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
     /// later one counts as active; otherwise one waiting for its invoice to be paid; otherwise none.
     /// </summary>
     [HttpGet("welcome")]
-    public async Task<ActionResult<MyWelcome>> Welcome()
+    public async Task<ActionResult<MyWelcome>> Welcome([FromServices] BoatPark boatPark)
     {
         var m = await CurrentAsync();
-        if (m is null) return NotLinked();
+        if (m is null)
+        {
+            // A login made online that has not sent its membership application yet.
+            var user = ActingMember.IsActing(User, Request) ? null : await users.GetUserAsync(User);
+            if (user is null || !User.IsInRole("Member")) return NotLinked();
+            var claims = await users.GetClaimsAsync(user);
+            return new MyWelcome(claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.GivenName)?.Value ?? "",
+                claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Surname)?.Value ?? "",
+                WelcomeStanding.NotJoined, null, null, null, false, false, [], 0, 0);
+        }
         var today = Today;
+        var (unpaid, owed) = await UnpaidAsync(m.MemberId);
+
+        // Applied to join with a boat: waiting for the boat park manager, or for the applicant's choice after "no space".
+        if (await boatPark.ApplicationAsync(m.MemberId) is { } application)
+        {
+            var stage = await boatPark.StageAsync(m);
+            var season = await db.Seasons.AsNoTracking().FirstAsync(s => s.SeasonId == application.SeasonId);
+            return new MyWelcome(m.FirstName, m.LastName,
+                stage == JoinStage.BoatSpaceDeclined ? WelcomeStanding.BoatSpaceDeclined : WelcomeStanding.AwaitingBoatSpace,
+                application.MembershipType.Name, season.Name, season.EndsOn, m.IsBillingContact, false,
+                await WelcomeBoatsAsync(m.MemberId, today, withDeclined: true), unpaid, owed);
+        }
+
         var current = await db.Memberships.AsNoTracking()
             .Where(x => x.MemberId == m.MemberId && x.Season.EndsOn >= today
                 && (x.Status == MembershipStatus.Active || x.Status == MembershipStatus.Pending))
@@ -43,27 +65,34 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
             .Select(x => new { x.Status, Type = x.MembershipType.Name, Season = x.Season.Name, x.Season.StartsOn, x.Season.EndsOn })
             .ToListAsync();
 
-        var boats = await WelcomeBoatsAsync(m.MemberId, today);
+        var boats = await WelcomeBoatsAsync(m.MemberId, today, withDeclined: false);
 
         var active = current.FirstOrDefault(x => x.Status == MembershipStatus.Active);
         var pending = current.FirstOrDefault(x => x.Status == MembershipStatus.Pending);
         if (active is not null)
             return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.Active, active.Type, active.Season, active.EndsOn,
-                m.IsBillingContact, RenewalAwaitingPayment: pending is not null && pending.StartsOn > active.EndsOn, boats);
+                m.IsBillingContact, RenewalAwaitingPayment: pending is not null && pending.StartsOn > active.EndsOn, boats, unpaid, owed);
         if (pending is not null)
             return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.AwaitingPayment, pending.Type, pending.Season, pending.EndsOn,
-                m.IsBillingContact, false, boats);
-        return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.Inactive, null, null, null, m.IsBillingContact, false, boats);
+                m.IsBillingContact, false, boats, unpaid, owed);
+        return new MyWelcome(m.FirstName, m.LastName, WelcomeStanding.Inactive, null, null, null, m.IsBillingContact, false, boats, unpaid, owed);
     }
 
-    /// <summary>The member's own boats with how their insurance stands today and their storage space this season.</summary>
-    private async Task<List<WelcomeBoat>> WelcomeBoatsAsync(int memberId, DateOnly today)
+    /// <summary>
+    /// The member's own boats kept at the club or waiting for a space (and, with <paramref name="withDeclined"/>, those the
+    /// boat park could not take), with how their insurance stands today and their storage space this season.
+    /// </summary>
+    private async Task<List<WelcomeBoat>> WelcomeBoatsAsync(int memberId, DateOnly today, bool withDeclined)
     {
-        var boats = await db.Boats.AsNoTracking().Where(b => b.OwnerMemberId == memberId).OrderBy(b => b.Name)
-            .Select(b => new { b.BoatId, b.Name, b.SailNumber, b.BoatClass, b.InsuranceExpiresOn }).ToListAsync();
+        var boats = await db.Boats.AsNoTracking()
+            .Where(b => b.OwnerMemberId == memberId && (b.Status == BoatStatus.Stored || b.Status == BoatStatus.Requested
+                || (withDeclined && b.Status == BoatStatus.Declined)))
+            .OrderBy(b => b.Name)
+            .Select(b => new { b.BoatId, b.Name, b.SailNumber, b.BoatClass, b.InsuranceExpiresOn, b.Status, b.DeclineReason }).ToListAsync();
         if (boats.Count == 0) return [];
 
-        var season = await BoatCharges.SeasonOnAsync(db, today);
+        // Spaces are given out for the season covering tomorrow, so an applicant's new space shows on 31 January too.
+        var season = await BoatCharges.SeasonOnAsync(db, today) ?? await Joining.SeasonAsync(db);
         var ids = boats.Select(b => b.BoatId).ToList();
         var spaces = season is null ? [] : (await db.StorageAllocations.AsNoTracking()
                 .Where(a => ids.Contains(a.BoatId) && a.SeasonId == season.SeasonId)
@@ -71,7 +100,7 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
             .GroupBy(a => a.BoatId).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(a => a.Code).Order()));
 
         return boats.Select(b => new WelcomeBoat(b.BoatId, b.Name, b.SailNumber, b.BoatClass, b.InsuranceExpiresOn,
-            InsuranceRules.State(b.InsuranceExpiresOn, today), spaces.GetValueOrDefault(b.BoatId))).ToList();
+            InsuranceRules.State(b.InsuranceExpiresOn, today), spaces.GetValueOrDefault(b.BoatId), b.Status, b.DeclineReason)).ToList();
     }
 
     /// <summary>Members can update how to reach them and their emergency and medical details. Name, email and address go through the secretary.</summary>
@@ -99,70 +128,10 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
             .OrderByDescending(x => x.Season.StartsOn)
             .Select(x => new MyMembership(x.Season.Name, x.MembershipType.Name, x.Status)).ToListAsync();
 
-        var boats = await db.Boats.AsNoTracking().Include(b => b.BoatType).Where(b => b.OwnerMemberId == m.MemberId).OrderBy(b => b.Name).ToListAsync();
-        var boatIds = boats.Select(b => b.BoatId).ToList();
-        var spaces = await db.StorageAllocations.AsNoTracking().Where(a => boatIds.Contains(a.BoatId))
-            .Select(a => new { a.BoatId, a.Season.StartsOn, Text = a.Space.Code + " (" + a.Season.Name + ")" }).ToListAsync();
-        var myBoats = boats.Select(b => new MyBoat(b.BoatId, b.Name, b.SailNumber, b.BoatClass, b.BoatTypeId, b.BoatType?.Name, b.BoatType?.AnnualStorageFee, b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn,
-            spaces.Where(s => s.BoatId == b.BoatId).OrderByDescending(s => s.StartsOn).Select(s => s.Text).FirstOrDefault())).ToList();
-
+        var (unpaid, owed) = await UnpaidAsync(m.MemberId);
         return new(m.MemberId, m.FirstName, m.LastName, m.Email, m.Phone, m.DateOfBirth, m.JoinedOn,
             m.EmergencyContactName, m.EmergencyContactPhone, m.MedicalNotes,
-            family?.Name, m.IsBillingContact, address, memberships, myBoats);
-    }
-
-    // ---------- Boats: members add and look after their own boats (insurance included)
-    [HttpGet("boat-types")]
-    public async Task<List<BoatTypeDto>> BoatTypes() =>
-        await db.BoatTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.Name)
-            .Select(t => new BoatTypeDto(t.BoatTypeId, t.Name, t.AnnualStorageFee, t.IsActive)).ToListAsync();
-
-    /// <summary>Adds a boat. Its type's storage fee goes on the invoice for the current season.</summary>
-    [HttpPost("boats")]
-    public async Task<ActionResult<MyProfile>> AddBoat(MyBoatInput input)
-    {
-        var m = await CurrentAsync();
-        if (m is null) return NotLinked();
-        var type = await db.BoatTypes.FindAsync(input.BoatTypeId);
-        if (type is null || !type.IsActive) return Problem("Choose an available boat type.", statusCode: 400);
-
-        var boat = new Boat { OwnerMemberId = m.MemberId };
-        ApplyBoat(boat, input);
-        db.Boats.Add(boat);
-        var season = await BoatCharges.SeasonOnAsync(db, Today);
-        if (season is not null) await BoatCharges.ChargeAsync(db, boat, m, season);
-        await db.SaveChangesAsync();
-        return await BuildProfileAsync(m);
-    }
-
-    /// <summary>
-    /// Edits a boat's name, sail number, class and insurance. The type (which sets the storage fee) can only be set once, for a boat
-    /// that has none; changing it later goes through the club.
-    /// </summary>
-    [HttpPut("boats/{id:int}")]
-    public async Task<ActionResult<MyProfile>> UpdateBoat(int id, MyBoatInput input)
-    {
-        var m = await CurrentAsync();
-        if (m is null) return NotLinked();
-        var boat = await db.Boats.FirstOrDefaultAsync(b => b.BoatId == id && b.OwnerMemberId == m.MemberId);
-        if (boat is null) return NotFound();
-        if (boat.BoatTypeId is not null && boat.BoatTypeId != input.BoatTypeId)
-            return Problem("The boat type sets the storage fee, so changing it goes through the club. Please contact the secretary.", statusCode: 409);
-        var type = await db.BoatTypes.FindAsync(input.BoatTypeId);
-        if (type is null || (boat.BoatTypeId is null && !type.IsActive)) return Problem("Choose an available boat type.", statusCode: 400);
-
-        ApplyBoat(boat, input);
-        var season = await BoatCharges.SeasonOnAsync(db, Today);
-        if (season is not null) await BoatCharges.ChargeAsync(db, boat, m, season); // a boat with no type is billed once it has one
-        await db.SaveChangesAsync();
-        return await BuildProfileAsync(m);
-    }
-
-    private static void ApplyBoat(Boat b, MyBoatInput i)
-    {
-        static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
-        b.Name = i.Name.Trim(); b.SailNumber = Clean(i.SailNumber); b.BoatClass = Clean(i.BoatClass); b.BoatTypeId = i.BoatTypeId;
-        b.InsurerName = Clean(i.InsurerName); b.InsurancePolicyNumber = Clean(i.InsurancePolicyNumber); b.InsuranceExpiresOn = i.InsuranceExpiresOn;
+            family?.Name, m.IsBillingContact, address, memberships, unpaid, owed);
     }
 
     // A Secretary acting for a member does not see their invoices: money is for the Admin and Treasurer.
@@ -224,6 +193,22 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
             log.LogError(ex, "GoCardless refused to start a payment for invoice {InvoiceId}", i.InvoiceId);
             return Problem("Online payment is not available right now. Please try again later or contact the club treasurer.", statusCode: 502);
         }
+    }
+
+    /// <summary>
+    /// The member's invoices with something left to pay (the same ones My invoices lists: billed to them, or covering one of
+    /// their memberships), and the total owing, for the Pay now buttons. None while a Secretary acts for them.
+    /// </summary>
+    private async Task<(int Count, decimal Owed)> UnpaidAsync(int me)
+    {
+        if (!MayReadInvoices) return (0, 0);
+        var balances = await db.Invoices.AsNoTracking()
+            .Where(i => (i.Status == InvoiceStatus.Issued || i.Status == InvoiceStatus.PartPaid)
+                && (i.MemberId == me || db.Memberships.Any(x => x.InvoiceId == i.InvoiceId && x.MemberId == me)))
+            .Select(i => i.Lines.Sum(l => l.Amount) - i.Payments.Sum(p => p.Amount))
+            .ToListAsync();
+        var owing = balances.Where(b => b > 0).ToList();
+        return (owing.Count, owing.Sum());
     }
 
     private static bool IsPayable(Invoice i) => i.Balance > 0 && i.Status is InvoiceStatus.Issued or InvoiceStatus.PartPaid;

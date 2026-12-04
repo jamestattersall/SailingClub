@@ -22,6 +22,8 @@ async function boot() {
   await ensureCsrf();
   try { store.user = await api('/auth/me'); } catch { store.user = null; }
   loadSite();   // menus fill in when they arrive; nothing waits for them
+  // Members-only menus depend on who is signed in, so load the menus again whenever that changes.
+  watch(() => store.user?.email ?? null, () => loadSite(true));
 
   // The root component renders the layout in index.html (#app); each page is a <router-view>.
   const app = createApp({
@@ -40,6 +42,10 @@ async function boot() {
   });
   app.use(router);
   app.component('member-record', MemberEditView);   // office fields (name, email, address, status, login) shown on a member's page
+  // A boat's details and insurance, inside a form's .grid: the membership application's boat request and My boats.
+  // typeLocked: the type (which sets the storage fee) is already set, so it is shown but cannot be changed.
+  app.component('boat-fields', { template: '#boat-fields-tpl',
+    props: { boat: Object, boatTypes: Array, typeLocked: Boolean, typeName: String } });
   // A public-site menu and its sub-menus, at any depth (it uses itself for the sub-menus).
   // mode 'bar': drop-downs, for the top of the page; 'tree': expanding sections, for the left toolbar.
   app.component('menu-items', { template: '#menu-items-tpl', props: { items: Array, mode: { type: String, default: 'bar' } } });

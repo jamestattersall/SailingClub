@@ -13,7 +13,8 @@ public class BoatsController(ClubDbContext db) : ControllerBase
     public async Task<PagedResult<BoatDto>> List(string? search, int? memberId, int page = 1, int pageSize = 25)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
-        var q = db.Boats.AsNoTracking().AsQueryable();
+        // Boats their owners have removed are kept for the storage history but not listed.
+        var q = db.Boats.AsNoTracking().Where(b => b.Status != BoatStatus.Removed);
         if (memberId is not null) q = q.Where(b => b.OwnerMemberId == memberId);
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -26,7 +27,7 @@ public class BoatsController(ClubDbContext db) : ControllerBase
             .Select(b => new BoatDto(b.BoatId, b.OwnerMemberId, b.Owner.LastName + ", " + b.Owner.FirstName,
                 b.Name, b.SailNumber, b.BoatClass, b.BoatTypeId, b.BoatType != null ? b.BoatType.Name : null,
                 b.BoatType != null ? b.BoatType.AnnualStorageFee : (decimal?)null,
-                b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn))
+                b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn, b.Status))
             .ToListAsync();
         return new(items, total, page, pageSize);
     }
@@ -79,6 +80,8 @@ public class BoatsController(ClubDbContext db) : ControllerBase
     {
         var boat = await db.Boats.FindAsync(id);
         if (boat is null) return NotFound();
+        if (boat.Status == BoatStatus.Requested)
+            return Problem("This boat is waiting for a space. Decline the request on the Boat park requests screen instead.", statusCode: 409);
         if (await db.StorageAllocations.AnyAsync(a => a.BoatId == id))
             return Problem("This boat has storage allocations. Release them on the Storage screen first.", statusCode: 409);
         if (await db.BoatStorageCharges.AnyAsync(c => c.BoatId == id))
@@ -102,6 +105,6 @@ public class BoatsController(ClubDbContext db) : ControllerBase
             .Select(b => new BoatDto(b.BoatId, b.OwnerMemberId, b.Owner.LastName + ", " + b.Owner.FirstName,
                 b.Name, b.SailNumber, b.BoatClass, b.BoatTypeId, b.BoatType != null ? b.BoatType.Name : null,
                 b.BoatType != null ? b.BoatType.AnnualStorageFee : (decimal?)null,
-                b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn))
+                b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn, b.Status))
             .FirstOrDefaultAsync();
 }

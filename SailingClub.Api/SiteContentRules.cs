@@ -86,18 +86,31 @@ public static partial class SiteContentRules
     private static partial Regex UnsafeChars();
 
     /// <summary>
-    /// Builds the visible menu tree from every item. A hidden item hides everything under it.
+    /// Builds the visible menu tree from every item. A hidden item hides everything under it, and so does a members-only
+    /// item unless <paramref name="membersView"/> (the viewer is a current member or staff).
     /// Items must have their Document loaded when they link to one.
     /// </summary>
-    public static List<SiteMenuNode> BuildTree(IReadOnlyCollection<SiteMenuItem> all, MenuPlacement placement)
+    public static List<SiteMenuNode> BuildTree(IReadOnlyCollection<SiteMenuItem> all, MenuPlacement placement, bool membersView)
     {
-        var byParent = all.Where(i => i.IsVisible).ToLookup(i => i.ParentId);
+        var byParent = all.Where(i => i.IsVisible && (membersView || !i.MembersOnly)).ToLookup(i => i.ParentId);
         List<SiteMenuNode> Nodes(int? parentId, int depth) => depth > MaxDepth ? [] : byParent[parentId]
             .Where(i => parentId is not null || i.Placement == placement)
             .OrderBy(i => i.SortOrder).ThenBy(i => i.SiteMenuItemId)
             .Select(i => ToNode(i, Nodes(i.SiteMenuItemId, depth + 1)))
             .ToList();
         return Nodes(null, 1);
+    }
+
+    /// <summary>True when the item, or any menu above it, is members-only.</summary>
+    public static bool IsMembersOnly(IReadOnlyDictionary<int, SiteMenuItem> byId, int id)
+    {
+        int? cur = id;
+        for (var depth = 0; cur is int c && depth <= MaxDepth && byId.TryGetValue(c, out var item); depth++)
+        {
+            if (item.MembersOnly) return true;
+            cur = item.ParentId;
+        }
+        return false;
     }
 
     private static SiteMenuNode ToNode(SiteMenuItem i, List<SiteMenuNode> children)

@@ -114,9 +114,11 @@ public class RenewalService(ClubDbContext db)
         var byId = types.ToDictionary(t => t.MembershipTypeId);
         var active = types.Where(t => t.IsActive).ToList();
 
-        // Active members with no membership yet for this season.
+        // Active members with no membership yet for this season. People whose application is still waiting for a boat space
+        // have not joined yet, so they are left out.
         var members = await db.Members.Include(m => m.Household).Include(m => m.Memberships).ThenInclude(x => x.Season)
-            .Where(m => m.Status == MemberStatus.Active && !m.Memberships.Any(x => x.SeasonId == season.SeasonId))
+            .Where(m => m.Status == MemberStatus.Active && !m.Memberships.Any(x => x.SeasonId == season.SeasonId)
+                && !m.Memberships.Any(x => x.Status == MembershipStatus.AwaitingBoatSpace))
             .ToListAsync(ct);
 
         // Families that already hold a family membership this season (a previous partial run or hand entry).
@@ -156,10 +158,11 @@ public class RenewalService(ClubDbContext db)
         foreach (var r in resolved.Where(r => !r.T.IsHousehold))
             drafts.Add(new("Individual", Display(r.M), [r.M], r.T, r.M));
 
-        // Storage fees: each boat of someone on an invoice that is not yet charged for this season, by its boat type's fee.
+        // Storage fees: each boat kept at the club by someone on an invoice that is not yet charged for this season, by its
+        // boat type's fee. Removed boats, and requests the boat park manager has not allocated, are not charged.
         var ownerIds = drafts.SelectMany(d => d.Members.Select(m => m.MemberId)).ToList();
         var boats = await db.Boats.AsNoTracking()
-            .Where(b => ownerIds.Contains(b.OwnerMemberId) && b.BoatType != null && b.BoatType.AnnualStorageFee > 0
+            .Where(b => ownerIds.Contains(b.OwnerMemberId) && b.Status == BoatStatus.Stored && b.BoatType != null && b.BoatType.AnnualStorageFee > 0
                 && !db.BoatStorageCharges.Any(c => c.BoatId == b.BoatId && c.SeasonId == season.SeasonId))
             .OrderBy(b => b.Name)
             .Select(b => new { b.BoatId, b.OwnerMemberId, b.Name, TypeName = b.BoatType!.Name, Fee = b.BoatType.AnnualStorageFee })

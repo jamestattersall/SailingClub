@@ -33,17 +33,41 @@ public class LoginInvites(UserManager<IdentityUser> users, Mailer mailer, ILogge
     /// <summary>Emails the set-password link. Returns false (and logs why) if it could not be sent.</summary>
     public async Task<bool> SendAsync(IdentityUser user, string firstName, HttpRequest request)
     {
-        var baseUrl = mailer.BaseUrl(request);
-        if (baseUrl is null) { log.LogError("Cannot send a set-password link: Email:BaseUrl is not configured"); return false; }
-
-        var token = WebEncoders.Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(await users.GeneratePasswordResetTokenAsync(user)));
-        var link = $"{baseUrl}/#/set-password?email={Uri.EscapeDataString(user.Email!)}&token={token}";
+        var link = await LinkAsync(user, request);
+        if (link is null) return false;
         var body = $"Hello {firstName},\n\nYou have been added as a member of Combs Sailing Club. To sign in, choose your password by opening this link:\n\n{link}\n\n" +
-                   $"The link works for {(int)LinkLife.TotalDays} days. If it runs out, ask the club for a new one.\n\n" +
+                   $"The link works for {(int)LinkLife.TotalDays} days. If it runs out, use \"Forgot your password?\" on the sign-in page to get a new one.\n\n" +
                    "If you were not expecting this, you can ignore this message.";
+        return await TrySendAsync(user, "Choose your password - Combs Sailing Club", body);
+    }
+
+    /// <summary>
+    /// "Forgot your password?": emails the same kind of link, to choose a new password. The old password keeps working
+    /// until the new one is saved. Returns false (and logs why) if it could not be sent.
+    /// </summary>
+    public async Task<bool> SendResetAsync(IdentityUser user, HttpRequest request)
+    {
+        var link = await LinkAsync(user, request);
+        if (link is null) return false;
+        var body = "Hello,\n\nWe were asked to reset the password for your Combs Sailing Club login. To choose a new password, open this link:\n\n" +
+                   $"{link}\n\nThe link works once, for {(int)LinkLife.TotalDays} days.\n\n" +
+                   "If you did not ask for this, you can ignore this message: your password has not changed.";
+        return await TrySendAsync(user, "Reset your password - Combs Sailing Club", body);
+    }
+
+    private async Task<string?> LinkAsync(IdentityUser user, HttpRequest request)
+    {
+        var baseUrl = mailer.BaseUrl(request);
+        if (baseUrl is null) { log.LogError("Cannot send a set-password link: Email:BaseUrl is not configured"); return null; }
+        var token = WebEncoders.Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(await users.GeneratePasswordResetTokenAsync(user)));
+        return $"{baseUrl}/#/set-password?email={Uri.EscapeDataString(user.Email!)}&token={token}";
+    }
+
+    private async Task<bool> TrySendAsync(IdentityUser user, string subject, string body)
+    {
         try
         {
-            await mailer.SendAsync(user.Email!, "Choose your password - Combs Sailing Club", body);
+            await mailer.SendAsync(user.Email!, subject, body);
             return true;
         }
         catch (Exception ex)

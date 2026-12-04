@@ -6,12 +6,20 @@ import { api } from './api.js';
 // pictures: the home page carousel, in order (url, description).
 export const site = reactive({ top: [], left: [], home: null, pictures: [], loaded: false });
 
+// force: load again even if loaded (after an edit, or signing in or out, as members-only menus depend on who is signed in).
+// A forced load never reuses one already on its way, which may have been asked for before the change; only the latest counts.
 let pending = null;
+let latest = 0;
 export function loadSite(force = false) {
   if (site.loaded && !force) return Promise.resolve();
-  pending ??= api('/site')
-    .then(r => { site.top = r.top; site.left = r.left; site.home = r.home; site.pictures = r.pictures ?? []; site.loaded = true; })
+  if (pending && !force) return pending;
+  const n = ++latest;
+  pending = api('/site')
+    .then(r => {
+      if (n !== latest) return;
+      site.top = r.top; site.left = r.left; site.home = r.home; site.pictures = r.pictures ?? []; site.loaded = true;
+    })
     .catch(() => { /* the site still works without menus */ })
-    .finally(() => { pending = null; });
+    .finally(() => { if (n === latest) pending = null; });
   return pending;
 }

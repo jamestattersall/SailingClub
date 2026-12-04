@@ -11,15 +11,15 @@ portal, public home page and online sign-up with email verification. See `README
 - .NET 11 Web API, EF Core 11, SQL Server (LocalDB in development), ASP.NET Core Identity with cookie auth.
 - `SailingClub.Domain` – entities, enums, pure rules (`PricingRules`, `DiscountRules`). No dependencies on the other projects.
 - `SailingClub.Infrastructure` – `ClubDbContext`, `Seeder`, EF migrations.
-- `SailingClub.Api` – controllers, DTOs (`Dtos.cs`), services (`RenewalService`, `BoatCharges`, `Mailer`), static helpers
-  (`InvoiceRules`, `AddressQueries`, `ActingMember`), and the front end in `wwwroot`. Most business logic still lives inline in controllers.
+- `SailingClub.Api` – controllers, DTOs (`Dtos.cs`), services (`RenewalService`, `BoatCharges`, `BoatPark`, `Mailer`), static helpers
+  (`InvoiceRules`, `AddressQueries`, `ActingMember`, `Joining`), and the front end in `wwwroot`. Most business logic still lives inline in controllers.
 - Front end: Vue 3 with **no build step**. `wwwroot/index.html` holds the layout and every view template (`<template id="...-tpl">`);
   `wwwroot/js/views/*.js` hold the view logic; `js/router.js` holds routes. Vue and vue-router load from unpkg through an import map.
   There is no npm, bundler or TypeScript. Do not add one without asking.
 
 ## Commands
 - Build: `dotnet build` in the repo root (uses `SailingClub.slnx`). `dotnet build SailingClub.Api` also works (it builds the other two projects as references).
-- Run: `dotnet run --project SailingClub.Api` (https://localhost:7082), or F5 in Visual Studio.
+- Run: `dotnet run --project SailingClub.Api` (https://localhost:7083), or F5 in Visual Studio.
   **Starting the app applies pending migrations** (`Seeder.RunAsync` calls `MigrateAsync`) and seeds data, so running it after a model
   change counts as a database update: ask first.
 - New migration: `dotnet ef migrations add <Name> -p SailingClub.Infrastructure -s SailingClub.Api`
@@ -28,7 +28,7 @@ portal, public home page and online sign-up with email verification. See `README
 - The owner creates and applies migrations. Write the model and DbContext changes, then tell them the migration name to use and any data
   that must be cleared first. Do not run `database update` or `database drop` unless asked.
 - Front-end JS has no build, so check syntax with `node --check` on a copy named `.mjs`.
-- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddMembershipTypeDescription`); check there before adding one.
+- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddMenuMembersOnly`); check there before adding one.
 - EF Core 11 throws on synchronous I/O: keep all EF calls async.
 
 ## Domain rules to keep
@@ -42,6 +42,12 @@ portal, public home page and online sign-up with email verification. See `README
   The sign-up season is the one covering tomorrow (`BoatCharges.SeasonOnAsync`).
 - Each boat has a boat type with an annual storage fee, charged once per boat per season (`BoatStorageCharge`). Insurance details are per boat.
   Storage allocation is only location.
+- Boat park: `Boat.Status` is Stored, Requested, Declined or Removed. Only Stored boats are charged (`BoatCharges.ChargeAsync` and the renewal
+  run both check). Members and applicants *request* a space; Admin/Secretary allocate or decline on Boat park requests, through `BoatPark`
+  (it charges, issues an applicant's invoice, and emails). Removing a Stored boat releases its spaces with no refund. Don't allocate a Requested
+  boat any other way.
+- Boat park map: the layout and the full list of space codes live in `wwwroot/data/boat-park-map.json` (`BoatParkMap` reads it; the
+  `#/me/boat-park` page draws it). Space codes in the database should match it; Storage "Match spaces to the map" brings them in line.
 - Discounts are manual categories (fixed or percent), applied to the invoice total, or in the renewals preview. A discount is one negative
   invoice line per invoice, never more than what is still owed. A renewal invoice that is fully discounted is created Paid.
 - The renewal run is one transaction and idempotent: running it twice creates nothing the second time.
@@ -50,8 +56,12 @@ portal, public home page and online sign-up with email verification. See `README
   a portal feature that should work while acting for a member must live under `/api/me`.
 - Events: an `EventType` has default duties (`EventTypeDuty`). Scheduling a `ClubEvent` *copies* them to `DutySlot`s. Editing an event's duties
   never changes the type, and editing the type never changes existing events.
-- Sign-up is two steps: the form is parked in `PendingSignup` and an email link is sent; verifying the link creates the login, member, boats,
-  invoice and membership. Passwords and tokens are stored hashed only.
+- Joining online: create a login (parked in `PendingSignup`, emailed link; verifying creates only the login, name kept as claims), then the
+  membership application (`JoinController`, `#/join`). Without boats the invoice is issued at once (`Joining.IssueAsync`). With boats the
+  membership is `AwaitingBoatSpace` with no invoice until the boat park decides; if every request is declined the applicant joins without a
+  space or cancels. Staff "Add a member" (`/api/signup/office`) is one step: the link creates login, member, membership and invoice.
+  A pending sign-up with a password hash is an online login; without one it is a staff sign-up. Passwords and tokens are stored hashed only.
+- `/auth/me` returns `hasMember`; a Member login without one is sent to `#/join` (`stillJoining` in `store.js`).
 
 ## Security conventions
 - Secure by default: the fallback authorization policy needs a signed-in user. Anonymous endpoints must say `[AllowAnonymous]` deliberately.
