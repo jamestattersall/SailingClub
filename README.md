@@ -259,7 +259,7 @@ abandons stops blocking after 15 minutes; the member can then start again, which
 Set-up (sandbox first):
 1. Create a GoCardless sandbox account, make an access token (read-write), and check Instant Bank Pay is enabled on the account.
 2. Add a webhook endpoint pointing at `https://<your site>/api/webhooks/gocardless` and note its secret. For local testing the URL must be
-   public: use a tunnel (Visual Studio Dev Tunnels or ngrok) to https://localhost:7082.
+   public: use a tunnel (Visual Studio Dev Tunnels or ngrok) to https://localhost:7083.
 3. Store both as secrets:
    `dotnet user-secrets set "GoCardless:AccessToken" "..." --project SailingClub.Api`
    `dotnet user-secrets set "GoCardless:WebhookSecret" "..." --project SailingClub.Api`
