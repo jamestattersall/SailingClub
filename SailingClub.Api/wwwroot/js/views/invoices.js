@@ -30,13 +30,23 @@ export const InvoicesView = defineView('#invoices-tpl', () => ({
       this.detail = d; this.payment.amount = d.balance;
       this.voiding = false; this.voidReason = ''; this.discountId = '';
     },
+    // Opens the invoice's details just below its row; clicking the open row again closes them.
     async select(id) {
       this.error = '';
-      try { this.show(await api(`/invoices/${id}`)); } catch (e) { this.error = describeError(e); }
+      if (this.detail?.invoiceId === id) { this.detail = null; return; }
+      try { this.show(await api(`/invoices/${id}`)); } catch (e) { toast(describeError(e), 'error'); }
     },
+    // After a payment, discount or void: update that invoice's row in place rather than reloading the list, so the row
+    // (and its details) stay put even if it no longer matches the filter. The next load tidies the list.
     async run(fn, ok) {
       this.busy = true; this.error = '';
-      try { this.show(await fn()); if (ok) toast(ok); await this.load(); }
+      try {
+        const d = await fn();
+        this.show(d);
+        const row = this.items.find(i => i.invoiceId === d.invoiceId);
+        if (row) Object.assign(row, { status: d.status, total: d.total, paid: d.paid, balance: d.balance, onlinePaymentPending: d.onlinePaymentPending });
+        if (ok) toast(ok);
+      }
       catch (e) { this.error = describeError(e); }
       finally { this.busy = false; }
     },

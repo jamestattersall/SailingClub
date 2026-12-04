@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130180743_AddBoatParkRequests";
+    public override string LastMigrationId => "20261204203948_AddMenuMembersOnly";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1152,6 +1152,9 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(60)
                     .HasColumnType("nvarchar(60)");
+
+                b.Property<bool>("MembersOnly")
+                    .HasColumnType("bit");
 
                 b.Property<int?>("ParentId")
                     .HasColumnType("int");

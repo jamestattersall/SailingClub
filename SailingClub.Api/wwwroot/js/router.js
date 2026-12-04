@@ -10,6 +10,7 @@ import { JoinInfoView } from './views/joinInfo.js';
 import { JoinPageAdminView } from './views/joinPageAdmin.js';
 import { VerifyView } from './views/verify.js';
 import { SetPasswordView } from './views/setPassword.js';
+import { ForgotPasswordView } from './views/forgotPassword.js';
 import { MembersView } from './views/members.js';
 import { HouseholdsView } from './views/households.js';
 import { HouseholdEditView } from './views/householdEdit.js';
@@ -58,7 +59,9 @@ const routes = [
   { path: '/join', component: JoinChoiceView, meta: { page: 'signup', public: true, roles: member, joining: true } },
   { path: '/join/apply', component: SignupView, props: r => ({ withBoats: r.query.boats === '1' }),
     meta: { page: 'signup', public: true, roles: member, joining: true } },
-  // From the "choose your password" email sent to family members given a login.
+  // Asks for an email address and sends a "choose a new password" link (#/set-password).
+  { path: '/forgot-password', component: ForgotPasswordView, meta: { page: 'login', public: true, guestOnly: true } },
+  // From the "choose your password" email: sent to family members given a login, and by Forgot your password.
   { path: '/set-password', component: SetPasswordView, props: r => ({ email: String(r.query.email ?? ''), token: String(r.query.token ?? '') }),
     meta: { page: 'setPassword', public: true } },
 

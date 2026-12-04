@@ -7,7 +7,8 @@ const MAX_TOP = 4;     // menus along the top, beside the logo (the server check
 const MAX_DEPTH = 4;   // a top-level menu and three levels below it
 
 const blank = (parentId = null, placement = 'Top') => ({
-  id: null, parentId, label: '', placement, isVisible: true, kind: 'Page', url: '', siteDocumentId: null, content: '', showOnHomePage: false
+  id: null, parentId, label: '', placement, isVisible: true, kind: 'Page', url: '', siteDocumentId: null, content: '', showOnHomePage: false,
+  membersOnly: false
 });
 const byOrder = (a, b) => a.sortOrder - b.sortOrder || a.id - b.id;
 
@@ -106,7 +107,8 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
         url: f.kind === 'Url' ? f.url : null,
         siteDocumentId: f.kind === 'Document' ? f.siteDocumentId : null,
         content: f.kind === 'Page' ? f.content : null,
-        showOnHomePage: f.kind === 'Page' && f.showOnHomePage
+        showOnHomePage: f.kind === 'Page' && f.showOnHomePage,
+        membersOnly: f.membersOnly
       };
       try {
         if (f.id) await api(`/site-menu/${f.id}`, { method: 'PUT', body });

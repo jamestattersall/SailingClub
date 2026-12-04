@@ -181,9 +181,16 @@ Every member has a login, so **Add member** (Members list, `#/members/new`, Admi
 staff with the member's email and without a password (`POST /api/signup/office`). The new member is emailed a link; opening it they choose
 their password, and that creates their login, membership and invoice in one go. Add their boats afterwards on the Boats screen. Staff never know the password. The form follows the same
 rules (an open membership year, membership types and ages, an email address not already registered).
+### Forgot your password?
+The sign-in page links to `#/forgot-password`, which asks for an email address (`POST /api/auth/forgot-password`, rate limited by the
+"signup" policy). If the address has a login, it is emailed a `#/set-password` link carrying an Identity password-reset token: it works
+once, for 3 days (the same links as for family logins, `LoginInvites`). The answer is the same whether or not the address has a login, so
+the page cannot be used to find out who is a member. The old password keeps working until a new one is saved; saving it also lifts a
+lockout from wrong guesses and signs the person in.
 
 Configure the `Email` section of appsettings (keep the password in user-secrets: `dotnet user-secrets set "Email:Password" "..." --project SailingClub.Api`):
-`Host`, `Port` (587), `EnableSsl` (STARTTLS; implicit TLS on port 465 is not supported), `User`, `Password`, `FromAddress`, `FromName`,
+`Host`, `Port` (587), `EnableSsl` (TLS from the start on port 465, STARTTLS on other ports; sent with MailKit), `User`, `Password`, `FromAddress`, `FromName`,
+`ReplyTo` (where members' replies go, e.g. when sending from a DoNotReply address; empty sends replies to the sender),
 `BaseUrl` (public site address, e.g. `https://www.example.org`; required outside Development so links cannot be forged via the Host header),
 `BoatParkAddress` (where boat park requests and removals are emailed).
 In Development with no `Host`, the email is written to the console log so you can copy the link.
