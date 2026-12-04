@@ -1,18 +1,22 @@
-using System.Net;
-using System.Net.Mail;
+using MailKit;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.Extensions.Options;
+using MimeKit;
 namespace SailingClub.Api;
 
 public class EmailOptions
 {
     public string Host { get; set; } = "";
     public int Port { get; set; } = 587;
-    /// <summary>STARTTLS (normally port 587). Implicit TLS on port 465 is not supported by SmtpClient.</summary>
+    /// <summary>Encrypt the connection: TLS from the start on port 465, STARTTLS on any other port (normally 587).</summary>
     public bool EnableSsl { get; set; } = true;
     public string User { get; set; } = "";
     public string Password { get; set; } = "";
     public string FromAddress { get; set; } = "";
     public string FromName { get; set; } = "Combs Sailing Club";
+    /// <summary>Where replies go, when the sender cannot take them (e.g. a DoNotReply address). Empty: replies go to the sender.</summary>
+    public string ReplyTo { get; set; } = "";
     /// <summary>Public address of this site, e.g. https://www.combssailingclub.co.uk. Required outside Development.</summary>
     public string BaseUrl { get; set; } = "";
     /// <summary>The boat park manager: told about requests for a space and about boats members remove.</summary>
@@ -49,12 +53,21 @@ public class Mailer(IOptions<EmailOptions> options, IHostEnvironment env, ILogge
             }
             throw new InvalidOperationException("Email is not configured (Email:Host).");
         }
-        using var client = new SmtpClient(o.Host, o.Port) { EnableSsl = o.EnableSsl };
-        if (!string.IsNullOrEmpty(o.User)) client.Credentials = new NetworkCredential(o.User, o.Password);
-        using var msg = new MailMessage(new MailAddress(o.FromAddress, o.FromName), new MailAddress(to))
-        {
-            Subject = subject, Body = body, IsBodyHtml = false
-        };
-        await client.SendMailAsync(msg);
+        using var msg = new MimeMessage();
+        msg.From.Add(new MailboxAddress(o.FromName, o.FromAddress));
+        msg.To.Add(MailboxAddress.Parse(to));
+        if (!string.IsNullOrWhiteSpace(o.ReplyTo)) msg.ReplyTo.Add(new MailboxAddress(o.FromName, o.ReplyTo));
+        msg.Subject = subject;
+        msg.Body = new TextPart("plain") { Text = body };
+
+        // Never fall back to an unencrypted connection when encryption is on: StartTls fails if the server does not offer it.
+        var security = !o.EnableSsl ? SecureSocketOptions.None
+            : o.Port == 465 ? SecureSocketOptions.SslOnConnect
+            : SecureSocketOptions.StartTls;
+        using var client = new SmtpClient { Timeout = 30_000 };
+        await client.ConnectAsync(o.Host, o.Port, security);
+        if (!string.IsNullOrEmpty(o.User)) await client.AuthenticateAsync(o.User, o.Password);
+        await client.SendAsync(msg);
+        await client.DisconnectAsync(true);
     }
 }

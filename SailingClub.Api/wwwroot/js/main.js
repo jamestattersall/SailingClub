@@ -22,6 +22,8 @@ async function boot() {
   await ensureCsrf();
   try { store.user = await api('/auth/me'); } catch { store.user = null; }
   loadSite();   // menus fill in when they arrive; nothing waits for them
+  // Members-only menus depend on who is signed in, so load the menus again whenever that changes.
+  watch(() => store.user?.email ?? null, () => loadSite(true));
 
   // The root component renders the layout in index.html (#app); each page is a <router-view>.
   const app = createApp({

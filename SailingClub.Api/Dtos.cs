@@ -18,8 +18,12 @@ public class AddressInput
 }
 
 // ---- Members
+/// <summary>
+/// Waiting: for an Active member with no paid membership for this season or a later one, why their membership is not
+/// active yet: Pending (invoice not paid) or AwaitingBoatSpace (joined with a boat; no invoice until the boat park decides). Otherwise null.
+/// </summary>
 public record MemberListItem(int MemberId, string FirstName, string LastName, string? Email, MemberStatus Status,
-    string? MembershipType, int? AddressId, string? AddressLine1, string? AddressPostcode);
+    string? MembershipType, int? AddressId, string? AddressLine1, string? AddressPostcode, MembershipStatus? Waiting);
 
 public record MemberDetail(int MemberId, string FirstName, string LastName, string? Email, string? Phone,
     DateOnly? DateOfBirth, DateOnly JoinedOn, MemberStatus Status, string? EmergencyContactName,
@@ -257,6 +261,8 @@ public class SetPasswordRequest
     [Required, StringLength(100)] public string Password { get; set; } = "";
 }
 public class ResendRequest { [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = ""; }
+/// <summary>"Forgot your password?" on the sign-in page.</summary>
+public class ForgotPasswordRequest { [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = ""; }
 /// <summary>
 /// After the emailed link. HasMember false: someone joining online, who now fills in the membership application (no invoice
 /// yet). HasMember true: someone the club signed up, whose membership and invoice now exist.
@@ -405,7 +411,7 @@ public record CarouselPictureDto(string Url, string Description);
 public record SiteDto(List<SiteMenuNode> Top, List<SiteMenuNode> Left, SitePageDto? Home, List<CarouselPictureDto> Pictures);
 
 public record SiteMenuItemDto(int Id, int? ParentId, string Label, int SortOrder, MenuPlacement Placement, bool IsVisible,
-    MenuItemKind Kind, string? Url, int? SiteDocumentId, string? Content, bool ShowOnHomePage);
+    MenuItemKind Kind, string? Url, int? SiteDocumentId, string? Content, bool ShowOnHomePage, bool MembersOnly);
 
 public class SiteMenuItemInput
 {
@@ -418,6 +424,8 @@ public class SiteMenuItemInput
     public int? SiteDocumentId { get; set; }
     [StringLength(20000)] public string? Content { get; set; }
     public bool ShowOnHomePage { get; set; }
+    /// <summary>Shown, with its sub-items, only to current members and staff.</summary>
+    public bool MembersOnly { get; set; }
 }
 
 public record MoveMenuItemRequest(bool Up);

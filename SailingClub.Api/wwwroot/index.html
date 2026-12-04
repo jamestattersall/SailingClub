@@ -50,8 +50,16 @@
   <!-- Only with someone signed in: while signing out, nothing shows here until the home page opens (otherwise the
        office layout would flash up and reopen the page, whose requests then fail and send them to the sign-in page). -->
   <div v-else-if="store.user" class="shell">
+    <!-- Top bar like My details: Club website and Sign out as buttons. -->
+    <header class="portal-top shell-top">
+      <div class="portal-brand"><img src="/img/logo.png" alt="" class="site-logo"><span>Club office</span></div>
+      <div class="portal-actions">
+        <span class="shell-who">{{ store.user?.email }}</span>
+        <a class="btn" href="#/home">Club website</a>
+        <button type="button" @click="logout()">Sign out</button>
+      </div>
+    </header>
     <nav class="side">
-      <strong class="brand"><img src="/img/logo.png" alt="" class="site-logo"><span>Club office</span></strong>
       <a v-if="can('Admin', 'Secretary')" href="#/members" :class="{ on: page.startsWith('member') || !!store.actAs }">Members</a>
       <a v-if="can('Admin', 'Secretary')" href="#/households" :class="{ on: page.startsWith('household') }">Families</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/invoices" :class="{ on: page === 'invoices' }">Invoices</a>
@@ -73,11 +81,6 @@
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
       <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
       <a v-if="can('Member')" href="#/me/duties" :class="{ on: page === 'meDuties' }">My duties</a>
-      <div class="who">
-        <a href="#/home">Club website</a>
-        <span>{{ store.user?.email }}</span>
-        <button class="link" @click="logout()">Sign out</button>
-      </div>
     </nav>
     <main>
       <div class="acting" v-if="store.actAs">
@@ -104,7 +107,27 @@
     <label class="inline"><input type="checkbox" v-model="remember"> Keep me signed in</label>
     <p class="err" v-if="error">{{ error }}</p>
     <button class="primary" :disabled="busy">Sign in</button>
+    <p class="hint"><a href="#/forgot-password">Forgot your password?</a></p>
     <p class="hint">New to the club? <a href="#/signup">Join online</a></p>
+  </form>
+</template>
+
+<!-- Forgot your password? (#/forgot-password): emails a link to #/set-password. Says the same whether or not the address has a login. -->
+<template id="forgot-password-tpl">
+  <form class="login" @submit.prevent="send()">
+    <h1>Forgot your password?</h1>
+    <template v-if="!sent">
+      <p>Enter the email address you sign in with. We will email you a link to choose a new password.</p>
+      <label>Email <input type="email" v-model="email" autocomplete="username" required></label>
+      <p class="err" v-if="error">{{ error }}</p>
+      <button class="primary" :disabled="busy">Email me a link</button>
+    </template>
+    <template v-else>
+      <p>If <strong>{{ email }}</strong> has a login with the club, we have emailed it a link to choose a new password.
+        It may take a few minutes to arrive, so check your spam folder too.</p>
+      <p class="hint">The link works once, for 3 days. Your old password keeps working until you choose a new one.</p>
+    </template>
+    <p class="hint"><a href="#/login">Back to sign in</a></p>
   </form>
 </template>
 
@@ -128,7 +151,8 @@
         <td>{{ m.email }}</td>
         <td>{{ [m.addressLine1, m.addressPostcode].filter(Boolean).join(', ') || '–' }}</td>
         <td>{{ m.membershipType ?? '–' }}</td>
-        <td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status === 'AwaitingBoatSpace' ? 'Waiting for a boat space' : m.status }}</span></td>
+        <td><span class="pennant" :class="(m.waiting ?? m.status).toLowerCase()">{{ m.waiting === 'Pending' ? 'Pending payment'
+          : m.waiting === 'AwaitingBoatSpace' ? 'Waiting for a boat space' : m.status }}</span></td>
       </tr>
       <tr v-if="!loading && !items.length"><td colspan="5" class="empty">No members match. Try a different search or status.</td></tr>
     </tbody>
@@ -229,55 +253,63 @@
   <table>
     <thead><tr><th>Billed to</th><th>Due</th><th>Status</th><th class="num">Total</th><th class="num">Balance</th></tr></thead>
     <tbody>
-      <tr v-for="i in items" :key="i.invoiceId" class="click" :class="{ sel: detail?.invoiceId === i.invoiceId }" @click="select(i.invoiceId)">
-        <td>{{ i.memberName }}</td>
-        <td>{{ fmtDate(i.dueOn) }}</td>
-        <td><span class="pennant" :class="i.status.toLowerCase()">{{ i.status }}</span></td>
-        <td class="num">{{ money(i.total) }}</td>
-        <td class="num">{{ money(i.balance) }}</td>
-      </tr>
+      <template v-for="i in items" :key="i.invoiceId">
+        <tr class="click" :class="{ sel: detail?.invoiceId === i.invoiceId }" @click="select(i.invoiceId)"
+            :aria-expanded="String(detail?.invoiceId === i.invoiceId)">
+          <td>{{ i.memberName }}</td>
+          <td>{{ fmtDate(i.dueOn) }}</td>
+          <td><span class="pennant" :class="i.status.toLowerCase()">{{ i.status }}</span></td>
+          <td class="num">{{ money(i.total) }}</td>
+          <td class="num">{{ money(i.balance) }}</td>
+        </tr>
+        <!-- The chosen invoice's details open just below its row, so they are in view. Click the row again to close them. -->
+        <tr v-if="detail?.invoiceId === i.invoiceId" class="pick-row">
+          <td colspan="5">
+            <section class="detail">
+              <h2>{{ detail.memberName }}, issued {{ fmtDate(detail.issuedOn) }} <span class="pennant" :class="detail.status.toLowerCase()">{{ detail.status }}</span></h2>
+              <p class="err" v-if="detail.status === 'Void'">Void{{ detail.voidReason ? ': ' + detail.voidReason : '' }}</p>
+              <table class="slim">
+                <tr v-for="l in detail.lines"><td>{{ l.description }}</td><td class="num">{{ l.amount < 0 ? '−' + money(-l.amount) : money(l.amount) }}</td></tr>
+                <tr v-for="p in detail.payments" class="paid"><td>Paid {{ fmtDate(p.paidOn) }} by {{ p.method }} {{ p.reference }}</td><td class="num">−{{ money(p.amount) }}</td></tr>
+                <tr class="total"><td>Balance</td><td class="num">{{ money(detail.balance) }}</td></tr>
+              </table>
+              <p class="hint" v-if="detail.onlinePaymentPending">The member is paying this invoice online through GoCardless. Payments, discounts and voiding are paused until the money arrives or the payment fails.</p>
+
+              <form class="pay" v-if="canPay()" @submit.prevent="pay()">
+                <input type="date" v-model="payment.paidOn" required>
+                <input type="number" step="0.01" min="0.01" :max="detail.balance" v-model.number="payment.amount" required>
+                <select v-model="payment.method"><option>Bacs</option><option>Cash</option><option>Cheque</option><option>Card</option></select>
+                <input v-model="payment.reference" placeholder="Reference">
+                <button class="primary" :disabled="busy">Record payment</button>
+              </form>
+
+              <div class="pay" v-if="canAdjust() && !hasDiscount() && discounts.length">
+                <select v-model="discountId">
+                  <option value="">Apply a discount...</option>
+                  <option v-for="d in discounts" :value="d.discountCategoryId">{{ d.name }} ({{ d.kind === 'Percent' ? d.amount + '%' : money(d.amount) }})</option>
+                </select>
+                <button :disabled="busy || !discountId" @click="applyDiscount()">Apply discount</button>
+              </div>
+              <p class="actions" v-if="canAdjust() && hasDiscount()"><button class="small" :disabled="busy" @click="removeDiscount()">Remove discount</button></p>
+
+              <div v-if="canVoid()">
+                <p class="actions" v-if="!voiding"><button class="small" @click="voiding = true">Void this invoice</button></p>
+                <form class="pay" v-else @submit.prevent="voidInvoice()">
+                  <input v-model="voidReason" placeholder="Reason for voiding" maxlength="200" required>
+                  <button class="primary" :disabled="busy">Void invoice</button>
+                  <button type="button" @click="voiding = false">Cancel</button>
+                </form>
+                <p class="hint" v-if="voiding">Voiding removes any pending memberships and storage spaces on this invoice. Nothing has been paid on it.</p>
+              </div>
+              <p class="err" v-if="error">{{ error }}</p>
+            </section>
+          </td>
+        </tr>
+      </template>
       <tr v-if="!loading && !items.length"><td colspan="5" class="empty">No invoices in this view.</td></tr>
     </tbody>
   </table>
 
-  <section class="detail" v-if="detail">
-    <h2>{{ detail.memberName }}, issued {{ fmtDate(detail.issuedOn) }} <span class="pennant" :class="detail.status.toLowerCase()">{{ detail.status }}</span></h2>
-    <p class="err" v-if="detail.status === 'Void'">Void{{ detail.voidReason ? ': ' + detail.voidReason : '' }}</p>
-    <table class="slim">
-      <tr v-for="l in detail.lines"><td>{{ l.description }}</td><td class="num">{{ l.amount < 0 ? '−' + money(-l.amount) : money(l.amount) }}</td></tr>
-      <tr v-for="p in detail.payments" class="paid"><td>Paid {{ fmtDate(p.paidOn) }} by {{ p.method }} {{ p.reference }}</td><td class="num">−{{ money(p.amount) }}</td></tr>
-      <tr class="total"><td>Balance</td><td class="num">{{ money(detail.balance) }}</td></tr>
-    </table>
-    <p class="hint" v-if="detail.onlinePaymentPending">The member is paying this invoice online through GoCardless. Payments, discounts and voiding are paused until the money arrives or the payment fails.</p>
-
-    <form class="pay" v-if="canPay()" @submit.prevent="pay()">
-      <input type="date" v-model="payment.paidOn" required>
-      <input type="number" step="0.01" min="0.01" :max="detail.balance" v-model.number="payment.amount" required>
-      <select v-model="payment.method"><option>Bacs</option><option>Cash</option><option>Cheque</option><option>Card</option></select>
-      <input v-model="payment.reference" placeholder="Reference">
-      <button class="primary" :disabled="busy">Record payment</button>
-    </form>
-
-    <div class="pay" v-if="canAdjust() && !hasDiscount() && discounts.length">
-      <select v-model="discountId">
-        <option value="">Apply a discount...</option>
-        <option v-for="d in discounts" :value="d.discountCategoryId">{{ d.name }} ({{ d.kind === 'Percent' ? d.amount + '%' : money(d.amount) }})</option>
-      </select>
-      <button :disabled="busy || !discountId" @click="applyDiscount()">Apply discount</button>
-    </div>
-    <p class="actions" v-if="canAdjust() && hasDiscount()"><button class="small" :disabled="busy" @click="removeDiscount()">Remove discount</button></p>
-
-    <div v-if="canVoid()">
-      <p class="actions" v-if="!voiding"><button class="small" @click="voiding = true">Void this invoice</button></p>
-      <form class="pay" v-else @submit.prevent="voidInvoice()">
-        <input v-model="voidReason" placeholder="Reason for voiding" maxlength="200" required>
-        <button class="primary" :disabled="busy">Void invoice</button>
-        <button type="button" @click="voiding = false">Cancel</button>
-      </form>
-      <p class="hint" v-if="voiding">Voiding removes any pending memberships and storage spaces on this invoice. Nothing has been paid on it.</p>
-    </div>
-    <p class="err" v-if="error">{{ error }}</p>
-  </section>
 </template>
 
 <template id="households-tpl">
@@ -574,30 +606,38 @@
   <table v-if="seasons.length">
     <thead><tr><th>Space</th><th>Area</th><th>Boat</th><th>Owner</th><th></th></tr></thead>
     <tbody>
-      <tr v-for="s in spaces" :key="s.storageSpaceId" :class="{ sel: picking?.storageSpaceId === s.storageSpaceId }">
-        <td>{{ s.code }}</td><td>{{ s.area }}</td>
-        <td>{{ s.boatName }}</td><td>{{ s.ownerName }}</td>
-        <td class="num">
-          <button class="small" v-if="!s.allocationId" @click="startPick(s)">Allocate</button>
-          <button class="small" v-else @click="release(s)">Release</button>
-        </td>
-      </tr>
+      <template v-for="s in spaces" :key="s.storageSpaceId">
+        <tr :class="{ sel: picking?.storageSpaceId === s.storageSpaceId }">
+          <td>{{ s.code }}</td><td>{{ s.area }}</td>
+          <td>{{ s.boatName }}</td><td>{{ s.ownerName }}</td>
+          <td class="num">
+            <button class="small" v-if="!s.allocationId" @click="startPick(s)">Allocate</button>
+            <button class="small" v-else @click="release(s)">Release</button>
+          </td>
+        </tr>
+        <!-- The allocate form opens just below its space, so it is in view when Allocate is clicked. -->
+        <tr v-if="picking?.storageSpaceId === s.storageSpaceId" class="pick-row">
+          <td colspan="5">
+            <section class="card">
+              <h2>Allocate {{ picking.code }} for {{ seasonName() }}</h2>
+              <p class="hint">This records where the boat is kept. Storage fees are charged by boat type, not by space.</p>
+              <div class="filters">
+                <input type="search" v-model="boatSearch" @keydown.enter.prevent="findBoats()" placeholder="Search boat, sail number or owner">
+                <button @click="findBoats()">Search</button>
+                <button @click="picking = null">Cancel</button>
+              </div>
+              <p class="err" v-if="error">{{ error }}</p>
+              <table v-if="boats.length"><tbody>
+                <tr v-for="b in boats" :key="b.boatId"><td>{{ b.name }} {{ b.sailNumber }}</td><td>{{ b.ownerName }}</td><td class="num"><button class="small" @click="allocate(b)">Allocate</button></td></tr>
+              </tbody></table>
+              <p class="hint" v-else-if="boatSearched">No boats match.</p>
+            </section>
+          </td>
+        </tr>
+      </template>
       <tr v-if="!spaces.length"><td colspan="5" class="empty">No storage spaces yet.</td></tr>
     </tbody>
   </table>
-  <section class="card section" v-if="picking">
-    <h2>Allocate {{ picking.code }} for {{ seasonName() }}</h2>
-    <p class="hint">This records where the boat is kept. Storage fees are charged by boat type, not by space.</p>
-    <div class="filters">
-      <input type="search" v-model="boatSearch" @keydown.enter.prevent="findBoats()" placeholder="Search boat, sail number or owner">
-      <button @click="findBoats()">Search</button>
-      <button @click="picking = null">Cancel</button>
-    </div>
-    <table v-if="boats.length"><tbody>
-      <tr v-for="b in boats" :key="b.boatId"><td>{{ b.name }} {{ b.sailNumber }}</td><td>{{ b.ownerName }}</td><td class="num"><button class="small" @click="allocate(b)">Allocate</button></td></tr>
-    </tbody></table>
-    <p class="hint" v-else-if="boatSearched">No boats match.</p>
-  </section>
   <section class="card section" v-if="can('Admin', 'Secretary')">
     <h2>Add a space</h2>
     <form class="grid" @submit.prevent="addSpace()">
@@ -1496,6 +1536,7 @@
                     :aria-label="(r.open ? 'Close ' : 'Open ') + r.item.label" :title="r.open ? 'Hide its sub-items' : 'Show its sub-items'">{{ r.open ? '▾' : '▸' }}</button>
             <span v-else class="tree-toggle-space" aria-hidden="true"></span>{{ r.item.label }}
             <span class="pennant active" v-if="r.item.showOnHomePage">Home page text</span>
+            <span class="pennant" v-if="r.item.membersOnly">Members only</span>
           </td>
           <td class="menu-what">{{ kindText(r.item) }}</td>
           <td><span class="pennant" :class="r.shown ? 'active' : 'lapsed'">{{ shownText(r) }}</span></td>
@@ -1563,6 +1604,8 @@
     </div>
 
     <label class="check wide"><input type="checkbox" v-model="form.isVisible"> Show on the website</label>
+    <label class="check wide"><input type="checkbox" v-model="form.membersOnly"> Members only
+      <span class="hint">Shown, with all its sub-items, only to signed-in members whose membership is paid for the current season, and to club staff.</span></label>
     <p class="err wide" v-if="error">{{ error }}</p>
     <div class="wide actions row-actions">
       <button class="primary" :disabled="busy">Save</button>
