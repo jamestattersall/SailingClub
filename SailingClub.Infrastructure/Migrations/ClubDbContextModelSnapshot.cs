@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130095657_AddMembershipTypeDescription";
+    public override string LastMigrationId => "20261204203948_AddMenuMembersOnly";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -272,6 +272,10 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("BoatTypeId")
                     .HasColumnType("int");
 
+                b.Property<string>("DeclineReason")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
                 b.Property<DateOnly?>("InsuranceExpiresOn")
                     .HasColumnType("date");
 
@@ -291,15 +295,28 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("OwnerMemberId")
                     .HasColumnType("int");
 
+                b.Property<DateOnly?>("RemovedOn")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("RequestedOn")
+                    .HasColumnType("date");
+
                 b.Property<string>("SailNumber")
                     .HasMaxLength(20)
                     .HasColumnType("nvarchar(20)");
+
+                b.Property<byte>("Status")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("tinyint")
+                    .HasDefaultValue((byte)1);
 
                 b.HasKey("BoatId");
 
                 b.HasIndex("BoatTypeId");
 
                 b.HasIndex("OwnerMemberId");
+
+                b.HasIndex("Status");
 
                 b.ToTable("Boats");
             });
@@ -1135,6 +1152,9 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(60)
                     .HasColumnType("nvarchar(60)");
+
+                b.Property<bool>("MembersOnly")
+                    .HasColumnType("bit");
 
                 b.Property<int?>("ParentId")
                     .HasColumnType("int");

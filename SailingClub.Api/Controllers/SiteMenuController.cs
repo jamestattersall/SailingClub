@@ -124,6 +124,7 @@ public class SiteMenuController(ClubDbContext db) : ControllerBase
         item.Label = input.Label.Trim();
         item.Placement = input.Placement;
         item.IsVisible = input.IsVisible;
+        item.MembersOnly = input.MembersOnly;
         item.Kind = input.Kind;
         // Keep only what the chosen kind uses, so stale links and text do not linger.
         item.Url = input.Kind == MenuItemKind.Url ? input.Url!.Trim() : null;
@@ -167,5 +168,5 @@ public class SiteMenuController(ClubDbContext db) : ControllerBase
     }
 
     private static SiteMenuItemDto ToDto(SiteMenuItem i) => new(i.SiteMenuItemId, i.ParentId, i.Label, i.SortOrder, i.Placement,
-        i.IsVisible, i.Kind, i.Url, i.SiteDocumentId, i.Content, i.ShowOnHomePage);
+        i.IsVisible, i.Kind, i.Url, i.SiteDocumentId, i.Content, i.ShowOnHomePage, i.MembersOnly);
 }

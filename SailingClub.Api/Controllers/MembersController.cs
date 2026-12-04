@@ -24,13 +24,21 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
                 || (m.Address != null && m.Address.Postcode != null && m.Address.Postcode.Contains(s)));
         }
         var total = await q.CountAsync();
+        var today = DateOnly.FromDateTime(DateTime.Today);
         var items = await q.OrderBy(m => m.LastName).ThenBy(m => m.FirstName)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(m => new MemberListItem(m.MemberId, m.FirstName, m.LastName, m.Email, m.Status,
                 m.Memberships.OrderByDescending(x => x.SeasonId).Select(x => x.MembershipType.Name).FirstOrDefault(),
                 m.AddressId,
                 m.Address == null ? null : m.Address.Line1,
-                m.Address == null ? null : m.Address.Postcode))
+                m.Address == null ? null : m.Address.Postcode,
+                // Not paid up yet (e.g. a new member): no Active membership now or later, but one waiting.
+                m.Status == MemberStatus.Active
+                    && !m.Memberships.Any(x => x.Status == MembershipStatus.Active && x.Season.EndsOn >= today)
+                    ? m.Memberships
+                        .Where(x => (x.Status == MembershipStatus.Pending || x.Status == MembershipStatus.AwaitingBoatSpace) && x.Season.EndsOn >= today)
+                        .OrderBy(x => x.Season.StartsOn).Select(x => (MembershipStatus?)x.Status).FirstOrDefault()
+                    : null))
             .ToListAsync();
         return new(items, total, page, pageSize);
     }

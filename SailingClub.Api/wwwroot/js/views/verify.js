@@ -3,8 +3,9 @@ import { api, ensureCsrf, describeError } from '../api.js';
 import { store, toast } from '../store.js';
 
 // Opened from the link in the sign-up email: #/verify?token=...
-// Someone who joined online chose a password on the form, so the link finishes straight away. Someone the club signed up
-// chooses their password here first.
+// Someone joining online chose a password when creating their login, so the link finishes straight away and they go on
+// to their membership application. Someone the club signed up chooses their password here first, and their membership
+// and invoice are created when they do.
 export const VerifyView = defineView('#verify-tpl', () => ({
     busy: true, error: '', info: null, password: '', confirm: '',
     async load() {
@@ -25,9 +26,14 @@ export const VerifyView = defineView('#verify-tpl', () => ({
     async finish() {
       const body = { token: this.token, password: this.info?.needsPassword ? this.password : null };
       const result = await api('/signup/verify', { method: 'POST', body });
-      store.user = { email: result.email, roles: result.roles };
+      store.user = { email: result.email, roles: result.roles, hasMember: result.hasMember };
       await ensureCsrf();   // the antiforgery token is bound to the identity we just signed in as
-      toast('Welcome to the club! Your invoice is ready.');
-      location.hash = '#/me/invoices';
+      if (result.hasMember) {
+        toast('Welcome to the club! Your invoice is ready.');
+        location.hash = '#/me/invoices';
+      } else {
+        toast('Thank you, your email address is confirmed.');
+        location.hash = '#/join';
+      }
     }
 }), ['token']);

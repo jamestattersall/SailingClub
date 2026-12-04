@@ -29,6 +29,8 @@ public class SiteMenuItem
     /// <summary>Only used on top-level items.</summary>
     public MenuPlacement Placement { get; set; } = MenuPlacement.Top;
     public bool IsVisible { get; set; } = true;
+    /// <summary>Shown (with everything under it) only to current members and club staff. Its pages and documents are refused to anyone else.</summary>
+    public bool MembersOnly { get; set; }
     public MenuItemKind Kind { get; set; } = MenuItemKind.None;
     public string? Url { get; set; }
     public int? SiteDocumentId { get; set; }

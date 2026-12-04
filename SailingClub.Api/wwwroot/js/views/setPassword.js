@@ -2,7 +2,8 @@ import { defineView } from '../defineView.js';
 import { api, ensureCsrf, describeError } from '../api.js';
 import { store, toast } from '../store.js';
 
-// Opened from the "choose your password" email a new login gets (family members added with an email address):
+// Opened from a "choose your password" email: the one a new login gets (family members added with an email address),
+// or the one "Forgot your password?" sends:
 // #/set-password?email=...&token=...  Saving signs them in.
 export const SetPasswordView = defineView('#set-password-tpl', (email, token) => ({
     password: '', confirm: '', error: '', expired: false, busy: false, done: false,
@@ -19,7 +20,7 @@ export const SetPasswordView = defineView('#set-password-tpl', (email, token) =>
         store.user = result;
         await ensureCsrf();   // the antiforgery token is bound to the identity we just signed in as
         toast('Password saved. Welcome!');
-        location.hash = '#/me';
+        location.hash = result.hasMember ? '#/me' : '#/home';   // staff logins have no member pages of their own
       } catch (e) { this.error = describeError(e); this.expired = e?.status === 410; }
       finally { this.busy = false; }
     }

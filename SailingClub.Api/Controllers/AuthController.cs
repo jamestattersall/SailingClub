@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using SailingClub.Infrastructure;
 namespace SailingClub.Api.Controllers;
 
 [ApiController, Route("api/auth")]
-public class AuthController(SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, IAntiforgery antiforgery) : ControllerBase
+public class AuthController(SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, IAntiforgery antiforgery, ClubDbContext db) : ControllerBase
 {
     public record LoginRequest(string Email, string Password, bool Remember);
     public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
@@ -54,13 +56,26 @@ public class AuthController(SignInManager<IdentityUser> signIn, UserManager<Iden
     }
 
     /// <summary>
-    /// From the emailed "choose your password" link (see <see cref="LoginInvites"/>). Sets the password, confirms the email
-    /// (the link proved they receive it) and signs them in. The token works once.
+    /// "Forgot your password?": emails a link to choose a new one (see <see cref="LoginInvites.SendResetAsync"/>).
+    /// The answer is the same whether or not the address has a login, so it cannot be used to find out who is a member.
+    /// </summary>
+    [HttpPost("forgot-password"), AllowAnonymous, EnableRateLimiting("signup")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest r, [FromServices] LoginInvites invites)
+    {
+        var user = await users.FindByEmailAsync(r.Email.Trim());
+        if (user?.Email is not null) await invites.SendResetAsync(user, Request);   // a failure is logged; the answer stays the same
+        return NoContent();
+    }
+
+    /// <summary>
+    /// From an emailed "choose your password" link: a new login (see <see cref="LoginInvites"/>) or "Forgot your password?".
+    /// Sets the password, confirms the email (the link proved they receive it), lifts any lockout and signs them in.
+    /// The token works once.
     /// </summary>
     [HttpPost("set-password"), AllowAnonymous, EnableRateLimiting("login")]
     public async Task<IActionResult> SetPassword(SetPasswordRequest r)
     {
-        const string gone = "This link has expired or has already been used. Ask the club to send a new one, or sign in if you have already chosen a password.";
+        const string gone = "This link has expired or has already been used. Use \"Forgot your password?\" on the sign-in page to get a new one, or sign in if you have already chosen a password.";
         var user = await users.FindByEmailAsync(r.Email.Trim());
         if (user is null) return Problem(gone, statusCode: 410);
 
@@ -79,9 +94,17 @@ public class AuthController(SignInManager<IdentityUser> signIn, UserManager<Iden
             user.EmailConfirmed = true;
             await users.UpdateAsync(user);
         }
+        // Someone locked out by wrong guesses can sign in again once they have proved they own the email address.
+        await users.ResetAccessFailedCountAsync(user);
+        await users.SetLockoutEndDateAsync(user, null);
         await signIn.SignInAsync(user, isPersistent: false);
         return Ok(await Describe(user));
     }
 
-    private async Task<object> Describe(IdentityUser u) => new { email = u.Email, roles = await users.GetRolesAsync(u) };
+    // hasMember: false for a login made online whose membership application has not been sent yet (it goes to #/join).
+    private async Task<object> Describe(IdentityUser u) => new
+    {
+        email = u.Email, roles = await users.GetRolesAsync(u),
+        hasMember = await db.Members.AnyAsync(m => m.IdentityUserId == u.Id)
+    };
 }
