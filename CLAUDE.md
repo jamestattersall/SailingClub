@@ -19,7 +19,7 @@ portal, public home page and online sign-up with email verification. See `README
 
 ## Commands
 - Build: `dotnet build` in the repo root (uses `SailingClub.slnx`). `dotnet build SailingClub.Api` also works (it builds the other two projects as references).
-- Run: `dotnet run --project SailingClub.Api` (https://localhost:7082), or F5 in Visual Studio.
+- Run: `dotnet run --project SailingClub.Api` (https://localhost:7083), or F5 in Visual Studio.
   **Starting the app applies pending migrations** (`Seeder.RunAsync` calls `MigrateAsync`) and seeds data, so running it after a model
   change counts as a database update: ask first.
 - New migration: `dotnet ef migrations add <Name> -p SailingClub.Infrastructure -s SailingClub.Api`
