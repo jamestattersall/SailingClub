@@ -1,6 +1,7 @@
 import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
-import { toast } from '../store.js';
+import { store, toast } from '../store.js';
+import { giftAidDeclaration, giftAidOn } from '../giftAid.js';
 
 // Account (#/me): the member's details, memberships and password. Boats have their own page, My boats (#/me/boats).
 export const MeView = defineView('#me-tpl', () => ({
@@ -16,6 +17,26 @@ export const MeView = defineView('#me-tpl', () => ({
       try { this.apply(await api('/me/profile')); }
       catch (e) { this.error = describeError(e); }
       try { this.keys = await api('/me/keys'); } catch { this.keys = null; }   // the page works without the keys section
+      try { this.donations = await api('/me/donations'); } catch { this.donations = null; }   // and without donations
+    },
+
+    // ---- Donations
+    donations: null, donating: false, gift: { amount: null, giftAid: false }, giftError: '', giftAidDeclaration,
+    giftAidOn,
+    donationText(d) {
+      return { Paid: 'Paid, thank you', Void: 'Cancelled', NotInvoiced: 'On your joining invoice' }[d.payment] ?? 'To pay';
+    },
+    donationClass(d) { return { Paid: 'paid', Void: 'void' }[d.payment] ?? 'issued'; },
+    startDonation() { this.gift = { amount: null, giftAid: false }; this.giftError = ''; this.donating = true; },
+    async donate() {
+      this.busy = true; this.giftError = '';
+      try {
+        this.donations = await api('/me/donations', { method: 'POST', body: { amount: Number(this.gift.amount), giftAid: !!this.gift.giftAid } });
+        this.donating = false;
+        toast(store.actAs ? 'Donation recorded and invoiced to the member.' : 'Thank you for your donation. Its invoice is on My invoices.');
+        this.apply(await api('/me/profile'));   // shows the new invoice to pay
+      } catch (e) { this.giftError = describeError(e); }
+      finally { this.busy = false; }
     },
 
     // ---- Club keys

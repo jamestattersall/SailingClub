@@ -244,6 +244,12 @@ public class JoinInput : JoinDetails
 {
     [MaxLength(10, ErrorMessage = "Ask for up to 10 boats here; contact the boat park manager about more.")]
     public List<MyBoatInput> Boats { get; set; } = [];
+    /// <summary>
+    /// An optional donation, added to the joining invoice. Only on the applicant's own form (not staff "Add a member"),
+    /// because the Gift Aid declaration must be the donor's own.
+    /// </summary>
+    [Range(typeof(decimal), "0", "10000", ErrorMessage = Donations.AmountMessage)] public decimal? Donation { get; set; }
+    public bool GiftAid { get; set; }
 }
 
 /// <summary>
@@ -441,6 +447,31 @@ public class ManualRefundInput
     public DateOnly? On { get; set; }
     [StringLength(100)] public string? Reference { get; set; }
 }
+// ---- Donations
+/// <summary>A donation as its donor sees it on My details. Payment comes from its invoice, as for a key deposit.</summary>
+public record DonationView(int DonationId, decimal Amount, DateOnly MadeOn, bool GiftAid, KeyPayment Payment, int? InvoiceId);
+/// <summary>The member's donations. HasAddress: Gift Aid can be declared (HMRC needs the donor's home address).</summary>
+public record MyDonations(bool HasAddress, List<DonationView> Donations);
+public class DonationInput
+{
+    [Range(typeof(decimal), "1", "10000", ErrorMessage = Donations.AmountMessage)] public decimal Amount { get; set; }
+    /// <summary>The donor declares they are a UK taxpayer and want the club to claim Gift Aid on this donation.</summary>
+    public bool GiftAid { get; set; }
+}
+
+/// <summary>Which donations the office Donations page lists. GiftAid: paid with Gift Aid declared, the ones to claim.</summary>
+public enum DonationFilter { All, Paid, GiftAid }
+/// <summary>
+/// A donation on the office Donations page. Date: when it was paid, or when it was made if not paid yet. The Gift Aid name
+/// and address are as the donor declared them.
+/// </summary>
+public record DonationRow(int DonationId, int MemberId, string Donor, DateOnly MadeOn, DateOnly? PaidOn, DateOnly Date, decimal Amount,
+    bool GiftAid, decimal GiftAidAmount, KeyPayment Payment, int? InvoiceId, string? GiftAidFirstName, string? GiftAidLastName,
+    string? GiftAidHouse, string? GiftAidAddress, string? GiftAidPostcode);
+/// <summary>Totals cover the donations listed. GiftAidToClaim: 25% of those paid with Gift Aid.</summary>
+public record DonationReport(DateOnly From, DateOnly To, List<DonationRow> Donations, decimal Total, decimal PaidTotal,
+    decimal GiftAidDonated, decimal GiftAidToClaim);
+
 public record KeySettings(decimal KeyDeposit);
 public class KeySettingsInput
 {

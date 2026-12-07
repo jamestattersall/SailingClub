@@ -37,6 +37,7 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<JoinPageContent> JoinPages => Set<JoinPageContent>();
     public DbSet<JoinPagePicture> JoinPagePictures => Set<JoinPagePicture>();
     public DbSet<KeyRequest> KeyRequests => Set<KeyRequest>();
+    public DbSet<Donation> Donations => Set<Donation>();
     public DbSet<ClubSettings> ClubSettings => Set<ClubSettings>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -211,6 +212,18 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.HasIndex(x => x.GoCardlessRefundId).IsUnique().HasFilter("[GoCardlessRefundId] IS NOT NULL");
             e.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
             // The invoice line stays (invoices are records), so a key can always find what it was charged on.
+            e.HasOne(x => x.InvoiceLine).WithMany().HasForeignKey(x => x.InvoiceLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Donation>(e =>
+        {
+            e.Property(x => x.GiftAidFirstName).HasMaxLength(80);
+            e.Property(x => x.GiftAidLastName).HasMaxLength(80);
+            e.Property(x => x.GiftAidHouse).HasMaxLength(150);
+            e.Property(x => x.GiftAidAddress).HasMaxLength(400);
+            e.Property(x => x.GiftAidPostcode).HasMaxLength(12);
+            e.HasIndex(x => x.MadeOn);
+            e.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
+            // The invoice line stays (invoices are records), so a donation can always find what it was charged on.
             e.HasOne(x => x.InvoiceLine).WithMany().HasForeignKey(x => x.InvoiceLineId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<ProcessedWebhookEvent>(e =>

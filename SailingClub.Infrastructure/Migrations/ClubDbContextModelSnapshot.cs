@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204220222_AddClubKeys";
+    public override string LastMigrationId => "20261207160443_AddDonations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -517,6 +517,61 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("DiscountCategoryId");
 
                 b.ToTable("DiscountCategories");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.Donation", b =>
+            {
+                var donationId = b.Property<int>("DonationId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(donationId);
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(9, 2)
+                    .HasColumnType("decimal(9,2)");
+
+                b.Property<bool>("GiftAid")
+                    .HasColumnType("bit");
+
+                b.Property<string>("GiftAidAddress")
+                    .HasMaxLength(400)
+                    .HasColumnType("nvarchar(400)");
+
+                b.Property<string>("GiftAidFirstName")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("GiftAidHouse")
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
+
+                b.Property<string>("GiftAidLastName")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("GiftAidPostcode")
+                    .HasMaxLength(12)
+                    .HasColumnType("nvarchar(12)");
+
+                b.Property<int?>("InvoiceLineId")
+                    .HasColumnType("int");
+
+                b.Property<DateOnly>("MadeOn")
+                    .HasColumnType("date");
+
+                b.Property<int>("MemberId")
+                    .HasColumnType("int");
+
+                b.HasKey("DonationId");
+
+                b.HasIndex("InvoiceLineId");
+
+                b.HasIndex("MadeOn");
+
+                b.HasIndex("MemberId");
+
+                b.ToTable("Donations");
             });
 
         modelBuilder.Entity("SailingClub.Domain.DutyAssignment", b =>
@@ -1446,6 +1501,24 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("EventType");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.Donation", b =>
+            {
+                b.HasOne("SailingClub.Domain.InvoiceLine", "InvoiceLine")
+                    .WithMany()
+                    .HasForeignKey("InvoiceLineId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("SailingClub.Domain.Member", "Member")
+                    .WithMany()
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("InvoiceLine");
+
+                b.Navigation("Member");
             });
 
         modelBuilder.Entity("SailingClub.Domain.DutyAssignment", b =>

@@ -60,6 +60,11 @@ public class JoinController(ClubDbContext db, UserManager<IdentityUser> users, B
         };
         db.Memberships.Add(membership);
         if (input.OrderKey) ClubKeys.Order(db, member, await ClubKeys.DepositAsync(db), today);   // billed with the membership
+        if (input.Donation is { } amount && amount > 0)   // billed with the membership too
+        {
+            var (_, donationError) = Donations.Make(db, member, amount, input.GiftAid, today);
+            if (donationError is not null) return Problem(donationError, statusCode: 400);
+        }
 
         if (input.Boats.Count == 0)
         {
@@ -120,6 +125,7 @@ public class JoinController(ClubDbContext db, UserManager<IdentityUser> users, B
         db.DutyAssignments.RemoveRange(await db.DutyAssignments.Where(a => a.MemberId == member.MemberId).ToListAsync());
         db.Memberships.RemoveRange(await db.Memberships.Where(x => x.MemberId == member.MemberId).ToListAsync());
         db.KeyRequests.RemoveRange(await db.KeyRequests.Where(k => k.MemberId == member.MemberId).ToListAsync());   // not invoiced yet
+        db.Donations.RemoveRange(await db.Donations.Where(d => d.MemberId == member.MemberId).ToListAsync());       // nor these
         var family = member.HouseholdId is int id ? await db.Households.FindAsync(id) : null;
         db.Members.Remove(member);
         if (family is not null) db.Households.Remove(family);

@@ -96,8 +96,8 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
         var discount = await db.DiscountCategories.FindAsync(request.DiscountCategoryId);
         if (discount is null || !discount.IsActive) return Problem("Choose an available discount.", statusCode: 400);
 
-        // Key deposits are refundable, so a discount never reduces them.
-        var amount = DiscountRules.Compute(discount, i.Total - await ClubKeys.DepositsOnAsync(db, i));
+        // Key deposits are refundable and donations are gifts, so a discount never reduces either.
+        var amount = DiscountRules.Compute(discount, i.Total - await ClubKeys.DepositsOnAsync(db, i) - await Donations.OnInvoiceAsync(db, i));
         if (amount <= 0) return Problem("That discount would not reduce this invoice.", statusCode: 400);
         if (i.Total - amount < i.Paid)
             return Problem("That discount is bigger than what is still owed, because part of the invoice is already paid.", statusCode: 400);

@@ -2,6 +2,7 @@ import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
 import { store, toast } from '../store.js';
 import { blankBoat, boatBody } from '../boatForm.js';
+import { giftAidDeclaration, giftAidOn } from '../giftAid.js';
 
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
@@ -9,7 +10,7 @@ const blankForm = () => ({
   firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null, gender: null,
   addressLine1: '', addressLine2: '', city: '', postcode: '',
   emergencyContactName: '', emergencyContactPhone: '',
-  membershipTypeId: '', boats: [], orderKey: false
+  membershipTypeId: '', boats: [], orderKey: false, donation: null, giftAid: false
 });
 
 // The membership application, in two places:
@@ -23,13 +24,16 @@ export const SignupView = defineView('#signup-tpl', (office, withBoats) => ({
     step: 'details',   // 'details', then 'boats' when asking for a space
     options: null, me: null, loading: true, error: '', busy: false, sentTo: '', resent: false, sent: false,
     form: blankForm(),
+    giftAidDeclaration, giftAidOn,
+    // The donation entered, in pounds (none on the office form: a Gift Aid declaration must be the donor's own).
+    donation() { const n = Number(this.form.donation); return !this.office && n > 0 ? Math.round(n * 100) / 100 : 0; },
 
     chosen() { return this.options?.membershipTypes.find(t => t.membershipTypeId === Number(this.form.membershipTypeId)); },
     boatFee(b) { return this.options?.boatTypes.find(t => t.boatTypeId === Number(b.boatTypeId))?.annualStorageFee ?? 0; },
     boatTypeName(b) { return this.options?.boatTypes.find(t => t.boatTypeId === Number(b.boatTypeId))?.name ?? 'boat'; },
     total() {
       return (this.chosen()?.feeToday ?? 0) + this.form.boats.reduce((n, b) => n + this.boatFee(b), 0)
-        + (this.form.orderKey ? this.options?.keyDeposit ?? 0 : 0);
+        + (this.form.orderKey ? this.options?.keyDeposit ?? 0 : 0) + this.donation();
     },
     addBoat() { this.form.boats.push(blankBoat()); },
     removeBoat(i) { this.form.boats.splice(i, 1); },
@@ -66,7 +70,9 @@ export const SignupView = defineView('#signup-tpl', (office, withBoats) => ({
           window.scrollTo(0, 0);
           return;
         }
-        const result = await api('/join', { method: 'POST', body: { ...details, boats: this.withBoats ? f.boats.map(boatBody) : [] } });
+        const donation = this.donation();
+        const result = await api('/join', { method: 'POST', body: { ...details, boats: this.withBoats ? f.boats.map(boatBody) : [],
+          donation: donation || null, giftAid: donation > 0 && !!f.giftAid } });
         store.user = { ...store.user, hasMember: true };
         if (result.awaitingBoatSpace) { this.sent = true; window.scrollTo(0, 0); }
         else { toast('Welcome to the club! Your invoice is ready.'); location.hash = '#/me/invoices'; }

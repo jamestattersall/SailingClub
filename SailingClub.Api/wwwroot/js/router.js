@@ -18,6 +18,7 @@ import { InvoicesView } from './views/invoices.js';
 import { RenewalsView } from './views/renewals.js';
 import { DiscountsView } from './views/discounts.js';
 import { KeysView } from './views/keys.js';
+import { DonationsView } from './views/donations.js';
 import { BoatTypesView } from './views/boatTypes.js';
 import { MembershipTypesView } from './views/membershipTypes.js';
 import { BoatsView } from './views/boats.js';
@@ -81,6 +82,7 @@ const routes = [
   { path: '/renewals', component: RenewalsView, meta: { page: 'renewals', roles: money } },
   { path: '/discounts', component: DiscountsView, meta: { page: 'discounts', roles: money } },
   { path: '/keys', component: KeysView, meta: { page: 'keys', roles: money } },
+  { path: '/donations', component: DonationsView, meta: { page: 'donations', roles: money } },
   { path: '/membership-types', component: MembershipTypesView, meta: { page: 'membershipTypes', roles: money } },
   { path: '/boat-types', component: BoatTypesView, meta: { page: 'boatTypes', roles: money } },
   { path: '/boats', component: BoatsView, meta: { page: 'boats', roles: office } },

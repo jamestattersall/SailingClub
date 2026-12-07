@@ -110,6 +110,7 @@ public static class Joining
         }
 
         await ClubKeys.AddWaitingDepositsAsync(db, member, invoice);   // a key ordered on the join form
+        await Donations.AddWaitingAsync(db, member, invoice);         // a donation made on the join form
 
         var settled = invoice.Total <= 0;
         if (settled) invoice.Status = InvoiceStatus.Paid;
