@@ -6,10 +6,10 @@ import { blankBoat, boatBody } from '../boatForm.js';
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 const blankForm = () => ({
-  firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null,
+  firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null, gender: null,
   addressLine1: '', addressLine2: '', city: '', postcode: '',
   emergencyContactName: '', emergencyContactPhone: '',
-  membershipTypeId: '', boats: []
+  membershipTypeId: '', boats: [], orderKey: false
 });
 
 // The membership application, in two places:
@@ -27,7 +27,10 @@ export const SignupView = defineView('#signup-tpl', (office, withBoats) => ({
     chosen() { return this.options?.membershipTypes.find(t => t.membershipTypeId === Number(this.form.membershipTypeId)); },
     boatFee(b) { return this.options?.boatTypes.find(t => t.boatTypeId === Number(b.boatTypeId))?.annualStorageFee ?? 0; },
     boatTypeName(b) { return this.options?.boatTypes.find(t => t.boatTypeId === Number(b.boatTypeId))?.name ?? 'boat'; },
-    total() { return (this.chosen()?.feeToday ?? 0) + this.form.boats.reduce((n, b) => n + this.boatFee(b), 0); },
+    total() {
+      return (this.chosen()?.feeToday ?? 0) + this.form.boats.reduce((n, b) => n + this.boatFee(b), 0)
+        + (this.form.orderKey ? this.options?.keyDeposit ?? 0 : 0);
+    },
     addBoat() { this.form.boats.push(blankBoat()); },
     removeBoat(i) { this.form.boats.splice(i, 1); },
 
@@ -50,10 +53,10 @@ export const SignupView = defineView('#signup-tpl', (office, withBoats) => ({
       if (this.withBoats && !this.form.boats.length) { this.error = 'Add the boat you would like to keep at the club.'; return; }
       const f = this.form;
       const details = {
-        firstName: f.firstName, lastName: f.lastName, phone: f.phone, dateOfBirth: f.dateOfBirth || null,
+        firstName: f.firstName, lastName: f.lastName, phone: f.phone, dateOfBirth: f.dateOfBirth || null, gender: f.gender,
         addressLine1: f.addressLine1, addressLine2: text(f.addressLine2), city: f.city, postcode: f.postcode,
         emergencyContactName: text(f.emergencyContactName), emergencyContactPhone: text(f.emergencyContactPhone),
-        membershipTypeId: Number(f.membershipTypeId)
+        membershipTypeId: Number(f.membershipTypeId), orderKey: !!f.orderKey
       };
       this.busy = true;
       try {

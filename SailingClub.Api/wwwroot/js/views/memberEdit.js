@@ -2,7 +2,7 @@ import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
 import { store, toast } from '../store.js';
 
-const blank = () => ({ firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null, status: 'Active',
+const blank = () => ({ firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null, gender: null, status: 'Active',
   emergencyContactName: '', emergencyContactPhone: '', medicalNotes: '', rowVersion: null,
   householdId: null, householdName: null, address: null, hasLogin: false });
 const blankAddr = () => ({ line1: '', line2: '', city: '', postcode: '' });

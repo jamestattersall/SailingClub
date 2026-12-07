@@ -92,6 +92,46 @@ public class StorageController(ClubDbContext db) : ControllerBase
     }
 
     /// <summary>
+    /// From the Boats page: gives a boat a space for a season, moves it to another, or (StorageSpaceId null) releases it.
+    /// The same rules as Allocate: only a boat kept at the club (Stored) can be given a space; a boat waiting for one is
+    /// decided on Boat park requests. Like any allocation, it never changes an invoice.
+    /// </summary>
+    [HttpPut("boats/{boatId:int}/space")]
+    public async Task<ActionResult<BoatSpaceResult>> SetBoatSpace(int boatId, BoatSpaceRequest request)
+    {
+        var boat = await db.Boats.FindAsync(boatId);
+        if (boat is null) return NotFound();
+        var season = await db.Seasons.FindAsync(request.SeasonId);
+        if (season is null) return Problem("Season not found.", statusCode: 400);
+        var current = await db.StorageAllocations.Include(a => a.Space)
+            .FirstOrDefaultAsync(a => a.BoatId == boatId && a.SeasonId == season.SeasonId);
+
+        if (request.StorageSpaceId is not int spaceId)
+        {
+            if (current is not null) { db.StorageAllocations.Remove(current); await db.SaveChangesAsync(); }
+            return new BoatSpaceResult(null);
+        }
+
+        if (boat.Status == BoatStatus.Requested)
+            return Problem($"{boat.Name} is waiting for a space. Allocate it on the Boat park requests screen, so the owner is charged and told.", statusCode: 409);
+        if (boat.Status != BoatStatus.Stored)
+            return Problem($"{boat.Name} is not kept at the club ({boat.Status.ToString().ToLowerInvariant()}), so it cannot have a space.", statusCode: 409);
+        var space = await db.StorageSpaces.FindAsync(spaceId);
+        if (space is null || !space.IsActive) return Problem("Choose an active storage space.", statusCode: 400);
+        if (current?.StorageSpaceId == spaceId) return new BoatSpaceResult(space.Code);
+        var holder = await db.StorageAllocations.Where(a => a.StorageSpaceId == spaceId && a.SeasonId == season.SeasonId)
+            .Select(a => a.Boat.Name).FirstOrDefaultAsync();
+        if (holder is not null) return Problem($"{space.Code} is already taken for {season.Name} by {holder}.", statusCode: 409);
+
+        if (current is not null) current.StorageSpaceId = spaceId;   // a move keeps the one allocation for the season
+        else db.StorageAllocations.Add(new StorageAllocation { StorageSpaceId = spaceId, BoatId = boatId, SeasonId = season.SeasonId });
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException)
+        { return Problem("That space was just allocated by someone else. Reload and try again.", statusCode: 409); }
+        return new BoatSpaceResult(space.Code);
+    }
+
+    /// <summary>
     /// How the storage spaces differ from the boat park plan: spaces on the plan that are not set up yet, spaces that are not
     /// on the plan (with how many boats they hold or held), and spaces whose area is different.
     /// </summary>
