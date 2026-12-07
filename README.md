@@ -196,7 +196,9 @@ Configure the `Email` section of appsettings (keep the password in user-secrets:
 `Host`, `Port` (587), `EnableSsl` (TLS from the start on port 465, STARTTLS on other ports; sent with MailKit), `User`, `Password`, `FromAddress`, `FromName`,
 `ReplyTo` (where members' replies go, e.g. when sending from a DoNotReply address; empty sends replies to the sender),
 `BaseUrl` (public site address, e.g. `https://www.example.org`; required outside Development so links cannot be forged via the Host header),
-`BoatParkAddress` (where boat park requests and removals are emailed).
+`BoatParkAddress` (where boat park requests and removals are emailed),
+`TestRecipient` (for testing: when set, every email the app sends goes to this address instead, with `[TEST for <real address>]` in
+the subject and the real recipient named at the top; a warning is logged at startup while it is set. Leave it empty in live use).
 In Development with no `Host`, the email is written to the console log so you can copy the link.
 
 ## Home page: coming events
