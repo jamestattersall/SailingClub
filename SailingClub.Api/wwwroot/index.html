@@ -66,6 +66,7 @@
       <a v-if="can('Admin', 'Treasurer')" href="#/renewals" :class="{ on: page === 'renewals' }">Renewals</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/discounts" :class="{ on: page === 'discounts' }">Discounts</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/keys" :class="{ on: page === 'keys' }">Keys</a>
+      <a v-if="can('Admin', 'Treasurer')" href="#/donations" :class="{ on: page === 'donations' }">Donations</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/membership-types" :class="{ on: page === 'membershipTypes' }">Membership types</a>
       <a v-if="can('Admin', 'Treasurer')" href="#/boat-types" :class="{ on: page === 'boatTypes' }">Boat types</a>
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/boats" :class="{ on: page === 'boats' }">Boats</a>
@@ -408,6 +409,51 @@
       <tr v-if="!loading && !items.length"><td colspan="6" class="empty">{{ open ? 'No keys need anything doing.' : 'No keys ordered yet.' }}</td></tr>
     </tbody>
   </table>
+</template>
+
+<!-- Donations (#/donations, Admin and Treasurer): donations in a date range, with totals and a CSV for the Gift Aid claim. -->
+<template id="donations-tpl">
+  <header class="bar">
+    <h1>Donations <small v-if="report">{{ report.donations.length }}</small></h1>
+    <a class="btn" :href="exportUrl()" download>Download CSV</a>
+  </header>
+  <p class="hint">Members donate on the join form or from their Account page, and can declare Gift Aid. A paid donation is dated
+    when it was paid, an unpaid one when it was made. To claim Gift Aid, choose "Paid with Gift Aid" and download the CSV: its
+    first columns follow HMRC's Gift Aid schedule, so they can be copied into it.</p>
+
+  <form class="filters" @submit.prevent="load()">
+    <label class="inline">From <input type="date" v-model="from" required></label>
+    <label class="inline">To <input type="date" v-model="to" required></label>
+    <select v-model="show" @change="load()" aria-label="Which donations">
+      <option value="All">All donations</option>
+      <option value="Paid">Paid</option>
+      <option value="GiftAid">Paid with Gift Aid (to claim)</option>
+    </select>
+    <button :disabled="loading">Show</button>
+  </form>
+  <p class="err" v-if="error">{{ error }}</p>
+
+  <div v-if="report">
+    <p class="totals">
+      Donated: <strong>{{ money(report.total) }}</strong> &middot; Paid: <strong>{{ money(report.paidTotal) }}</strong>
+      &middot; Paid with Gift Aid: <strong>{{ money(report.giftAidDonated) }}</strong>
+      &middot; Gift Aid to claim: <strong>{{ money(report.giftAidToClaim) }}</strong>
+    </p>
+    <table>
+      <thead><tr><th>Date</th><th>Member</th><th class="num">Amount</th><th>Gift Aid</th><th>Gift Aid name and address</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr v-for="d in report.donations" :key="d.donationId">
+          <td>{{ fmtDate(d.date) }}<span class="hint" v-if="d.paidOn && d.paidOn !== d.madeOn"><br>made {{ fmtDate(d.madeOn) }}</span></td>
+          <td><a v-if="can('Admin', 'Secretary')" :href="'#/members/' + d.memberId">{{ d.donor }}</a><span v-else>{{ d.donor }}</span></td>
+          <td class="num">{{ money(d.amount) }}</td>
+          <td>{{ d.giftAid ? 'Yes, ' + money(d.giftAidAmount) : 'No' }}</td>
+          <td><span v-if="d.giftAid">{{ d.giftAidFirstName }} {{ d.giftAidLastName }}<br><span class="hint">{{ address(d) }}</span></span><span v-else>–</span></td>
+          <td><span class="pennant" :class="statusClass(d)">{{ statusText(d) }}</span><span class="hint" v-if="d.invoiceId"><br>invoice {{ d.invoiceId }}</span></td>
+        </tr>
+        <tr v-if="!loading && !report.donations.length"><td colspan="6" class="empty">No donations in these dates.</td></tr>
+      </tbody>
+    </table>
+  </div>
 </template>
 
 <template id="households-tpl">
@@ -1094,6 +1140,35 @@
       <p class="err" v-if="keyError">{{ keyError }}</p>
     </section>
 
+    <section class="card" v-if="donations">
+      <h2>Donations</h2>
+      <table class="slim" v-if="donations.donations.length">
+        <tr v-for="d in donations.donations" :key="d.donationId">
+          <td>{{ fmtDate(d.madeOn) }}</td>
+          <td>{{ money(d.amount) }}<span class="hint" v-if="d.giftAid"> with Gift Aid</span></td>
+          <td><span class="pennant" :class="donationClass(d)">{{ donationText(d) }}</span></td>
+        </tr>
+      </table>
+      <p class="hint" v-else>Donations help the club look after its boats, buildings and training. Thank you for thinking of us.</p>
+      <p class="actions" v-if="!donating"><button @click="startDonation()">Make a donation</button></p>
+      <form class="grid" v-if="donating" @submit.prevent="donate()">
+        <label>Amount (£) <input type="number" v-model="gift.amount" required min="1" max="10000" step="0.01" inputmode="decimal"></label>
+        <span></span>
+        <label class="check wide" v-if="donations.hasAddress"><input type="checkbox" v-model="gift.giftAid">
+          {{ store.actAs ? 'The member has made this Gift Aid declaration:' : 'Add Gift Aid' }}
+          <span class="hint">{{ giftAidDeclaration }}</span>
+          <span class="hint" v-if="gift.amount > 0"> Gift Aid would add {{ money(giftAidOn(gift.amount)) }} at no cost to {{ store.actAs ? 'them' : 'you' }}.</span></label>
+        <p class="hint wide" v-else>Gift Aid needs {{ store.actAs ? 'the member\'s' : 'your' }} home address on {{ store.actAs ? 'their' : 'your' }} record.
+          Ask the membership secretary to add it to give with Gift Aid.</p>
+        <p class="hint wide">An invoice for the donation goes to {{ store.actAs ? 'the member' : 'you' }}, to pay like any other.</p>
+        <p class="err wide" v-if="giftError">{{ giftError }}</p>
+        <p class="wide actions row-actions">
+          <button class="primary" :disabled="busy">Donate</button>
+          <button type="button" @click="donating = false">Cancel</button>
+        </p>
+      </form>
+    </section>
+
     <form class="grid card" v-if="!store.actAs" @submit.prevent="save()">
       <h2 class="wide">Contact and emergency details</h2>
       <label>Phone <input v-model="form.phone" maxlength="30"></label>
@@ -1434,6 +1509,16 @@
         <p class="hint wide">Membership runs to {{ fmtDate(options.seasonEnds) }}. For the rest of this year you pay the annual cost ÷ 365 × the days remaining.</p>
         <label class="check wide"><input type="checkbox" v-model="form.orderKey"> Order a club key ({{ money(options.keyDeposit) }} deposit)
           <span class="hint">The deposit goes on {{ office ? 'their' : 'your' }} joining invoice. The key is handed over once it is paid, and the deposit is refunded when the key comes back.</span></label>
+
+        <template v-if="!office">
+          <h2 class="wide">A donation (optional)</h2>
+          <p class="hint wide">If you would like to give a little extra to help the club, enter an amount. It goes on your joining invoice.</p>
+          <label>Donation (£) <input type="number" v-model="form.donation" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+          <span></span>
+          <label class="check wide" v-if="form.donation > 0"><input type="checkbox" v-model="form.giftAid"> Add Gift Aid
+            <span class="hint">{{ giftAidDeclaration }}</span>
+            <span class="hint"> Gift Aid would add {{ money(giftAidOn(form.donation)) }} at no cost to you.</span></label>
+        </template>
       </template>
 
       <template v-if="step === 'boats'">
@@ -1459,6 +1544,7 @@
           </tr>
           <tr v-for="(b, i) in form.boats.filter(x => x.boatTypeId)" :key="i"><td>Boat storage: {{ b.name || 'your boat' }} ({{ boatTypeName(b) }}), if a space is allocated</td><td class="num">{{ money(boatFee(b)) }}</td></tr>
           <tr v-if="form.orderKey"><td>Club key deposit (refunded when the key is returned)</td><td class="num">{{ money(options.keyDeposit) }}</td></tr>
+          <tr v-if="donation()"><td>Donation to the club{{ form.giftAid ? ' (Gift Aid declared)' : '' }}</td><td class="num">{{ money(donation()) }}</td></tr>
           <tr class="total"><td>Total</td><td class="num">{{ money(total()) }}</td></tr>
         </table>
         <p class="hint" v-if="office">Worked out on the day they finish joining. Their membership starts when the invoice is paid.</p>

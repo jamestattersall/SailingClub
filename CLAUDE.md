@@ -28,7 +28,7 @@ portal, public home page and online sign-up with email verification. See `README
 - The owner creates and applies migrations. Write the model and DbContext changes, then tell them the migration name to use and any data
   that must be cleared first. Do not run `database update` or `database drop` unless asked.
 - Front-end JS has no build, so check syntax with `node --check` on a copy named `.mjs`.
-- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddClubKeys`); check there before adding one.
+- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddDonations`); check there before adding one.
 - EF Core 11 throws on synchronous I/O: keep all EF calls async.
 
 ## Domain rules to keep
@@ -50,7 +50,13 @@ portal, public home page and online sign-up with email verification. See `README
   `#/me/boat-park` page draws it). Space codes in the database should match it; Storage "Match spaces to the map" brings them in line.
 - Discounts are manual categories (fixed or percent), applied to the invoice total, or in the renewals preview. A discount is one negative
   invoice line per invoice, never more than what is still owed. A renewal invoice that is fully discounted is created Paid.
-  Discounts never reduce key deposits (`ClubKeys.DepositsOnAsync`).
+  Discounts never reduce key deposits (`ClubKeys.DepositsOnAsync`) or donations (`Donations.OnInvoiceAsync`).
+- Donations (`Donation`, `Donations`, `MyDonationsController`): made on the online join form (on the joining invoice, via
+  `Joining.IssueAsync`) or from Account (`/api/me/donations`, its own invoice). Always billed to the donor, never the family lead.
+  With Gift Aid, the donor's name and address are copied onto the donation when declared. Paid/unpaid comes from the invoice.
+  Not offered on staff "Add a member", because the Gift Aid declaration must be the donor's own.
+  The office Donations page (`DonationsController`, Admin/Treasurer) lists them by date (paid date, else date made; default the
+  current tax year) and exports a CSV whose first nine columns follow HMRC's Gift Aid schedule.
 - Club keys (`KeyRequest`, `ClubKeys`, `KeysController`): ordered on the join form (deposit on the joining invoice, via `Joining.IssueAsync`)
   or by an Active member (`/api/me/keys`, its own invoice to the payer). Status Ordered → HandedOver (only once the invoice is Paid) →
   Returned → Refunded, or Cancelled. Each key stores the deposit it was charged (`ClubSettings.KeyDeposit` is for new orders). Refunds go

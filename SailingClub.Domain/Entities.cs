@@ -353,6 +353,35 @@ public class KeyRequest
     public string? Notes { get; set; }
 }
 
+/// <summary>
+/// A donation to the club, made by a member on the join form (it goes on the joining invoice) or from My details (its own
+/// invoice). Billed to the donor themselves, never to the family's lead member, because a Gift Aid declaration is the
+/// donor's own. Whether it is paid comes from its invoice.
+/// </summary>
+public class Donation
+{
+    public int DonationId { get; set; }
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    public decimal Amount { get; set; }
+    public DateOnly MadeOn { get; set; }
+    /// <summary>The donor declared they are a UK taxpayer and asked the club to claim Gift Aid on this donation.</summary>
+    public bool GiftAid { get; set; }
+    /// <summary>
+    /// The donor's name and home address when the Gift Aid declaration was made: HMRC needs them for the claim, and the
+    /// member's address can change later. Null without Gift Aid.
+    /// </summary>
+    public string? GiftAidFirstName { get; set; }
+    public string? GiftAidLastName { get; set; }
+    /// <summary>HMRC's "house name or number": the number that starts the first address line, or else that whole line.</summary>
+    public string? GiftAidHouse { get; set; }
+    public string? GiftAidAddress { get; set; }
+    public string? GiftAidPostcode { get; set; }
+    /// <summary>The donation's invoice line. Null while a new member's invoice waits for the boat park's decision.</summary>
+    public int? InvoiceLineId { get; set; }
+    public InvoiceLine? InvoiceLine { get; set; }
+}
+
 /// <summary>Club-wide settings an admin can change. One row; when there is none yet the defaults apply.</summary>
 public class ClubSettings
 {
