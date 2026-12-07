@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 namespace SailingClub.Domain;
 
 public enum MemberStatus : byte { Active = 1, Lapsed = 2, Resigned = 3 }
+/// <summary>As the member chose to give it. A member with none recorded has a null Gender.</summary>
+public enum Gender : byte { Female = 1, Male = 2, PreferNotToSay = 3 }
 /// <summary>
 /// AwaitingBoatSpace: a new member asked for a boat space when joining. No invoice yet: it is issued when the boat park
 /// manager allocates a space (or, if there is no space, when the applicant chooses to join without one).
@@ -53,6 +55,8 @@ public class Member
     public string? Email { get; set; }
     public string? Phone { get; set; }
     public DateOnly? DateOfBirth { get; set; }
+    /// <summary>Null: not recorded.</summary>
+    public Gender? Gender { get; set; }
     public DateOnly JoinedOn { get; set; }
     public MemberStatus Status { get; set; } = MemberStatus.Active;
     public string? EmergencyContactName { get; set; }
@@ -312,4 +316,47 @@ public class PendingSignup
     public string PayloadJson { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }
     public DateTime LastSentAtUtc { get; set; }
+}
+
+/// <summary>
+/// A club key on deposit. Ordered: the deposit is (or will be) on an invoice, the key not yet handed over. HandedOver: the
+/// member has it. Returned: brought back, deposit still to refund. Refunded: deposit paid back. Cancelled: never handed
+/// over and nothing paid (the order was cancelled or its invoice voided).
+/// </summary>
+public enum KeyStatus : byte { Ordered = 1, HandedOver = 2, Returned = 3, Refunded = 4, Cancelled = 5 }
+
+/// <summary>One key ordered by (and lent to) a member. Its deposit is billed to the family's lead member like other charges.</summary>
+public class KeyRequest
+{
+    public int KeyRequestId { get; set; }
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    /// <summary>The deposit charged when it was ordered, so the refund matches even if the club's deposit changes.</summary>
+    public decimal Deposit { get; set; }
+    public KeyStatus Status { get; set; } = KeyStatus.Ordered;
+    public DateOnly OrderedOn { get; set; }
+    /// <summary>The deposit's invoice line. Null while a new member's invoice waits for the boat park's decision.</summary>
+    public int? InvoiceLineId { get; set; }
+    public InvoiceLine? InvoiceLine { get; set; }
+    /// <summary>Which key was handed over (the number stamped on it), if the club numbers them.</summary>
+    public string? KeyNumber { get; set; }
+    public DateOnly? HandedOverOn { get; set; }
+    public DateOnly? ReturnedOn { get; set; }
+    public DateOnly? RefundedOn { get; set; }
+    public PaymentMethod? RefundMethod { get; set; }
+    public string? RefundReference { get; set; }
+    /// <summary>The GoCardless refund ("RF..."), when the deposit went back through GoCardless.</summary>
+    public string? GoCardlessRefundId { get; set; }
+    /// <summary>GoCardless refunds tried so far: part of each attempt's idempotency key, so a retry after a failed refund is a new refund.</summary>
+    public int RefundAttempts { get; set; }
+    /// <summary>Anything worth knowing, e.g. that a GoCardless refund failed.</summary>
+    public string? Notes { get; set; }
+}
+
+/// <summary>Club-wide settings an admin can change. One row; when there is none yet the defaults apply.</summary>
+public class ClubSettings
+{
+    public int ClubSettingsId { get; set; }
+    public decimal KeyDeposit { get; set; } = DefaultKeyDeposit;
+    public const decimal DefaultKeyDeposit = 40m;
 }

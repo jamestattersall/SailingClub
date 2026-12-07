@@ -39,7 +39,8 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         var season = await Joining.SeasonAsync(db);
         var boatTypes = await db.BoatTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.Name)
             .Select(t => new BoatTypeDto(t.BoatTypeId, t.Name, t.AnnualStorageFee, t.IsActive)).ToListAsync();
-        if (season is null) return new(false, Joining.Closed, null, null, [], boatTypes);
+        var keyDeposit = await ClubKeys.DepositAsync(db);
+        if (season is null) return new(false, Joining.Closed, null, null, [], boatTypes, keyDeposit);
 
         var types = await db.MembershipTypes.AsNoTracking().Where(t => t.IsActive).OrderByDescending(t => t.AnnualFee).ToListAsync();
         var options = types.Select(t =>
@@ -47,7 +48,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
             var (days, amount) = PricingRules.JoiningCharge(t.AnnualFee, today, season.EndsOn);
             return new MembershipTypeOption(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.IsHousehold, amount, days, t.Description);
         }).ToList();
-        return new(true, null, season.Name, season.EndsOn, options, boatTypes);
+        return new(true, null, season.Name, season.EndsOn, options, boatTypes, keyDeposit);
     }
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
@@ -253,6 +254,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         db.Members.Add(member);
         var membership = new Membership { Member = member, SeasonId = season!.SeasonId, MembershipTypeId = type!.MembershipTypeId };
         db.Memberships.Add(membership);
+        if (input.OrderKey) ClubKeys.Order(db, member, await ClubKeys.DepositAsync(db), today);
         var invoice = await Joining.IssueAsync(db, member, membership, type, season, today);
 
         db.PendingSignups.Remove(pending);

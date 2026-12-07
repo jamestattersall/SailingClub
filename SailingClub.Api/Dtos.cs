@@ -28,7 +28,7 @@ public record MemberListItem(int MemberId, string FirstName, string LastName, st
 public record MemberDetail(int MemberId, string FirstName, string LastName, string? Email, string? Phone,
     DateOnly? DateOfBirth, DateOnly JoinedOn, MemberStatus Status, string? EmergencyContactName,
     string? EmergencyContactPhone, string? MedicalNotes, string RowVersion, int? HouseholdId, string? HouseholdName,
-    AddressDto? Address, bool HasLogin);
+    AddressDto? Address, bool HasLogin, Gender? Gender);
 
 public class MemberInput
 {
@@ -37,6 +37,8 @@ public class MemberInput
     [EmailAddress, StringLength(256)] public string? Email { get; set; }
     [StringLength(30)] public string? Phone { get; set; }
     public DateOnly? DateOfBirth { get; set; }
+    /// <summary>Null: not recorded.</summary>
+    public Gender? Gender { get; set; }
     public DateOnly? JoinedOn { get; set; }
     public MemberStatus Status { get; set; } = MemberStatus.Active;
     [StringLength(100)] public string? EmergencyContactName { get; set; }
@@ -133,7 +135,8 @@ public class BoatTypeInput
 
 public record BoatDto(int BoatId, int OwnerMemberId, string OwnerName, string Name, string? SailNumber, string? BoatClass,
     int? BoatTypeId, string? BoatTypeName, decimal? StorageFee,
-    string? InsurerName, string? InsurancePolicyNumber, DateOnly? InsuranceExpiresOn, BoatStatus Status);
+    string? InsurerName, string? InsurancePolicyNumber, DateOnly? InsuranceExpiresOn, BoatStatus Status,
+    string? Space);   // its storage space's code for the season asked about (boats list ?seasonId=), else null
 
 public class BoatInput
 {
@@ -158,6 +161,9 @@ public class StorageSpaceInput
 }
 
 public record AllocationRequest(int StorageSpaceId, int BoatId, int SeasonId);
+/// <summary>Sets a boat's space for a season from the Boats page: a space to allocate or move it to, or null to release it.</summary>
+public record BoatSpaceRequest(int SeasonId, int? StorageSpaceId);
+public record BoatSpaceResult(string? Space);
 
 // ---- The boat park map (see BoatParkMap)
 /// <summary>Missing: codes on the plan with no storage space. Extra: spaces not on the plan. Changed: spaces whose area differs or that are inactive.</summary>
@@ -193,7 +199,7 @@ public class DeclineInput { [StringLength(300, ErrorMessage = "Keep the reason t
 public record MembershipTypeOption(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge,
     bool IsHousehold, decimal FeeToday, int DaysToGo, string? Description = null);
 public record SignupOptions(bool Open, string? Message, string? SeasonName, DateOnly? SeasonEnds,
-    List<MembershipTypeOption> MembershipTypes, List<BoatTypeDto> BoatTypes);
+    List<MembershipTypeOption> MembershipTypes, List<BoatTypeDto> BoatTypes, decimal KeyDeposit);
 
 /// <summary>Step 1 of joining online: a login only. The membership application comes after the email is confirmed.</summary>
 public class AccountInput
@@ -212,6 +218,7 @@ public class JoinDetails
     [Required, StringLength(80)] public string LastName { get; set; } = "";
     [Required, StringLength(30)] public string Phone { get; set; } = "";
     public DateOnly? DateOfBirth { get; set; }
+    [Required(ErrorMessage = "Choose a gender, or Prefer not to say.")] public Gender? Gender { get; set; }
     [Required, StringLength(150)] public string AddressLine1 { get; set; } = "";
     [StringLength(150)] public string? AddressLine2 { get; set; }
     [Required, StringLength(80)] public string City { get; set; } = "";
@@ -219,6 +226,8 @@ public class JoinDetails
     [StringLength(100)] public string? EmergencyContactName { get; set; }
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "Choose a membership type.")] public int MembershipTypeId { get; set; }
+    /// <summary>Order a club key: its deposit goes on the joining invoice.</summary>
+    public bool OrderKey { get; set; }
 }
 
 /// <summary>Staff signing someone up (Add a member). The member chooses a password from the emailed link.</summary>
@@ -395,11 +404,47 @@ public class FamilyMemberInput
     [Required, StringLength(80)] public string FirstName { get; set; } = "";
     [Required, StringLength(80)] public string LastName { get; set; } = "";
     public DateOnly? DateOfBirth { get; set; }
+    [Required(ErrorMessage = "Choose a gender, or Prefer not to say.")] public Gender? Gender { get; set; }
     [EmailAddress, StringLength(256)] public string? Email { get; set; }
     [StringLength(30)] public string? Phone { get; set; }
     [StringLength(100)] public string? EmergencyContactName { get; set; }
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [StringLength(1000)] public string? MedicalNotes { get; set; }
+}
+
+// ---- Club keys
+/// <summary>Whether a key's deposit is paid: on no invoice yet (a new member waiting for the boat park), unpaid, paid, or its invoice was voided.</summary>
+public enum KeyPayment { NotInvoiced, Unpaid, Paid, Void }
+
+/// <summary>A key as its member sees it on My details.</summary>
+public record KeyView(int KeyRequestId, string Holder, decimal Deposit, KeyStatus Status, KeyPayment Payment, int? InvoiceId,
+    DateOnly OrderedOn, string? KeyNumber, DateOnly? HandedOverOn, DateOnly? ReturnedOn, DateOnly? RefundedOn);
+
+/// <summary>The member's keys, and whether they can order another (with the reason when not).</summary>
+public record MyKeys(decimal Deposit, bool CanOrder, string? CannotOrder, List<KeyView> Keys);
+
+/// <summary>A key on the office Keys page. CanRefundOnline: the deposit was paid through GoCardless, which can refund it.</summary>
+public record KeyRow(int KeyRequestId, int MemberId, string Holder, string? BilledTo, decimal Deposit, KeyStatus Status,
+    KeyPayment Payment, int? InvoiceId, DateOnly OrderedOn, string? KeyNumber, DateOnly? HandedOverOn, DateOnly? ReturnedOn,
+    DateOnly? RefundedOn, PaymentMethod? RefundMethod, string? RefundReference, string? Notes, bool CanRefundOnline);
+
+public class HandOverKeyInput
+{
+    [StringLength(30)] public string? KeyNumber { get; set; }
+    public DateOnly? On { get; set; }
+}
+public class ReturnKeyInput { public DateOnly? On { get; set; } }
+/// <summary>A deposit paid back outside the app (bank transfer, cash or cheque).</summary>
+public class ManualRefundInput
+{
+    public PaymentMethod Method { get; set; } = PaymentMethod.Bacs;
+    public DateOnly? On { get; set; }
+    [StringLength(100)] public string? Reference { get; set; }
+}
+public record KeySettings(decimal KeyDeposit);
+public class KeySettingsInput
+{
+    [Range(0, 1000, ErrorMessage = "Enter a deposit between £0 and £1,000.")] public decimal KeyDeposit { get; set; }
 }
 
 // ---- Public site: menus, pages and documents

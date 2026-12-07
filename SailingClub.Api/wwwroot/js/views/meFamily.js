@@ -2,7 +2,7 @@ import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
 import { toast } from '../store.js';
 
-const blank = lastName => ({ firstName: '', lastName: lastName ?? '', dateOfBirth: null, email: '', phone: '', emergencyContactName: '', emergencyContactPhone: '', medicalNotes: '' });
+const blank = lastName => ({ firstName: '', lastName: lastName ?? '', dateOfBirth: null, gender: null, email: '', phone: '', emergencyContactName: '', emergencyContactPhone: '', medicalNotes: '' });
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 export const MeFamilyView = defineView('#me-family-tpl', () => ({
@@ -21,7 +21,7 @@ export const MeFamilyView = defineView('#me-family-tpl', () => ({
         this.family = await api('/me/family/members', {
           method: 'POST',
           body: {
-            firstName: f.firstName, lastName: f.lastName, dateOfBirth: f.dateOfBirth || null, email: text(f.email), phone: text(f.phone),
+            firstName: f.firstName, lastName: f.lastName, dateOfBirth: f.dateOfBirth || null, gender: f.gender, email: text(f.email), phone: text(f.phone),
             emergencyContactName: text(f.emergencyContactName), emergencyContactPhone: text(f.emergencyContactPhone), medicalNotes: text(f.medicalNotes)
           }
         });

@@ -10,7 +10,7 @@ namespace SailingClub.Api.Controllers;
 public class BoatsController(ClubDbContext db) : ControllerBase
 {
     [HttpGet]
-    public async Task<PagedResult<BoatDto>> List(string? search, int? memberId, int page = 1, int pageSize = 25)
+    public async Task<PagedResult<BoatDto>> List(string? search, int? memberId, int? seasonId, int page = 1, int pageSize = 25)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
         // Boats their owners have removed are kept for the storage history but not listed.
@@ -27,7 +27,9 @@ public class BoatsController(ClubDbContext db) : ControllerBase
             .Select(b => new BoatDto(b.BoatId, b.OwnerMemberId, b.Owner.LastName + ", " + b.Owner.FirstName,
                 b.Name, b.SailNumber, b.BoatClass, b.BoatTypeId, b.BoatType != null ? b.BoatType.Name : null,
                 b.BoatType != null ? b.BoatType.AnnualStorageFee : (decimal?)null,
-                b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn, b.Status))
+                b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn, b.Status,
+                seasonId == null ? null
+                    : db.StorageAllocations.Where(a => a.BoatId == b.BoatId && a.SeasonId == seasonId).Select(a => a.Space.Code).FirstOrDefault()))
             .ToListAsync();
         return new(items, total, page, pageSize);
     }
@@ -105,6 +107,6 @@ public class BoatsController(ClubDbContext db) : ControllerBase
             .Select(b => new BoatDto(b.BoatId, b.OwnerMemberId, b.Owner.LastName + ", " + b.Owner.FirstName,
                 b.Name, b.SailNumber, b.BoatClass, b.BoatTypeId, b.BoatType != null ? b.BoatType.Name : null,
                 b.BoatType != null ? b.BoatType.AnnualStorageFee : (decimal?)null,
-                b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn, b.Status))
+                b.InsurerName, b.InsurancePolicyNumber, b.InsuranceExpiresOn, b.Status, null))
             .FirstOrDefaultAsync();
 }

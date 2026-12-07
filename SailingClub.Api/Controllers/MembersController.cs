@@ -155,7 +155,7 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
     private static void Apply(Member m, MemberInput i)
     {
         m.FirstName = i.FirstName.Trim(); m.LastName = i.LastName.Trim();
-        m.Email = i.Email; m.Phone = i.Phone; m.DateOfBirth = i.DateOfBirth;
+        m.Email = i.Email; m.Phone = i.Phone; m.DateOfBirth = i.DateOfBirth; m.Gender = i.Gender;
         if (i.JoinedOn is not null) m.JoinedOn = i.JoinedOn.Value;
         m.Status = i.Status;
         m.EmergencyContactName = i.EmergencyContactName; m.EmergencyContactPhone = i.EmergencyContactPhone;
@@ -164,5 +164,5 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
 
     private static MemberDetail ToDetail(Member m, AddressDto? address) => new(m.MemberId, m.FirstName, m.LastName, m.Email, m.Phone,
         m.DateOfBirth, m.JoinedOn, m.Status, m.EmergencyContactName, m.EmergencyContactPhone, m.MedicalNotes,
-        Convert.ToBase64String(m.RowVersion), m.HouseholdId, m.Household?.Name, address, m.IdentityUserId != null);
+        Convert.ToBase64String(m.RowVersion), m.HouseholdId, m.Household?.Name, address, m.IdentityUserId != null, m.Gender);
 }

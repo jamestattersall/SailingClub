@@ -124,6 +124,35 @@ public class GoCardlessService(IOptions<GoCardlessOptions> options, IHttpClientF
     }
 
     /// <summary>
+    /// Refunds part (or all) of a collected GoCardless payment: a key's deposit. Returns the refund ID ("RF..."). GoCardless
+    /// only allows it when refunds are switched on for the account and the club's GoCardless balance covers it. Throws an
+    /// exception matching <see cref="IsGoCardlessFailure"/> if GoCardless refuses or cannot be reached; nothing is saved here.
+    /// </summary>
+    public async Task<string> RefundAsync(string paymentId, decimal amount, KeyRequest key)
+    {
+        var payment = (await Client.Payments.GetAsync(paymentId)).Payment;
+        var pence = (int)Math.Round(amount * 100, MidpointRounding.AwayFromZero);
+        var already = payment.AmountRefunded ?? 0;
+        if ((payment.Amount ?? 0) - already < pence)
+            throw new InvalidOperationException($"Only £{((payment.Amount ?? 0) - already) / 100m:0.00} of GoCardless payment {paymentId} is left to refund.");
+
+        key.RefundAttempts++;   // a new attempt after a failed refund must not reuse the old idempotency key
+        var refund = (await Client.Refunds.CreateAsync(new RefundCreateRequest
+        {
+            Amount = pence,
+            TotalAmountConfirmation = already + pence,   // GoCardless checks this against its own total, so a refund is never doubled
+            Links = new RefundCreateRequest.RefundLinks { Payment = paymentId },
+            Metadata = new Dictionary<string, string> { [KeyRefundKey] = key.KeyRequestId.ToString() },
+            IdempotencyKey = $"club-key-refund-{key.KeyRequestId}-{key.RefundAttempts}"
+        })).Refund;
+        log.LogInformation("GoCardless refund {RefundId} of £{Amount} on payment {PaymentId} for key {KeyRequestId}",
+            refund.Id, amount, paymentId, key.KeyRequestId);
+        return refund.Id;
+    }
+
+    private const string KeyRefundKey = "key_request_id";
+
+    /// <summary>
     /// Applies one webhook event, at most once. Throws if it cannot be applied, so the webhook answers 500 and GoCardless retries.
     /// </summary>
     public async Task HandleAsync(Event e)
@@ -134,6 +163,7 @@ public class GoCardlessService(IOptions<GoCardlessOptions> options, IHttpClientF
         {
             case EventResourceType.BillingRequests: await OnBillingRequestAsync(e); break;
             case EventResourceType.Payments: await OnPaymentAsync(e); break;
+            case EventResourceType.Refunds: await OnRefundAsync(e); break;
         }
 
         db.ProcessedWebhookEvents.Add(new ProcessedWebhookEvent
@@ -221,6 +251,25 @@ public class GoCardlessService(IOptions<GoCardlessOptions> options, IHttpClientF
                 return;   // created, submitted, etc.: nothing to do
         }
         row.UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// A key deposit refund that did not reach the member (failed, cancelled, bounced, or the money came back): the key goes
+    /// back to Returned, so the deposit can be refunded again or by hand. Other refund events need nothing.
+    /// </summary>
+    private async Task OnRefundAsync(Event e)
+    {
+        if (e.Action is not ("failed" or "cancelled" or "bounced" or "funds_returned")) return;
+        var refundId = e.Links.Refund;
+        if (string.IsNullOrEmpty(refundId)) return;
+        var key = await db.KeyRequests.FirstOrDefaultAsync(k => k.GoCardlessRefundId == refundId);
+        if (key is null) { log.LogInformation("Ignoring {Action} for refund {RefundId}, not a key deposit", e.Action, refundId); return; }
+        if (key.Status != KeyStatus.Refunded) return;
+
+        key.Status = KeyStatus.Returned;
+        key.RefundedOn = null; key.RefundMethod = null; key.RefundReference = null; key.GoCardlessRefundId = null;
+        key.Notes = $"GoCardless refund {refundId} {(e.Action ?? "").Replace('_', ' ')} on {DateTime.Today:d MMM yyyy}. Refund the deposit again, or by hand.";
+        log.LogWarning("GoCardless refund {RefundId} for key {KeyRequestId} {Action}; the deposit is owed again", refundId, key.KeyRequestId, e.Action);
     }
 
     private Task<Invoice> LoadInvoiceAsync(int id) =>
