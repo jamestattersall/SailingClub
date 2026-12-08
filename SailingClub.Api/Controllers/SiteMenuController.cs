@@ -5,7 +5,10 @@ using SailingClub.Domain;
 using SailingClub.Infrastructure;
 namespace SailingClub.Api.Controllers;
 
-/// <summary>Admins edit the public site's menus: top-level menus along the top (at most four) or down the left, with sub-items.</summary>
+/// <summary>
+/// Admins edit the public site's menus: top-level menus along the top (at most four) or down the left, with sub-items.
+/// An item can show a page of text, go to a web address, open an uploaded document or show an article.
+/// </summary>
 [ApiController, Route("api/site-menu"), Authorize(Roles = "Admin")]
 public class SiteMenuController(ClubDbContext db) : ControllerBase
 {
@@ -91,6 +94,10 @@ public class SiteMenuController(ClubDbContext db) : ControllerBase
                 if (input.SiteDocumentId is not int docId || !await db.SiteDocuments.AnyAsync(d => d.SiteDocumentId == docId))
                     return Problem("Choose the document the menu item opens.", statusCode: 400);
                 break;
+            case MenuItemKind.Article:
+                if (input.ArticleId is not int articleId || !await db.Articles.AnyAsync(a => a.ArticleId == articleId))
+                    return Problem("Choose the article the menu item shows.", statusCode: 400);
+                break;
             case MenuItemKind.Page:
                 if (string.IsNullOrWhiteSpace(input.Content)) return Problem("Write the text for this page.", statusCode: 400);
                 break;
@@ -129,6 +136,7 @@ public class SiteMenuController(ClubDbContext db) : ControllerBase
         // Keep only what the chosen kind uses, so stale links and text do not linger.
         item.Url = input.Kind == MenuItemKind.Url ? input.Url!.Trim() : null;
         item.SiteDocumentId = input.Kind == MenuItemKind.Document ? input.SiteDocumentId : null;
+        item.ArticleId = input.Kind == MenuItemKind.Article ? input.ArticleId : null;
         item.Content = input.Kind == MenuItemKind.Page ? input.Content : null;
         item.ShowOnHomePage = input.Kind == MenuItemKind.Page && input.ShowOnHomePage;
         if (item.ShowOnHomePage)   // only one home page
@@ -168,5 +176,5 @@ public class SiteMenuController(ClubDbContext db) : ControllerBase
     }
 
     private static SiteMenuItemDto ToDto(SiteMenuItem i) => new(i.SiteMenuItemId, i.ParentId, i.Label, i.SortOrder, i.Placement,
-        i.IsVisible, i.Kind, i.Url, i.SiteDocumentId, i.Content, i.ShowOnHomePage, i.MembersOnly);
+        i.IsVisible, i.Kind, i.Url, i.SiteDocumentId, i.ArticleId, i.Content, i.ShowOnHomePage, i.MembersOnly);
 }

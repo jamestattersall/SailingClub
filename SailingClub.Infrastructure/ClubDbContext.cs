@@ -36,6 +36,9 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<CarouselImageFile> CarouselImageFiles => Set<CarouselImageFile>();
     public DbSet<JoinPageContent> JoinPages => Set<JoinPageContent>();
     public DbSet<JoinPagePicture> JoinPagePictures => Set<JoinPagePicture>();
+    public DbSet<Article> Articles => Set<Article>();
+    public DbSet<ArticleSection> ArticleSections => Set<ArticleSection>();
+    public DbSet<ArticleSectionPicture> ArticleSectionPictures => Set<ArticleSectionPicture>();
     public DbSet<KeyRequest> KeyRequests => Set<KeyRequest>();
     public DbSet<Donation> Donations => Set<Donation>();
     public DbSet<ClubSettings> ClubSettings => Set<ClubSettings>();
@@ -175,7 +178,26 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
             // A document in use by a menu item cannot be deleted.
             e.HasOne(x => x.Document).WithMany().HasForeignKey(x => x.SiteDocumentId).OnDelete(DeleteBehavior.Restrict);
+            // Likewise an article.
+            e.HasOne(x => x.Article).WithMany().HasForeignKey(x => x.ArticleId).OnDelete(DeleteBehavior.Restrict);
         });
+        b.Entity<Article>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(120);
+            e.HasMany(x => x.Sections).WithOne(x => x.Article).HasForeignKey(x => x.ArticleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<ArticleSection>(e =>
+        {
+            e.Property(x => x.Subtitle).HasMaxLength(150);
+            e.Property(x => x.Body).HasMaxLength(20000);
+            e.Property(x => x.PictureDescription).HasMaxLength(200);
+            e.Property(x => x.PictureFileName).HasMaxLength(200);
+            e.Property(x => x.PictureContentType).HasMaxLength(100);
+            e.HasIndex(x => new { x.ArticleId, x.SortOrder });
+            e.HasIndex(x => x.PicturePublicId).IsUnique().HasFilter("[PicturePublicId] IS NOT NULL");
+            e.HasOne(x => x.Picture).WithOne().HasForeignKey<ArticleSectionPicture>(x => x.ArticleSectionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<ArticleSectionPicture>().HasKey(x => x.ArticleSectionId);
         b.Entity<SiteDocument>(e =>
         {
             e.Property(x => x.Title).HasMaxLength(120);

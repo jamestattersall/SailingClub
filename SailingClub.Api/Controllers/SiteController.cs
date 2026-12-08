@@ -7,7 +7,7 @@ using SailingClub.Domain;
 using SailingClub.Infrastructure;
 namespace SailingClub.Api.Controllers;
 
-/// <summary>The public site's menus, pages and documents, as edited on the Website menus screen. Anyone may read these.</summary>
+/// <summary>The public site's menus, pages, documents and articles, as edited on the Website menus screen. Anyone may read these.</summary>
 [ApiController, Route("api/site"), AllowAnonymous]
 public class SiteController(ClubDbContext db) : ControllerBase
 {
@@ -73,20 +73,61 @@ public class SiteController(ClubDbContext db) : ControllerBase
         var all = await db.SiteMenuItems.AsNoTracking().ToDictionaryAsync(i => i.SiteMenuItemId);
         if (!all.TryGetValue(id, out var item) || item.Kind != MenuItemKind.Page) return NotFound();
 
-        if (!item.ShowOnHomePage)
-        {
-            // Visible only if it and every menu above it are visible.
-            int? cur = id;
-            for (var depth = 0; cur is int c; depth++)
-            {
-                if (depth >= SiteContentRules.MaxDepth || !all.TryGetValue(c, out var v) || !v.IsVisible) return NotFound();
-                cur = v.ParentId;
-            }
-        }
+        // Visible only if it and every menu above it are visible.
+        if (!item.ShowOnHomePage && !SiteContentRules.IsShown(all, id)) return NotFound();
         if (SiteContentRules.IsMembersOnly(all, id) && !await MembersViewAsync())
             return Problem("This page is for club members. Sign in to read it.", statusCode: 403);
 
         return new SitePageDto(item.SiteMenuItemId, item.Label, item.Content ?? "");
+    }
+
+    /// <summary>
+    /// The article a menu item shows, opened by the menu item's ID (as pages are), so the same hidden and members-only rules
+    /// apply. An Admin may also open it from a hidden menu item, to check it before showing it.
+    /// </summary>
+    [HttpGet("articles/{id:int}")]
+    public async Task<ActionResult<SiteArticleDto>> Article(int id)
+    {
+        var all = await db.SiteMenuItems.AsNoTracking().ToDictionaryAsync(i => i.SiteMenuItemId);
+        if (!all.TryGetValue(id, out var item) || item.Kind != MenuItemKind.Article || item.ArticleId is not int articleId) return NotFound();
+        if (!SiteContentRules.IsShown(all, id) && !User.IsInRole("Admin")) return NotFound();
+        if (SiteContentRules.IsMembersOnly(all, id) && !await MembersViewAsync())
+            return Problem("This page is for club members. Sign in to read it.", statusCode: 403);
+
+        var article = await db.Articles.AsNoTracking().Include(a => a.Sections).FirstOrDefaultAsync(a => a.ArticleId == articleId);
+        if (article is null) return NotFound();
+        return new SiteArticleDto(article.Title.Length > 0 ? article.Title : item.Label, article.Layout,
+            article.Sections.OrderBy(s => s.SortOrder).ThenBy(s => s.ArticleSectionId)
+                .Select(s => new SiteArticleSectionDto(s.Subtitle, s.Body,
+                    SiteContentRules.ArticlePictureUrl(s.PicturePublicId, s.PictureFileName), s.PictureDescription))
+                .ToList());
+    }
+
+    /// <summary>
+    /// An article section's picture. Anyone who can read the article can see it: an article shown only by members-only (or
+    /// hidden) menu items keeps its pictures to members (or Admins). A new picture gets a new link, so browsers may keep it
+    /// for good; "private" because some are for members only.
+    /// </summary>
+    [HttpGet("article-pictures/{publicId:guid}/{name?}")]
+    public async Task<IActionResult> ArticlePicture(Guid publicId, string? name)
+    {
+        var p = await db.ArticleSections.AsNoTracking().Where(s => s.PicturePublicId == publicId)
+            .Select(s => new { s.ArticleId, s.PictureContentType, s.Picture!.Data }).FirstOrDefaultAsync();
+        if (p is null) return NotFound();
+
+        if (!User.IsInRole("Admin"))
+        {
+            var all = await db.SiteMenuItems.AsNoTracking().ToDictionaryAsync(i => i.SiteMenuItemId);
+            var shownBy = all.Values.Where(i => i.Kind == MenuItemKind.Article && i.ArticleId == p.ArticleId
+                && SiteContentRules.IsShown(all, i.SiteMenuItemId)).ToList();
+            if (shownBy.Count == 0) return NotFound();
+            if (shownBy.All(i => SiteContentRules.IsMembersOnly(all, i.SiteMenuItemId)) && !await MembersViewAsync())
+                return Problem("This picture is for club members. Sign in to see it.", statusCode: 403);
+        }
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        return File(p.Data, p.PictureContentType ?? "application/octet-stream");
     }
 
     /// <summary>An uploaded document. The name in the link is for people; the ID is what counts.</summary>

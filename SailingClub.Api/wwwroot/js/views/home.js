@@ -14,10 +14,19 @@ const SLIDE_MS = 7000;   // how long each carousel picture shows
 // People who ask their device for less motion get the first picture, still; they can still step through or press play.
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-// The home page (no id) shows the admin's home page text; /page/{id} shows a menu item's page in the same layout.
-export const HomeView = defineView('#home-tpl', id => ({
+// The home page (no id) shows the admin's home page text; /page/{id} shows a menu item's page in the same layout, and
+// /article/{id} (asArticle) the article a menu item shows.
+export const HomeView = defineView('#home-tpl', (id, asArticle) => ({
     pageId: id ? Number(id) : null,
-    page: null, pageMissing: false,
+    page: null, pageMissing: false, pageError: '',
+    // An article: its heading, layout ('Expanded', or 'Collapsed' for FAQ style) and sections. In FAQ style each section
+    // is a <details>, so it opens and closes without any code; openAll() opens or closes every one at once.
+    isArticle: !!asArticle, article: null,
+    // Hide article shows the pictures behind it. Not remembered: an article opened from the menu always starts shown.
+    showArticle: true,
+    articleHidden() { return !!this.article && !this.showArticle; },
+    toggleArticle() { this.showArticle = !this.showArticle; },
+    openAll(open) { document.querySelectorAll('details.article-section').forEach(d => { d.open = open; }); },
     events: [], moreEvents: false, allEvents: false, loading: true, showEvents: readShown(EVENTS_KEY), showWelcome: readShown(WELCOME_KEY),
 
     slide: 0, playing: !reducedMotion(), timer: null,
@@ -58,7 +67,11 @@ export const HomeView = defineView('#home-tpl', id => ({
       if (!this.pageId && this.store.user) api('/me/welcome').then(r => { this.welcome = r; }).catch(() => { this.welcome = null; });
       // Public. When an active member is signed in the server also says which events still need people.
       const events = this.loadEvents();
-      if (this.pageId) {
+      if (this.pageId && this.isArticle) {
+        // A members-only article says so (403), rather than "not found".
+        try { this.article = await api(`/site/articles/${this.pageId}`); }
+        catch (e) { this.pageMissing = true; if (e.status === 403) this.pageError = describeError(e); }
+      } else if (this.pageId) {
         try { this.page = await api(`/site/pages/${this.pageId}`); } catch { this.pageMissing = true; }
       } else {
         await loadSite();
@@ -96,4 +109,4 @@ export const HomeView = defineView('#home-tpl', id => ({
       this.timer = this.playing ? setInterval(() => { if (this.site.pictures.length > 1) this.slide = (this.current() + 1) % this.site.pictures.length; }, SLIDE_MS) : null;
     },
     unload() { clearInterval(this.timer); }
-}), ['id']);
+}), ['id', 'asArticle']);

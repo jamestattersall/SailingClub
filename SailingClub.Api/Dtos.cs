@@ -493,7 +493,7 @@ public record CarouselPictureDto(string Url, string Description);
 public record SiteDto(List<SiteMenuNode> Top, List<SiteMenuNode> Left, SitePageDto? Home, List<CarouselPictureDto> Pictures);
 
 public record SiteMenuItemDto(int Id, int? ParentId, string Label, int SortOrder, MenuPlacement Placement, bool IsVisible,
-    MenuItemKind Kind, string? Url, int? SiteDocumentId, string? Content, bool ShowOnHomePage, bool MembersOnly);
+    MenuItemKind Kind, string? Url, int? SiteDocumentId, int? ArticleId, string? Content, bool ShowOnHomePage, bool MembersOnly);
 
 public class SiteMenuItemInput
 {
@@ -504,6 +504,7 @@ public class SiteMenuItemInput
     public MenuItemKind Kind { get; set; } = MenuItemKind.None;
     [StringLength(500)] public string? Url { get; set; }
     public int? SiteDocumentId { get; set; }
+    public int? ArticleId { get; set; }
     [StringLength(20000)] public string? Content { get; set; }
     public bool ShowOnHomePage { get; set; }
     /// <summary>Shown, with its sub-items, only to current members and staff.</summary>
@@ -511,6 +512,31 @@ public class SiteMenuItemInput
 }
 
 public record MoveMenuItemRequest(bool Up);
+
+// ---- Articles (documents written in the app, in sections)
+/// <summary>One row on the Articles screen. UsedBy counts the menu items that show it.</summary>
+public record ArticleSummaryDto(int Id, string Title, ArticleLayout Layout, int Sections, int UsedBy, DateTime UpdatedAt);
+public record ArticleSectionDto(int Id, string Subtitle, string Body, string? PictureUrl, string PictureDescription, string? PictureFileName, long PictureSize);
+public record ArticleDto(int Id, string Title, ArticleLayout Layout, List<ArticleSectionDto> Sections, int UsedBy, DateTime UpdatedAt);
+/// <summary>An article as the public site shows it. Heading is the title, or the menu item's name when it has none.</summary>
+public record SiteArticleDto(string Heading, ArticleLayout Layout, List<SiteArticleSectionDto> Sections);
+public record SiteArticleSectionDto(string Subtitle, string Body, string? PictureUrl, string PictureDescription);
+
+public class ArticleInput
+{
+    [StringLength(120, ErrorMessage = "Keep the title to 120 characters.")] public string Title { get; set; } = "";
+    public ArticleLayout Layout { get; set; } = ArticleLayout.Expanded;
+    /// <summary>Every section, in order. Sections left out are deleted (with their pictures); ones without an Id are new.</summary>
+    [MaxLength(100, ErrorMessage = "An article can have at most 100 sections.")]
+    public List<ArticleSectionInput> Sections { get; set; } = [];
+}
+public class ArticleSectionInput
+{
+    public int? Id { get; set; }
+    [StringLength(150, ErrorMessage = "Keep each sub-title to 150 characters.")] public string Subtitle { get; set; } = "";
+    [StringLength(20000, ErrorMessage = "Keep each section's text to 20000 characters.")] public string Body { get; set; } = "";
+    [StringLength(200, ErrorMessage = "Keep each picture description to 200 characters.")] public string PictureDescription { get; set; } = "";
+}
 
 public record SiteDocumentDto(int Id, string Title, string FileName, string ContentType, long Size, DateTime UploadedAt, string Url, int UsedBy);
 
