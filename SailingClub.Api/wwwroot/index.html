@@ -2367,7 +2367,8 @@
         </button>
         <div v-html="renderText(site.home.content)"></div>
       </article>
-      <article class="site-content" v-else-if="!pageId && site.loaded && can('Admin')">
+      <!-- Only when there is no home page text at all: not when the visitor has hidden the welcome ("Show welcome" brings it back). -->
+      <article class="site-content" v-else-if="!pageId && site.loaded && !site.home && !personal() && can('Admin')">
         <p class="hint">No home page text yet. On <a href="#/website">Website menus</a>, tick "Show this text on the home page" on a page.</p>
       </article>
     </div>
