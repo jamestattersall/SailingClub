@@ -68,6 +68,21 @@ public class AuthController(SignInManager<IdentityUser> signIn, UserManager<Iden
     }
 
     /// <summary>
+    /// "Forgot your password?" with the six-digit code from the email instead of the link (see <see cref="ResetCodes"/>).
+    /// A right code returns the same token the link carries, for POST set-password. Every failure gets the same answer,
+    /// whether or not the address has a login.
+    /// </summary>
+    [HttpPost("reset-code"), AllowAnonymous, EnableRateLimiting("login")]
+    public async Task<IActionResult> ResetCode(VerifyCodeRequest r, [FromServices] LoginInvites invites)
+    {
+        var user = await users.FindByEmailAsync(r.Email.Trim());
+        if (user?.Email is null || !await ResetCodes.UseAsync(db, user, r.Code))
+            return Problem("That code is not right, or it has expired. Check you used the code from the latest email, " +
+                           "or ask for a new email.", statusCode: 400);
+        return Ok(new { email = user.Email, token = await invites.TokenAsync(user) });
+    }
+
+    /// <summary>
     /// From an emailed "choose your password" link: a new login (see <see cref="LoginInvites"/>) or "Forgot your password?".
     /// Sets the password, confirms the email (the link proved they receive it), lifts any lockout and signs them in.
     /// The token works once.
@@ -94,6 +109,7 @@ public class AuthController(SignInManager<IdentityUser> signIn, UserManager<Iden
             user.EmailConfirmed = true;
             await users.UpdateAsync(user);
         }
+        await ResetCodes.ClearAsync(db, user);   // any code from the same email is no longer needed
         // Someone locked out by wrong guesses can sign in again once they have proved they own the email address.
         await users.ResetAccessFailedCountAsync(user);
         await users.SetLockoutEndDateAsync(user, null);

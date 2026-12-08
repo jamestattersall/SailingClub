@@ -116,22 +116,36 @@
   </form>
 </template>
 
-<!-- Forgot your password? (#/forgot-password): emails a link to #/set-password. Says the same whether or not the address has a login. -->
+<!-- Forgot your password? (#/forgot-password): emails a link to #/set-password and a six-digit code to type here instead.
+     Says the same whether or not the address has a login. -->
 <template id="forgot-password-tpl">
-  <form class="login" @submit.prevent="send()">
+  <form class="login" v-if="!sent" @submit.prevent="send()">
     <h1>Forgot your password?</h1>
-    <template v-if="!sent">
-      <p>Enter the email address you sign in with. We will email you a link to choose a new password.</p>
-      <label>Email <input type="email" v-model="email" autocomplete="username" required></label>
-      <p class="err" v-if="error">{{ error }}</p>
-      <button class="primary" :disabled="busy">Email me a link</button>
-    </template>
-    <template v-else>
-      <p>If <strong>{{ email }}</strong> has a login with the club, we have emailed it a link to choose a new password.
-        It may take a few minutes to arrive, so check your spam folder too.</p>
-      <p class="hint">The link works once, for 3 days. Your old password keeps working until you choose a new one.</p>
-    </template>
+    <p>Enter the email address you sign in with. We will email you a link and a code to choose a new password.</p>
+    <label>Email <input type="email" v-model="email" autocomplete="username" required></label>
+    <p class="err" v-if="error">{{ error }}</p>
+    <button class="primary" :disabled="busy">Email me a link</button>
     <p class="hint"><a href="#/login">Back to sign in</a></p>
+  </form>
+  <form class="login" v-else-if="!token" @submit.prevent="checkCode()">
+    <h1>Check your email</h1>
+    <p>If <strong>{{ email }}</strong> has a login with the club, we have emailed it a link and a six-digit code.
+      Open the link, or type the code here. It may take a few minutes to arrive, so check your spam folder too.</p>
+    <label>Code from the email <input v-model="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+    <p class="err" v-if="error">{{ error }}</p>
+    <button class="primary" :disabled="busy">Continue</button>
+    <p class="hint">The code works for 15 minutes; the link works once, for 3 days. Your old password keeps working until you choose a new one.</p>
+    <p class="actions"><button type="button" :disabled="busy" @click="send()">Send the email again</button></p>
+    <p class="hint"><a href="#/login">Back to sign in</a> · <a href="#/forgot-password" @click.prevent="again()">Use a different email address</a></p>
+  </form>
+  <form class="login" v-else @submit.prevent="save()">
+    <h1>Choose a new password</h1>
+    <p>Choose a new password for <strong>{{ email }}</strong>.</p>
+    <label>Password (at least 10 characters) <input type="password" v-model="password" required minlength="10" autocomplete="new-password"></label>
+    <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+    <p class="hint">Use upper and lower case letters, a number and a symbol.</p>
+    <p class="err" v-if="error">{{ error }}</p>
+    <button class="primary" :disabled="busy">Save password</button>
   </form>
 </template>
 

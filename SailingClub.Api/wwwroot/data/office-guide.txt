@@ -13,7 +13,7 @@ The buttons at the top are always there:
 ## Signing in and out
 Sign in with your email address and password on the **Sign in** page (the **Sign in** button at the top of the club website). Tick **Keep me signed in** only on your own computer.
 
-If you have forgotten your password, choose **Forgot your password?** on the sign-in page and enter your email address. We email you a link to choose a new one. It works once, for 3 days. Your old password keeps working until you save a new one.
+If you have forgotten your password, choose **Forgot your password?** on the sign-in page and enter your email address. We email you a link and a six-digit code. Open the link (it works once, for 3 days), or type the code on the same page within 15 minutes, then choose a new password. Your old password keeps working until you save a new one.
 
 ## Who can do what
 - **Admin** can do everything, including the website and members' logins.

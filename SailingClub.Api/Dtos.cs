@@ -268,7 +268,7 @@ public class VerifyRequest
     [StringLength(100)] public string? Password { get; set; }
 }
 public record VerifyInfo(string Email, string FirstName, bool NeedsPassword);
-/// <summary>Confirming an online sign-up with the code from the email instead of the link.</summary>
+/// <summary>A six-digit code from an email, typed instead of opening its link: online sign-up, or "Forgot your password?".</summary>
 public class VerifyCodeRequest
 {
     [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
