@@ -77,6 +77,8 @@ portal, public home page and online sign-up with email verification. See `README
   membership is `AwaitingBoatSpace` with no invoice until the boat park decides; if every request is declined the applicant joins without a
   space or cancels. Staff "Add a member" (`/api/signup/office`) is one step: the link creates login, member, membership and invoice.
   A pending sign-up with a password hash is an online login; without one it is a staff sign-up. Passwords and tokens are stored hashed only.
+- "Forgot your password?" emails a link (Identity reset token, `LoginInvites`) and a 6-digit code (`ResetCodes`: hashed in AspNetUserTokens,
+  15 min, 5 tries; `POST api/auth/reset-code` swaps it for the link's token, then `set-password` as usual).
 - `/auth/me` returns `hasMember`; a Member login without one is sent to `#/join` (`stillJoining` in `store.js`).
 
 ## Security conventions
