@@ -55,6 +55,7 @@
       <div class="portal-brand"><img src="/img/logo.png" alt="" class="site-logo"><span>Club office</span></div>
       <div class="portal-actions">
         <span class="shell-who">{{ store.user?.email }}</span>
+        <a class="btn" v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/guide" :class="{ on: page === 'guide' }">User guide</a>
         <a class="btn" href="#/home">Club website</a>
         <button type="button" @click="logout()">Sign out</button>
       </div>
@@ -115,22 +116,36 @@
   </form>
 </template>
 
-<!-- Forgot your password? (#/forgot-password): emails a link to #/set-password. Says the same whether or not the address has a login. -->
+<!-- Forgot your password? (#/forgot-password): emails a link to #/set-password and a six-digit code to type here instead.
+     Says the same whether or not the address has a login. -->
 <template id="forgot-password-tpl">
-  <form class="login" @submit.prevent="send()">
+  <form class="login" v-if="!sent" @submit.prevent="send()">
     <h1>Forgot your password?</h1>
-    <template v-if="!sent">
-      <p>Enter the email address you sign in with. We will email you a link to choose a new password.</p>
-      <label>Email <input type="email" v-model="email" autocomplete="username" required></label>
-      <p class="err" v-if="error">{{ error }}</p>
-      <button class="primary" :disabled="busy">Email me a link</button>
-    </template>
-    <template v-else>
-      <p>If <strong>{{ email }}</strong> has a login with the club, we have emailed it a link to choose a new password.
-        It may take a few minutes to arrive, so check your spam folder too.</p>
-      <p class="hint">The link works once, for 3 days. Your old password keeps working until you choose a new one.</p>
-    </template>
+    <p>Enter the email address you sign in with. We will email you a link and a code to choose a new password.</p>
+    <label>Email <input type="email" v-model="email" autocomplete="username" required></label>
+    <p class="err" v-if="error">{{ error }}</p>
+    <button class="primary" :disabled="busy">Email me a link</button>
     <p class="hint"><a href="#/login">Back to sign in</a></p>
+  </form>
+  <form class="login" v-else-if="!token" @submit.prevent="checkCode()">
+    <h1>Check your email</h1>
+    <p>If <strong>{{ email }}</strong> has a login with the club, we have emailed it a link and a six-digit code.
+      Open the link, or type the code here. It may take a few minutes to arrive, so check your spam folder too.</p>
+    <label>Code from the email <input v-model="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+    <p class="err" v-if="error">{{ error }}</p>
+    <button class="primary" :disabled="busy">Continue</button>
+    <p class="hint">The code works for 15 minutes; the link works once, for 3 days. Your old password keeps working until you choose a new one.</p>
+    <p class="actions"><button type="button" :disabled="busy" @click="send()">Send the email again</button></p>
+    <p class="hint"><a href="#/login">Back to sign in</a> · <a href="#/forgot-password" @click.prevent="again()">Use a different email address</a></p>
+  </form>
+  <form class="login" v-else @submit.prevent="save()">
+    <h1>Choose a new password</h1>
+    <p>Choose a new password for <strong>{{ email }}</strong>.</p>
+    <label>Password (at least 10 characters) <input type="password" v-model="password" required minlength="10" autocomplete="new-password"></label>
+    <label>Repeat password <input type="password" v-model="confirm" required minlength="10" autocomplete="new-password"></label>
+    <p class="hint">Use upper and lower case letters, a number and a symbol.</p>
+    <p class="err" v-if="error">{{ error }}</p>
+    <button class="primary" :disabled="busy">Save password</button>
   </form>
 </template>
 
@@ -2036,6 +2051,44 @@
       <div class="actions"><button class="primary" :disabled="busy">Save</button></div>
     </form>
   </template>
+</template>
+
+<!-- The club office User guide (#/guide). Its text is data/office-guide.txt; see js/views/guide.js. -->
+<template id="guide-tpl">
+  <div class="guide">
+    <header class="bar"><h1>User guide</h1></header>
+    <p class="hint">How to use the club office. Search for what you want to do, or open a topic below.</p>
+    <div class="guide-search">
+      <label class="guide-find">Search the guide
+        <input id="guide-search" type="search" v-model="query" autocomplete="off" placeholder="For example: refund, lead member, renewals"></label>
+      <button type="button" v-if="query" @click="clear()">Clear</button>
+    </div>
+    <label class="check" v-if="!can('Admin')"><input type="checkbox" v-model="mineOnly"> Only show parts for my role</label>
+    <p class="err" v-if="error">{{ error }}</p>
+    <p class="hint guide-count" role="status">{{ searching() ? (count() ? count() + (count() === 1 ? ' topic matches.' : ' topics match.') : (hiddenCount() ? 'Nothing matches in the parts for your role.' : 'Nothing matches. Try fewer or different words.')) : '' }}
+      <template v-if="hiddenCount()">{{ hiddenCount() === 1 ? '1 more topic matches' : hiddenCount() + ' more topics match' }} in parts for other roles.
+        <button type="button" class="link" @click="mineOnly = false">Show them</button></template></p>
+
+    <template v-if="!searching() && chapters.length">
+      <nav class="guide-contents" aria-label="Guide contents">
+        <button type="button" class="small" v-for="c in shown()" :key="c.key" @click="goTo(c)">{{ c.title }}</button>
+      </nav>
+      <p class="article-tools">
+        <button type="button" class="small" @click="openAll(true)">Open all</button>
+        <button type="button" class="small" @click="openAll(false)">Close all</button>
+      </p>
+    </template>
+
+    <section class="guide-chapter" v-for="c in shown()" :key="c.key" :id="'guide-' + c.key">
+      <h2>{{ c.title }}</h2>
+      <p class="hint">{{ whoText(c) }}</p>
+      <!-- While searching, the matching topics open (the key changes, so they open again on each new search). -->
+      <details class="article-section" v-for="t in c.topics" :key="t.key + (searching() ? ':found' : '')" :open="searching()">
+        <summary v-html="title(t)"></summary>
+        <div class="article-body" v-html="body(t)"></div>
+      </details>
+    </section>
+  </div>
 </template>
 
 <template id="articles-tpl">
