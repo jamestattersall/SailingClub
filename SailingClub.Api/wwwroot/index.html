@@ -1106,14 +1106,21 @@
       <p class="hint" v-if="!store.actAs">To change your name, email or address, ask the membership secretary.</p>
     </section>
 
-    <section class="card" v-if="p.memberships.length || p.unpaidInvoices">
+    <!-- Payments due: what is still owed on the invoices on My invoices. The button only shows when something is owed
+         (and, when acting for a member, only to an Admin: their invoices are Admin only). -->
+    <section class="card">
+      <h2>Payments due</h2>
+      <p class="owing" v-if="p.unpaidInvoices">Total outstanding: <strong>{{ money(p.amountOwed) }}</strong>
+        <span class="hint">({{ p.unpaidInvoices === 1 ? '1 invoice' : p.unpaidInvoices + ' invoices' }})</span>
+        <a class="btn primary" v-if="!store.actAs || can('Admin')" :href="store.actAs ? '#/as/' + store.actAs + '/invoices' : '#/me/invoices'">{{ p.unpaidInvoices === 1 ? 'View invoice and pay' : 'View invoices and pay' }}</a></p>
+      <p class="hint" v-else>{{ store.actAs ? 'This member has' : 'You have' }} nothing to pay at the moment.</p>
+    </section>
+
+    <section class="card" v-if="p.memberships.length">
       <h2>Memberships</h2>
-      <table class="slim" v-if="p.memberships.length">
+      <table class="slim">
         <tr v-for="m in p.memberships"><td>{{ m.season }}</td><td>{{ m.type }}</td><td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status === 'AwaitingBoatSpace' ? 'Waiting for a boat space' : m.status }}</span></td></tr>
       </table>
-      <p class="owing" v-if="p.unpaidInvoices">{{ store.actAs ? 'This member has' : 'You have' }} {{ p.unpaidInvoices === 1 ? 'an invoice' : p.unpaidInvoices + ' invoices' }}
-        to pay: <strong>{{ money(p.amountOwed) }}</strong>.
-        <a class="btn primary" :href="store.actAs ? '#/as/' + store.actAs + '/invoices' : '#/me/invoices'">Pay now</a></p>
     </section>
 
     <section class="card" v-if="keys">
@@ -1607,7 +1614,7 @@
     <p>Your login is ready. How would you like to join?</p>
     <div class="join-choices">
       <a class="join-choice card" href="#/join/apply?boats=1">
-        <strong>Request a space to store my paddlecraft or sailing dinghy at the club before joining</strong>
+        <strong>Join the club only if there is space available to store my paddlecraft or sailing dinghy at the club</strong>
         <span>Fill in your membership application and your boat details. The boat park manager allocates a space, then your
           invoice for membership and storage is issued.</span>
       </a>
