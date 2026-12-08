@@ -81,6 +81,8 @@
       <a v-if="can('Admin')" href="#/website/join" :class="{ on: page === 'joinPage' }">Membership information</a>
       <a v-if="can('Admin')" href="#/website/articles" :class="{ on: page === 'articles' }">Articles</a>
       <a v-if="store.user" href="#/me" :class="{ on: page === 'me' }">My details</a>
+      <!-- Staff who are not members yet: link the member record with their email address, or apply to join. -->
+      <a v-if="canBecomeMember()" href="#/join">Become a member</a>
       <a v-if="can('Member')" href="#/me/boats" :class="{ on: page === 'meBoats' }">My boats</a>
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
       <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
@@ -1625,9 +1627,26 @@
 <!-- Joining online, step 2 (#/join): with a confirmed login, choose whether to ask for a boat space before joining. -->
 <template id="join-choice-tpl">
   <div class="signup">
-    <h1>{{ status && status.firstName ? 'Welcome ' + status.firstName : 'Join the club' }}</h1>
+    <h1>{{ staff() ? 'Become a member' : status && status.firstName ? 'Welcome ' + status.firstName : 'Join the club' }}</h1>
     <p class="err" v-if="error">{{ error }}</p>
-    <p>Your login is ready. How would you like to join?</p>
+    <!-- A staff login whose email address is already on a member record: link that record instead of joining again. -->
+    <section class="card" v-if="existing && existing.count === 1 && !existing.hasLogin">
+      <h2>We found your member record</h2>
+      <p><strong>{{ existing.firstName }} {{ existing.lastName }}</strong> has your email address, <strong>{{ store.user.email }}</strong>.
+        Link it to your login to see your own details, boats, invoices, family and duties when you sign in.</p>
+      <p class="actions"><button class="primary" :disabled="busy" @click="link()">Link it to my login</button></p>
+    </section>
+    <section class="card" v-else-if="existing && existing.count === 1">
+      <h2>Your member record has its own login</h2>
+      <p><strong>{{ existing.firstName }} {{ existing.lastName }}</strong> has your email address but already has a separate login.
+        Sign in with that login for your member pages, or ask another Admin to remove it so you can link the record here.</p>
+    </section>
+    <section class="card" v-else-if="existing">
+      <h2>More than one member record has your email address</h2>
+      <p>Give each of them its own email address on its member page (or leave it blank), then come back here to link yours.</p>
+    </section>
+    <template v-else-if="status">
+    <p>{{ staff() ? 'There is no member record with your email address yet, so fill in the membership application.' : 'Your login is ready.' }} How would you like to join?</p>
     <div class="join-choices">
       <a class="join-choice card" href="#/join/apply?boats=1">
         <strong>Join the club only if there is space available to store my paddlecraft or sailing dinghy at the club</strong>
@@ -1640,6 +1659,7 @@
           time from My boats.</span>
       </a>
     </div>
+    </template>
   </div>
 </template>
 
@@ -2359,6 +2379,8 @@
           <a class="btn primary" v-if="welcome.unpaidInvoices" :href="store.actAs ? '#/as/' + store.actAs + '/invoices' : '#/me/invoices'">Pay now</a>
           <a class="btn" :class="{ primary: !welcome.unpaidInvoices }" href="#/me">My details</a>
           <a class="btn" href="#/me/boats">{{ welcome.boats && welcome.boats.length ? 'Edit or remove my boats' : 'My boats' }}</a>
+          <!-- A committee member who is also a member: back to the club office from their welcome. -->
+          <a class="btn" v-if="can('Admin', 'Secretary', 'Treasurer')" :href="officeLink()">Club office</a>
         </p>
       </article>
       <article class="site-content" id="welcome-panel" v-else-if="!pageId && site.home && showWelcome">

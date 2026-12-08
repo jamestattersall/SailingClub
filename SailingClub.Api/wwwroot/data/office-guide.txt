@@ -349,5 +349,13 @@ If there is no space, they can join without one or cancel their application. The
 ## What members see when they sign in
 Members see their own **My details** (with what they owe, their memberships, keys and donations), **My boats**, **My invoices**, **My family** and **My duties**. On the home page, signed-in members see a welcome with their membership.
 
+## Becoming a member yourself
+If you are on the committee but not yet a member on the system, press **Become a member** in the menu down the left.
+
+- If the club already has a member record with your email address, it says so. Press **Link it to my login** and your own member pages appear straight away.
+- If not, fill in the membership application, just as people joining online do. Your joining invoice is issued as usual.
+
+After that, signing in takes you to the club home page, with your own welcome and a **Club office** button to come back here.
+
 ## Your own details
 If you are a member as well as on the committee, your own pages are at the bottom of the menu: **My details**, **My boats**, **My invoices**, **My family** and **My duties**. Change your password under **My details**.
