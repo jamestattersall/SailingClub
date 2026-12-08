@@ -13,7 +13,60 @@ public enum MenuItemKind : byte
     /// <summary>Goes to a web address (another site, or a page of this app such as #/signup).</summary>
     Url = 3,
     /// <summary>Opens a document uploaded by an admin.</summary>
-    Document = 4
+    Document = 4,
+    /// <summary>Shows an article written on the Articles screen (sections with sub-titles and pictures).</summary>
+    Article = 5
+}
+
+/// <summary>How an article's sections are shown.</summary>
+public enum ArticleLayout : byte
+{
+    /// <summary>Every section shown in full.</summary>
+    Expanded = 1,
+    /// <summary>Only the sub-titles; clicking one opens its text and picture, like an FAQ.</summary>
+    Collapsed = 2
+}
+
+/// <summary>
+/// A document written in the app (not an uploaded file): an optional title and sections in order. A menu item shows it.
+/// </summary>
+public class Article
+{
+    public int ArticleId { get; set; }
+    /// <summary>Optional. Without one the page is headed by the menu item's name.</summary>
+    public string Title { get; set; } = "";
+    public ArticleLayout Layout { get; set; } = ArticleLayout.Expanded;
+    public DateTime UpdatedAt { get; set; } // UTC
+    public List<ArticleSection> Sections { get; set; } = [];
+}
+
+/// <summary>
+/// One section of an article: a sub-title, text in the site's simple formatting (never HTML) and an optional picture.
+/// The picture's bytes live in <see cref="ArticleSectionPicture"/>; a new picture gets a new PublicId, so its link can be
+/// cached for good.
+/// </summary>
+public class ArticleSection
+{
+    public int ArticleSectionId { get; set; }
+    public int ArticleId { get; set; }
+    public Article Article { get; set; } = null!;
+    /// <summary>Order in the article, lowest first.</summary>
+    public int SortOrder { get; set; }
+    public string Subtitle { get; set; } = "";
+    public string Body { get; set; } = "";
+    /// <summary>What the picture shows, read out by screen readers.</summary>
+    public string PictureDescription { get; set; } = "";
+    public Guid? PicturePublicId { get; set; }
+    public string? PictureFileName { get; set; }
+    public string? PictureContentType { get; set; }
+    public long PictureSize { get; set; }
+    public ArticleSectionPicture? Picture { get; set; }
+}
+
+public class ArticleSectionPicture
+{
+    public int ArticleSectionId { get; set; }
+    public byte[] Data { get; set; } = [];
 }
 
 /// <summary>A public-site menu item. Items with no parent are the top-level menus; any item can have sub-items.</summary>
@@ -35,6 +88,8 @@ public class SiteMenuItem
     public string? Url { get; set; }
     public int? SiteDocumentId { get; set; }
     public SiteDocument? Document { get; set; }
+    public int? ArticleId { get; set; }
+    public Article? Article { get; set; }
     /// <summary>The page text (Kind = Page), in the site's simple formatting (headings, lists, bold, links). Never HTML.</summary>
     public string? Content { get; set; }
     /// <summary>At most one item: its page text is shown on the home page itself.</summary>

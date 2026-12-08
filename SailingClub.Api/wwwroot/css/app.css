@@ -146,16 +146,23 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .count{width:4.5rem}
 @media (max-width:700px){.cal-day{min-height:4rem}.cal-event{font-size:.7rem}}
 
-/* Home page: coming events side panel */
-.home-page{position:relative;overflow:hidden;background:var(--mooring);padding:1px 0 3.5rem}
+/* Home page */
+/* The page fills the window with the club blue (.site-page>div grows). Inside it, .home-frame holds the pictures, the
+   content and the picture buttons. */
+.home-page{background:var(--mooring)}
+.home-frame{position:relative;overflow:clip;padding:1px 0 3.5rem}
 /* Carousel: the pictures sit stacked behind the top of the page and fade from one to the next. The area is the page's full
    width and takes the widest picture's proportions (--picture-ratio, set by home.js once the pictures load; 16:9 until
    then), so its height is the smallest any picture has when scaled to the full width. Every picture fills the area at full
-   width, keeping its proportions: the widest fits exactly, and taller ones are trimmed equally at top and bottom. The page
-   is always at least as tall as the area (aspect-ratio on a block with auto height still lets content make it taller), so
-   short pages never cut the pictures off. Below the area the club blue shows. The buttons sit on its bottom edge. No
-   z-index here, so the buttons (z-index 2) stay above the page content and can be clicked. */
-.home-page.has-pictures{aspect-ratio:var(--picture-ratio,16/9)}
+   width, keeping its proportions: the widest fits exactly, and taller ones are trimmed equally at top and bottom.
+   .home-frame is as tall as the area, so short pages never cut the pictures off, and grows taller when its content needs it.
+   That is why it uses overflow:clip, not hidden: browsers only let content stretch an aspect-ratio box that is not a
+   scroll container, and overflow:hidden makes one, which cut long pages (articles, all events) off at the pictures' height.
+   (min-height:min-content does not help: it is worked out from the ratio too.)
+   The buttons sit at the bottom of .home-frame, in its 3.5rem bottom padding, so they never cover the content: on a short
+   page that is the pictures' bottom edge, on a long one it is just below the content. Below the frame the club blue shows.
+   No z-index here, so the buttons (z-index 2) stay above the page content and can be clicked. */
+.has-pictures>.home-frame{aspect-ratio:var(--picture-ratio,16/9)}
 .carousel{position:absolute;top:0;left:0;right:0;aspect-ratio:var(--picture-ratio,16/9);overflow:hidden;display:grid;
   grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .carousel img{grid-area:1/1;display:block;width:100%;height:100%;object-fit:cover;object-position:center;
@@ -312,3 +319,24 @@ a.pennant{text-decoration:none}
 .site-page .boat-park-page{padding:1rem 1.5rem 2rem;background:var(--paper)}
 @media (max-width:600px){.site-page .boat-park-page{padding:1rem}}
 .map-detail h2 small{font-weight:400;color:var(--muted)}
+
+/* Articles (#/article/{id}) and the Articles screen. FAQ style sections are <details>: the sub-title opens and closes them. */
+.article-section{margin-top:1.25rem}
+.article .article-section>h2{margin:0 0 .5rem}
+.article-body>:first-child{margin-top:0}
+.article-picture{display:block;max-width:100%;max-height:28rem;height:auto;margin:.75rem 0;border-radius:4px}
+details.article-section{margin-top:0;border-bottom:1px solid var(--line)}
+details.article-section:first-of-type{border-top:1px solid var(--line)}
+details.article-section>summary{cursor:pointer;font-weight:700;font-size:1.1rem;padding:.75rem 2rem .75rem 0;list-style:none;position:relative}
+details.article-section>summary::-webkit-details-marker{display:none}
+details.article-section>summary::after{content:"+";position:absolute;right:.25rem;top:.6rem;font-size:1.3rem;color:var(--muted)}
+details.article-section[open]>summary::after{content:"\2212"}
+details.article-section>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+details.article-section>:not(summary){margin-left:0}
+details.article-section[open]{padding-bottom:.75rem}
+.article-tools{display:flex;gap:.5rem;margin:0 0 .75rem}
+.article-edit{display:grid;gap:.5rem;margin:1rem 0;max-width:none}
+.article-edit h3{margin:0}
+.article-picture-edit{display:grid;gap:.5rem;border-top:1px solid var(--line);padding-top:.5rem}
+.menu-form fieldset{border:1px solid var(--line);padding:.5rem 1rem;margin:0;display:grid;gap:.25rem}
+.menu-form legend{font-weight:700;padding:0 .4rem}
