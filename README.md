@@ -109,7 +109,8 @@ Paid, so those memberships go Active straight away. Attendance is not tracked: t
 attendance automatically would be a separate feature.)
 
 ## Void invoices
-Invoices > select > Void, with a reason. Only unpaid invoices can be voided. Pending memberships and storage allocations on it are removed.
+Invoices > select > Void, with a reason. Only unpaid invoices can be voided. Pending memberships and storage allocations on it are removed,
+and keys ordered on it are cancelled.
 
 ## Membership years
 A membership year (season) runs 1 February to 31 January, e.g. "2026/27". The Renewals screen only lets you create seasons that end on
@@ -131,7 +132,10 @@ when staff add a boat on the Boats screen (added to the owner's open invoice for
 family). A record per boat and season stops double billing, and
 voiding an invoice clears its charges. Seeded fees are placeholders, so set the real ones. Boats that existed before types were introduced
 show "Set type"; they are billed as soon as staff give them a type.
-Storage **spaces** now only record where a boat is kept and carry no fee.
+Storage **spaces** now only record where a boat is kept and carry no fee. Allocate them on the Storage screen (by space) or the Boats
+screen (by boat): a boat's **Space** button opens, below its row, its space for the season chosen above the list (the current season to
+start with). From there you can allocate a free space, move the boat to another, or release it (`PUT /api/storage/boats/{id}/space`).
+A boat waiting for a space is sent to Boat park requests instead, so its owner is charged and told.
 
 ### The boat park
 Space is limited, so members and people joining **ask** for a space. A boat has a status: **Stored** (kept at the club, charged each season),
@@ -192,7 +196,9 @@ Configure the `Email` section of appsettings (keep the password in user-secrets:
 `Host`, `Port` (587), `EnableSsl` (TLS from the start on port 465, STARTTLS on other ports; sent with MailKit), `User`, `Password`, `FromAddress`, `FromName`,
 `ReplyTo` (where members' replies go, e.g. when sending from a DoNotReply address; empty sends replies to the sender),
 `BaseUrl` (public site address, e.g. `https://www.example.org`; required outside Development so links cannot be forged via the Host header),
-`BoatParkAddress` (where boat park requests and removals are emailed).
+`BoatParkAddress` (where boat park requests and removals are emailed),
+`TestRecipient` (for testing: when set, every email the app sends goes to this address instead, with `[TEST for <real address>]` in
+the subject and the real recipient named at the top; a warning is logged at startup while it is set. Leave it empty in live use).
 In Development with no `Host`, the email is written to the console log so you can copy the link.
 
 ## Home page: coming events
@@ -267,6 +273,26 @@ Set-up (sandbox first):
 5. For real money, set `GoCardless:Environment` to `Live` and use a live token and webhook.
 
 The button only appears when both secrets are set. Webhook events are recorded in `ProcessedWebhookEvents`, so a repeated event is ignored.
+
+## Club keys
+A key is lent on a deposit (£40 to start with; an Admin changes it at the top of the **Keys** page, and each key keeps the deposit it
+was charged). It can be ordered:
+- **when joining**: "Order a club key" on the join form (online, or staff Add a member). The deposit goes on the joining invoice. With a
+  boat request, the key waits with the application and its deposit is invoiced with the membership.
+- **by an active member at any time**: Account page > Club keys > Order a key (or staff acting for them). The deposit is a new invoice,
+  billed to the family's lead member. Only members with a paid membership for this season can order this way.
+
+The **Keys** page (Admin and Treasurer) lists the keys still needing something; click one for its next step, opened just below it:
+hand it over (only once its invoice is Paid; optionally with the key's number), record its return, then refund the deposit. **Refund
+through GoCardless** appears when the deposit's invoice was paid with GoCardless: it refunds the deposit from that payment. Otherwise
+the treasurer pays it back another way and records the method, date and reference. An order not yet handed over can be cancelled:
+unpaid, its deposit comes off the invoice (voiding it if that was all it billed); paid, the key is marked returned so the deposit can be
+refunded. Voiding an invoice cancels any keys ordered on it. Refunds are recorded on the key and never change the invoice.
+Discounts never reduce a key deposit.
+
+GoCardless refunds are switched off for new accounts: turn them on in the GoCardless dashboard first. The club's GoCardless balance must
+cover the refund. A refund GoCardless later reports as failed (webhook `refunds` failed, cancelled, bounced or funds_returned) puts the
+key back to Returned with a note, so it can be refunded again or by hand.
 
 ## Not yet built
 Audit interceptor, automatic discounts from attendance, Direct Debit mandates for renewals, tests.

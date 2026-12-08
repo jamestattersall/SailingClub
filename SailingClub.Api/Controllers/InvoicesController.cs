@@ -56,7 +56,8 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
 
     /// <summary>
     /// Cancels an invoice nobody has paid. Its Pending memberships are removed (so those members appear in the next
-    /// renewals preview) and any boat storage charges on it are cleared (so the boats are billed again next time). The invoice stays on record as Void.
+    /// renewals preview) and any boat storage charges on it are cleared (so the boats are billed again next time). Keys
+    /// ordered on it and not yet handed over are cancelled. The invoice stays on record as Void.
     /// </summary>
     [HttpPost("{id:int}/void")]
     public async Task<ActionResult<InvoiceDetail>> Void(int id, VoidInvoiceInput input)
@@ -71,6 +72,7 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
         db.Memberships.RemoveRange(await db.Memberships.Where(m => m.InvoiceId == id && m.Status == MembershipStatus.Pending).ToListAsync());
         var lineIds = i.Lines.Select(l => l.InvoiceLineId).ToList();
         db.BoatStorageCharges.RemoveRange(await db.BoatStorageCharges.Where(c => lineIds.Contains(c.InvoiceLineId)).ToListAsync());
+        await ClubKeys.CancelForVoidedInvoiceAsync(db, lineIds);   // keys ordered on it were never paid for
 
         i.Status = InvoiceStatus.Void;
         i.VoidReason = input.Reason.Trim();
@@ -94,7 +96,8 @@ public class InvoicesController(ClubDbContext db) : ControllerBase
         var discount = await db.DiscountCategories.FindAsync(request.DiscountCategoryId);
         if (discount is null || !discount.IsActive) return Problem("Choose an available discount.", statusCode: 400);
 
-        var amount = DiscountRules.Compute(discount, i.Total);
+        // Key deposits are refundable and donations are gifts, so a discount never reduces either.
+        var amount = DiscountRules.Compute(discount, i.Total - await ClubKeys.DepositsOnAsync(db, i) - await Donations.OnInvoiceAsync(db, i));
         if (amount <= 0) return Problem("That discount would not reduce this invoice.", statusCode: 400);
         if (i.Total - amount < i.Paid)
             return Problem("That discount is bigger than what is still owed, because part of the invoice is already paid.", statusCode: 400);

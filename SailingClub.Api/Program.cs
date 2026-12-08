@@ -103,4 +103,6 @@ app.MapControllers();
 app.MapFallbackToFile("index.html", staticFiles).AllowAnonymous();
 
 await Seeder.RunAsync(app.Services, app.Configuration, demoData: app.Environment.IsDevelopment(), webRoot: app.Environment.WebRootPath);
+if (app.Configuration["Email:TestRecipient"] is { Length: > 0 } tester && !string.IsNullOrWhiteSpace(tester))
+    app.Logger.LogWarning("Email:TestRecipient is set: every email is sent to {Tester} instead of its real recipient. Clear it for live use.", tester.Trim());
 app.Run();

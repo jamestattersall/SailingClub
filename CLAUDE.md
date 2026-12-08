@@ -28,7 +28,7 @@ portal, public home page and online sign-up with email verification. See `README
 - The owner creates and applies migrations. Write the model and DbContext changes, then tell them the migration name to use and any data
   that must be cleared first. Do not run `database update` or `database drop` unless asked.
 - Front-end JS has no build, so check syntax with `node --check` on a copy named `.mjs`.
-- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddMenuMembersOnly`); check there before adding one.
+- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddDonations`); check there before adding one.
 - EF Core 11 throws on synchronous I/O: keep all EF calls async.
 
 ## Domain rules to keep
@@ -37,7 +37,7 @@ portal, public home page and online sign-up with email verification. See `README
   Call `AddressQueries.PruneAsync` after anything that can leave an address with nobody living there.
 - Membership seasons run 1 Feb – 31 Jan (creating a season requires `EndsOn` = 31 Jan). A membership is Pending until its invoice is Paid.
   After changing an invoice's lines or payments, call `InvoiceRules.Refresh` (sets the status) and then `InvoiceRules.ActivateIfPaidAsync`.
-- Only unpaid invoices can be voided. Voiding removes their Pending memberships and storage charges.
+- Only unpaid invoices can be voided. Voiding removes their Pending memberships and storage charges, and cancels keys ordered on it.
 - Joining part-way through a season is pro-rata: `PricingRules.JoiningCharge` = annual × days remaining ÷ 365, 2 dp, capped at the annual fee.
   The sign-up season is the one covering tomorrow (`BoatCharges.SeasonOnAsync`).
 - Each boat has a boat type with an annual storage fee, charged once per boat per season (`BoatStorageCharge`). Insurance details are per boat.
@@ -50,13 +50,24 @@ portal, public home page and online sign-up with email verification. See `README
   `#/me/boat-park` page draws it). Space codes in the database should match it; Storage "Match spaces to the map" brings them in line.
 - Discounts are manual categories (fixed or percent), applied to the invoice total, or in the renewals preview. A discount is one negative
   invoice line per invoice, never more than what is still owed. A renewal invoice that is fully discounted is created Paid.
+  Discounts never reduce key deposits (`ClubKeys.DepositsOnAsync`) or donations (`Donations.OnInvoiceAsync`).
+- Donations (`Donation`, `Donations`, `MyDonationsController`): made on the online join form (on the joining invoice, via
+  `Joining.IssueAsync`) or from Account (`/api/me/donations`, its own invoice). Always billed to the donor, never the family lead.
+  With Gift Aid, the donor's name and address are copied onto the donation when declared. Paid/unpaid comes from the invoice.
+  Not offered on staff "Add a member", because the Gift Aid declaration must be the donor's own.
+  The office Donations page (`DonationsController`, Admin/Treasurer) lists them by date (paid date, else date made; default the
+  current tax year) and exports a CSV whose first nine columns follow HMRC's Gift Aid schedule.
+- Club keys (`KeyRequest`, `ClubKeys`, `KeysController`): ordered on the join form (deposit on the joining invoice, via `Joining.IssueAsync`)
+  or by an Active member (`/api/me/keys`, its own invoice to the payer). Status Ordered → HandedOver (only once the invoice is Paid) →
+  Returned → Refunded, or Cancelled. Each key stores the deposit it was charged (`ClubSettings.KeyDeposit` is for new orders). Refunds go
+  through GoCardless when its invoice was paid that way, otherwise are recorded by hand; they are kept on the key and never change invoices.
 - The renewal run is one transaction and idempotent: running it twice creates nothing the second time.
 - Roles: Admin, Treasurer, Secretary, Member. Admin and Secretary may act as a member through the `X-Act-As-Member` header (`ActingMember`);
   invoices viewed that way are Admin only. `js/api.js` adds the header only to `/me` and `/me/*` calls (while `store.actAs` is set), so
   a portal feature that should work while acting for a member must live under `/api/me`.
 - Events: an `EventType` has default duties (`EventTypeDuty`). Scheduling a `ClubEvent` *copies* them to `DutySlot`s. Editing an event's duties
   never changes the type, and editing the type never changes existing events.
-- Joining online: create a login (parked in `PendingSignup`, emailed link; verifying creates only the login, name kept as claims), then the
+- Joining online: create a login (parked in `PendingSignup`, emailed link plus a 6-digit code typed on the page, 15 min, 5 tries; verifying creates only the login, name kept as claims), then the
   membership application (`JoinController`, `#/join`). Without boats the invoice is issued at once (`Joining.IssueAsync`). With boats the
   membership is `AwaitingBoatSpace` with no invoice until the boat park decides; if every request is declined the applicant joins without a
   space or cancels. Staff "Add a member" (`/api/signup/office`) is one step: the link creates login, member, membership and invoice.

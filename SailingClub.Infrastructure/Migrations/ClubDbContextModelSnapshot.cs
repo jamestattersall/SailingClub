@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204203948_AddMenuMembersOnly";
+    public override string LastMigrationId => "20261208092327_AddSignupCode";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -474,6 +474,23 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ClubEvents");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.ClubSettings", b =>
+            {
+                var clubSettingsId = b.Property<int>("ClubSettingsId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(clubSettingsId);
+
+                b.Property<decimal>("KeyDeposit")
+                    .HasPrecision(9, 2)
+                    .HasColumnType("decimal(9,2)");
+
+                b.HasKey("ClubSettingsId");
+
+                b.ToTable("ClubSettings");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.DiscountCategory", b =>
             {
                 var discountCategoryId = b.Property<int>("DiscountCategoryId")
@@ -500,6 +517,61 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("DiscountCategoryId");
 
                 b.ToTable("DiscountCategories");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.Donation", b =>
+            {
+                var donationId = b.Property<int>("DonationId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(donationId);
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(9, 2)
+                    .HasColumnType("decimal(9,2)");
+
+                b.Property<bool>("GiftAid")
+                    .HasColumnType("bit");
+
+                b.Property<string>("GiftAidAddress")
+                    .HasMaxLength(400)
+                    .HasColumnType("nvarchar(400)");
+
+                b.Property<string>("GiftAidFirstName")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("GiftAidHouse")
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
+
+                b.Property<string>("GiftAidLastName")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("GiftAidPostcode")
+                    .HasMaxLength(12)
+                    .HasColumnType("nvarchar(12)");
+
+                b.Property<int?>("InvoiceLineId")
+                    .HasColumnType("int");
+
+                b.Property<DateOnly>("MadeOn")
+                    .HasColumnType("date");
+
+                b.Property<int>("MemberId")
+                    .HasColumnType("int");
+
+                b.HasKey("DonationId");
+
+                b.HasIndex("InvoiceLineId");
+
+                b.HasIndex("MadeOn");
+
+                b.HasIndex("MemberId");
+
+                b.ToTable("Donations");
             });
 
         modelBuilder.Entity("SailingClub.Domain.DutyAssignment", b =>
@@ -792,6 +864,76 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("JoinPagePictures");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.KeyRequest", b =>
+            {
+                var keyRequestId = b.Property<int>("KeyRequestId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(keyRequestId);
+
+                b.Property<decimal>("Deposit")
+                    .HasPrecision(9, 2)
+                    .HasColumnType("decimal(9,2)");
+
+                b.Property<string>("GoCardlessRefundId")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<DateOnly?>("HandedOverOn")
+                    .HasColumnType("date");
+
+                b.Property<int?>("InvoiceLineId")
+                    .HasColumnType("int");
+
+                b.Property<string>("KeyNumber")
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<int>("MemberId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateOnly>("OrderedOn")
+                    .HasColumnType("date");
+
+                b.Property<int>("RefundAttempts")
+                    .HasColumnType("int");
+
+                b.Property<byte?>("RefundMethod")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("RefundReference")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateOnly?>("RefundedOn")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("ReturnedOn")
+                    .HasColumnType("date");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.HasKey("KeyRequestId");
+
+                b.HasIndex("GoCardlessRefundId")
+                    .IsUnique()
+                    .HasFilter("[GoCardlessRefundId] IS NOT NULL");
+
+                b.HasIndex("InvoiceLineId");
+
+                b.HasIndex("MemberId");
+
+                b.HasIndex("Status");
+
+                b.ToTable("KeyRequests");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
             {
                 var memberId = b.Property<int>("MemberId")
@@ -820,6 +962,9 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(80)
                     .HasColumnType("nvarchar(80)");
+
+                b.Property<byte?>("Gender")
+                    .HasColumnType("tinyint");
 
                 b.Property<int?>("HouseholdId")
                     .HasColumnType("int");
@@ -989,6 +1134,13 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(pendingSignupId);
+
+                b.Property<int>("CodeAttempts")
+                    .HasColumnType("int");
+
+                b.Property<string>("CodeHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
 
                 b.Property<DateTime>("CreatedAtUtc")
                     .HasColumnType("datetime2");
@@ -1358,6 +1510,24 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("EventType");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.Donation", b =>
+            {
+                b.HasOne("SailingClub.Domain.InvoiceLine", "InvoiceLine")
+                    .WithMany()
+                    .HasForeignKey("InvoiceLineId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("SailingClub.Domain.Member", "Member")
+                    .WithMany()
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("InvoiceLine");
+
+                b.Navigation("Member");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.DutyAssignment", b =>
             {
                 b.HasOne("SailingClub.Domain.DutySlot", "Slot")
@@ -1437,6 +1607,24 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SailingClub.Domain.JoinPagePicture", "JoinPageContentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.KeyRequest", b =>
+            {
+                b.HasOne("SailingClub.Domain.InvoiceLine", "InvoiceLine")
+                    .WithMany()
+                    .HasForeignKey("InvoiceLineId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("SailingClub.Domain.Member", "Member")
+                    .WithMany()
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("InvoiceLine");
+
+                b.Navigation("Member");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
