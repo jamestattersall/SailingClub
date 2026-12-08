@@ -80,6 +80,9 @@ portal, public home page and online sign-up with email verification. See `README
 - "Forgot your password?" emails a link (Identity reset token, `LoginInvites`) and a 6-digit code (`ResetCodes`: hashed in AspNetUserTokens,
   15 min, 5 tries; `POST api/auth/reset-code` swaps it for the link's token, then `set-password` as usual).
 - `/auth/me` returns `hasMember`; a Member login without one is sent to `#/join` (`stillJoining` in `store.js`).
+- Staff logins (Admin, Secretary, Treasurer) with no member record get "Become a member" in the office menu (`canBecomeMember`): `#/join` offers
+  to link the one member record with the login's email (`GET api/join/existing`, `POST api/join/link`), else the normal application.
+  Linking or joining adds the Member role and refreshes the sign-in. Staff who are members see their home page welcome with a Club office button.
 
 ## Security conventions
 - Secure by default: the fallback authorization policy needs a signed-in user. Anonymous endpoints must say `[AllowAnonymous]` deliberately.

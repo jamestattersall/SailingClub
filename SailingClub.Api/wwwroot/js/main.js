@@ -1,7 +1,7 @@
 import { createApp, computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ensureCsrf } from './api.js';
-import { store, roleHas, homeFor, accountLink } from './store.js';
+import { store, roleHas, homeFor, accountLink, canBecomeMember } from './store.js';
 import { router } from './router.js';
 import { site, loadSite } from './siteMenu.js';
 import { renderText } from './markup.js';
@@ -60,6 +60,10 @@ async function boot() {
     can: (...roles) => roleHas(store.user, ...roles),
     // A member's login with no staff role: they get the member's version of the side panel.
     memberOnly: () => roleHas(store.user, 'Member') && !roleHas(store.user, 'Admin', 'Secretary', 'Treasurer'),
+    // A staff login with no member record: offered Become a member in the club office.
+    canBecomeMember: () => canBecomeMember(store.user),
+    // The club office's start page for staff (the Club office button on the home page welcome).
+    officeLink: () => homeFor(store.user),
     logout
   });
   await router.isReady();

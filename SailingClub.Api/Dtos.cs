@@ -259,6 +259,11 @@ public class JoinInput : JoinDetails
 public enum JoinStage { Choose, AwaitingBoatSpace, BoatSpaceDeclined, Joined }
 public record JoinStatus(string FirstName, string LastName, string Email, JoinStage Stage);
 public record JoinResult(bool AwaitingBoatSpace, int? InvoiceId, decimal? Total);
+/// <summary>
+/// For a staff login becoming a member: the member record(s) that already have its email address. Count above 1 means
+/// they cannot be told apart (no name given); HasLogin means the one match already has a login of its own.
+/// </summary>
+public record ExistingMemberDto(string? FirstName, string? LastName, bool HasLogin, int Count);
 
 public record SignupPending(string Email);
 public class VerifyRequest
