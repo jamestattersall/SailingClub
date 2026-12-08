@@ -1572,9 +1572,14 @@
 
     <div class="card" v-if="sentTo">
       <h2>Check your email</h2>
-      <p>We have sent a confirmation link to <strong>{{ sentTo }}</strong>. Open it to confirm your email address. You will then be
-        signed in, and can fill in your membership application and ask for a space in the boat park.</p>
-      <p class="hint">The link works for 48 hours. Nothing in your inbox? Check your junk folder.</p>
+      <p>We have sent an email to <strong>{{ sentTo }}</strong> with a link and a six-digit code. Open the link, or type the code
+        below, to confirm your email address. You will then be signed in, and can fill in your membership application and ask
+        for a space in the boat park.</p>
+      <form class="row-actions" @submit.prevent="confirmCode()">
+        <label>Code from the email <input v-model="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7" size="8"></label>
+        <button class="primary" :disabled="busy">Confirm</button>
+      </form>
+      <p class="hint">The code works for 15 minutes and the link for 48 hours. Nothing in your inbox? Check your junk folder.</p>
       <p class="ok" v-if="resent">Sent again.</p>
       <p class="err" v-if="error">{{ error }}</p>
       <div class="actions row-actions"><button type="button" :disabled="busy" @click="resend()">Send the email again</button></div>

@@ -15,6 +15,7 @@ namespace SailingClub.Api.Controllers;
 /// <summary>
 /// Creating a login with email verification. Step 1 (POST): the form is checked and parked as a PendingSignup, and a link
 /// is emailed. Step 2 (POST verify): using the link creates the login (email confirmed) and signs the person in.
+/// Online sign-ups also get a six-digit code in the same email (POST verify-code), for typing into the sign-up page.
 /// Joining online: the person creates a login only (name, email, password). Once signed in they fill in the membership
 /// application, and ask for boat spaces if they want them (JoinController).
 /// Staff (Admin, Secretary) sign someone up with the whole application (POST office): it has no password, and the new
@@ -30,6 +31,9 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
     private static readonly TimeSpan LinkLife = TimeSpan.FromHours(48);
     private static readonly TimeSpan PendingKeep = TimeSpan.FromDays(7);
     private static readonly TimeSpan ResendGap = TimeSpan.FromMinutes(1);
+    // The code is only six digits, so it is short-lived and allows few tries; the link stays the long-lived way in.
+    private static readonly TimeSpan CodeLife = TimeSpan.FromMinutes(15);
+    private const int CodeTries = 5;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [HttpGet("options"), AllowAnonymous]
@@ -53,6 +57,9 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
     private static string NewToken() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+    private static string NewCode() => RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+    // Salted with the email so the same code for two people hashes differently.
+    private static string CodeHash(string email, string code) => Hash($"{email.ToLowerInvariant()}:{code}");
 
     private const string Taken = "That email address is already registered. Sign in, or contact the club if you cannot.";
 
@@ -66,6 +73,10 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         var token = NewToken();
         pending.TokenHash = Hash(token);
         pending.LastSentAtUtc = DateTime.UtcNow;
+        // Online sign-ups also get a code to type into the page they are on. Staff sign-ups have no such page.
+        var code = pending.PasswordHash is null ? null : NewCode();
+        pending.CodeHash = code is null ? null : CodeHash(pending.Email, code);
+        pending.CodeAttempts = 0;
         await db.SaveChangesAsync();
 
         var link = $"{baseUrl}/#/verify?token={token}";
@@ -75,7 +86,8 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
               $"The link works for {(int)LinkLife.TotalHours} hours. Your membership invoice is created when you finish.\n\n" +
               "If you were not expecting this, you can ignore this message."
             : $"Hello {firstName},\n\nThank you for creating a login with Combs Sailing Club. Please confirm your email address by opening this link:\n\n{link}\n\n" +
-              $"The link works for {(int)LinkLife.TotalHours} hours. You then fill in your membership application, and can ask for a space " +
+              $"Or type this code into the sign-up page: {code![..3]} {code[3..]}\n\n" +
+              $"The link works for {(int)LinkLife.TotalHours} hours and the code for {(int)CodeLife.TotalMinutes} minutes. You then fill in your membership application, and can ask for a space " +
               "in the boat park.\n\nIf you did not ask for this, you can ignore this message.";
         var subject = pending.PasswordHash is null ? "Finish joining Combs Sailing Club" : "Confirm your email address - Combs Sailing Club";
         try { await mailer.SendAsync(pending.Email, subject, body); }
@@ -214,6 +226,42 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
             return Problem(Taken, statusCode: 409);
         }
         return pending.PasswordHash is not null ? await CreateLoginAsync(pending) : await FinishOfficeSignupAsync(pending, req.Password);
+    }
+
+    private const string CodeWrong = "That code is not right, or it has expired. Check you used the code from the latest email, " +
+        "or use the link in it. After 5 wrong tries the code stops working: send the email again for a new one.";
+
+    /// <summary>
+    /// Joining online: confirms with the six-digit code from the email instead of the link, so the person stays in the tab
+    /// they signed up in. Every failure gives the same answer, so it does not tell anyone who has signed up.
+    /// </summary>
+    [HttpPost("verify-code"), AllowAnonymous, EnableRateLimiting("login")]
+    public async Task<IActionResult> VerifyCode(VerifyCodeRequest req)
+    {
+        var email = req.Email.Trim();
+        var code = new string(req.Code.Where(char.IsAsciiDigit).ToArray());
+        var pending = await db.PendingSignups.FirstOrDefaultAsync(p => p.Email == email);
+        if (pending?.CodeHash is null || pending.PasswordHash is null || code.Length != 6
+            || DateTime.UtcNow - pending.LastSentAtUtc > CodeLife || DateTime.UtcNow - pending.CreatedAtUtc > LinkLife)
+            return Problem(CodeWrong, statusCode: 400);
+
+        // Count the try first, in one statement, so tries made at the same time cannot get past the limit.
+        var counted = await db.PendingSignups
+            .Where(p => p.PendingSignupId == pending.PendingSignupId && p.CodeHash == pending.CodeHash && p.CodeAttempts < CodeTries)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.CodeAttempts, p => p.CodeAttempts + 1));
+        if (counted == 0) return Problem(CodeWrong, statusCode: 400);
+
+        var expected = Convert.FromHexString(pending.CodeHash);
+        var given = Convert.FromHexString(CodeHash(pending.Email, code));
+        if (!CryptographicOperations.FixedTimeEquals(expected, given)) return Problem(CodeWrong, statusCode: 400);
+
+        if (await EmailTakenAsync(pending.Email))
+        {
+            db.PendingSignups.Remove(pending);
+            await db.SaveChangesAsync();
+            return Problem(Taken, statusCode: 409);
+        }
+        return await CreateLoginAsync(pending);
     }
 
     /// <summary>Joining online: creates the login only, with the person's name kept on it for the membership application.</summary>

@@ -92,6 +92,7 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
         {
             e.Property(x => x.Email).HasMaxLength(256);
             e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.CodeHash).HasMaxLength(64);
             e.HasIndex(x => x.Email).IsUnique();
             e.HasIndex(x => x.TokenHash).IsUnique();
         });

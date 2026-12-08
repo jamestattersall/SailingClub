@@ -268,6 +268,12 @@ public class VerifyRequest
     [StringLength(100)] public string? Password { get; set; }
 }
 public record VerifyInfo(string Email, string FirstName, bool NeedsPassword);
+/// <summary>Confirming an online sign-up with the code from the email instead of the link.</summary>
+public class VerifyCodeRequest
+{
+    [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
+    [Required, StringLength(20)] public string Code { get; set; } = "";
+}
 /// <summary>From the "set your password" link a new login is emailed (family members added with an email address).</summary>
 public class SetPasswordRequest
 {
