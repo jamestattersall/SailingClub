@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
-import { store, roleHas, homeFor, stillJoining } from './store.js';
+import { store, roleHas, homeFor, stillJoining, canBecomeMember } from './store.js';
 import { api } from './api.js';
 import { HomeView } from './views/home.js';
 import { LoginView } from './views/login.js';
@@ -62,9 +62,10 @@ const routes = [
   // (#/join), then sends the membership application (#/join/apply; ?boats=1 adds the boat park request).
   { path: '/signup', component: JoinInfoView, meta: { page: 'signup', public: true } },   // signed-in admins can view it too
   { path: '/signup/apply', component: CreateAccountView, meta: { page: 'signup', public: true, guestOnly: true } },
-  { path: '/join', component: JoinChoiceView, meta: { page: 'signup', public: true, roles: member, joining: true } },
+  // Also staff logins with no member record ("Become a member" in the club office): see the joining check below.
+  { path: '/join', component: JoinChoiceView, meta: { page: 'signup', public: true, roles: signedIn, joining: true } },
   { path: '/join/apply', component: SignupView, props: r => ({ withBoats: r.query.boats === '1' }),
-    meta: { page: 'signup', public: true, roles: member, joining: true } },
+    meta: { page: 'signup', public: true, roles: signedIn, joining: true } },
   // Asks for an email address and sends a "choose a new password" link (#/set-password).
   { path: '/forgot-password', component: ForgotPasswordView, meta: { page: 'login', public: true, guestOnly: true } },
   // From the "choose your password" email: sent to family members given a login, and by Forgot your password.
@@ -144,6 +145,6 @@ router.beforeEach(to => {
   if (guestOnly && store.user) return home;   // already signed in
   // A login that has not applied to join yet has no member pages; once it has applied, the joining pages are done with.
   if (stillJoining(store.user) && to.path.startsWith('/me')) return '/join';
-  if (to.meta.joining && !stillJoining(store.user)) return '/home';
+  if (to.meta.joining && !stillJoining(store.user) && !canBecomeMember(store.user)) return '/home';
   setActing(to.meta.acting ? Number(to.params.id) : null);
 });

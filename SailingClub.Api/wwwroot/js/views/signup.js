@@ -1,5 +1,5 @@
 import { defineView } from '../defineView.js';
-import { api, describeError } from '../api.js';
+import { api, ensureCsrf, describeError } from '../api.js';
 import { store, toast } from '../store.js';
 import { blankBoat, boatBody } from '../boatForm.js';
 import { giftAidDeclaration, giftAidOn } from '../giftAid.js';
@@ -73,7 +73,9 @@ export const SignupView = defineView('#signup-tpl', (office, withBoats) => ({
         const donation = this.donation();
         const result = await api('/join', { method: 'POST', body: { ...details, boats: this.withBoats ? f.boats.map(boatBody) : [],
           donation: donation || null, giftAid: donation > 0 && !!f.giftAid } });
-        store.user = { ...store.user, hasMember: true };
+        // A staff login has just been given the Member role too: fetch who we are again, so its member pages appear.
+        store.user = await api('/auth/me').catch(() => ({ ...store.user, hasMember: true }));
+        await ensureCsrf();
         if (result.awaitingBoatSpace) { this.sent = true; window.scrollTo(0, 0); }
         else { toast('Welcome to the club! Your invoice is ready.'); location.hash = '#/me/invoices'; }
       } catch (e) { this.error = describeError(e); }
