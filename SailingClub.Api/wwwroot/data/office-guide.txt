@@ -1,0 +1,353 @@
+# Getting started
+Who: Everyone
+
+## What the club office is
+The club office is where the committee looks after the club's members, money, boats, events and website. You only see the screens your job needs: the menu down the left changes with your role (Admin, Secretary or Treasurer).
+
+The buttons at the top are always there:
+
+- **User guide** opens this guide.
+- **Club website** goes to the public home page, as visitors see it.
+- **Sign out** signs you out. Do this on a shared computer.
+
+## Signing in and out
+Sign in with your email address and password on the **Sign in** page (the **Sign in** button at the top of the club website). Tick **Keep me signed in** only on your own computer.
+
+If you have forgotten your password, choose **Forgot your password?** on the sign-in page and enter your email address. We email you a link to choose a new one. It works once, for 3 days. Your old password keeps working until you save a new one.
+
+## Who can do what
+- **Admin** can do everything, including the website and members' logins.
+- **Secretary** looks after members, families, the boat park requests and the events calendar.
+- **Treasurer** looks after invoices, payments, renewals, discounts, keys, donations, and the membership and boat fees.
+
+Boats, Storage and the Boat park map are open to all three.
+
+## Finding things in a list
+Most lists have a search box at the top. Type part of a name, email, postcode, boat name or sail number and press Enter. Long lists come in pages: use **Previous** and **Next** at the bottom.
+
+Many lists open the details of a row just below it when you click the row. Click the row again to close it.
+
+## Using this guide
+Type a word or two in the search box at the top of this page, such as *refund* or *lead member*. Only the topics that mention every word you type are shown, opened up, with the words picked out.
+
+The guide starts by showing the parts for your role. Untick **Only show parts for my role** to see everything.
+
+# Members
+Who: Admin, Secretary
+
+## Finding a member
+Open [Members](#/members). Choose **Active**, **Lapsed**, **Resigned** or **All**, and search by name, email or postcode. Click a member to open their page.
+
+## A member's page
+A member's page is the same page the member sees when they sign in, with the office's extra fields at the top. A yellow bar across the top says who you are acting for, with links to their pages:
+
+- **Member details**: name, contact details, address, status and login.
+- **Boats**: their boats and boat park requests.
+- **Family**: their family, if they are in one.
+- **Invoices** (Admin only): what they have been billed and paid. Payments are recorded on the [Invoices](#/invoices) screen, not here.
+- **Duties**: the event duties they have signed up for.
+
+**Back to members** at the end of the yellow bar returns to the list.
+
+## Changing a member's details
+On the member's page, change the details and press **Save changes**. You can change their name, email, phone, date of birth, gender, status, emergency contact and medical notes.
+
+Members can change their own phone number, emergency contact and medical notes themselves. They ask the membership secretary to change their name, email or address.
+
+## Member status: Active, Lapsed and Resigned
+Status says whether someone is still part of the club:
+
+- **Active**: a current member.
+- **Lapsed**: did not renew.
+- **Resigned**: has left.
+
+Set it on the member's page and press **Save changes**. Status is separate from a membership year: whether this year is paid shows under **Memberships** on their page (Pending until the invoice is paid, then Active).
+
+## Changing a member's address
+On the member's page, under **Address**, choose one of:
+
+- **Correct this address**: fix a mistake, such as a wrong postcode. This changes it for everyone who lives there.
+- **Same address as someone else**: search by street, town, postcode or the name of someone who lives there, then **Use this address**.
+- **Enter a new address**: when the member has moved.
+
+Then press **Save changes**. **Cancel address change** abandons it.
+
+A family always lives at one address, so changing the address of someone in a family moves the whole family. To move one person on their own, remove them from the family first (see *Adding and removing family members*).
+
+## Adding a new member
+On [Members](#/members), press **Add member** and fill in the membership application for them, with their email address. There is no password to choose: we email the new member a link, and when they open it they choose their own password. That creates their login, their membership and their invoice in one go. The link works for 48 hours.
+
+Add their boats afterwards on the [Boats](#/boats) screen. People can also join online themselves (see *How people join online*).
+
+## Member logins and passwords
+Every member signs in with their own email address and password. Staff never know members' passwords.
+
+If a member cannot get in, ask them to use **Forgot your password?** on the sign-in page first. If that does not work, an Admin can open the member's page and, under **Member login**, press **Reset password** (or **Create login** if they have none). A temporary password is shown once: pass it on securely. The member can change it under **My details**.
+
+A member needs an email address on their record before they can have a login.
+
+# Families
+Who: Admin, Secretary
+
+## How families work
+A family is several members living at one address on one family membership. One of them is the **lead member**: the family's invoice goes to them, covering everyone in the family.
+
+## Creating a family
+Open [Families](#/households) and press **Add family**. Give it a name, then on the family's page:
+
+1. Under **Add a member**, search for each person and press **Add to family**. Only active members not already in a family are found.
+2. Choose the lead member with **Make lead member**.
+3. Set the family's address and press **Save address**.
+
+## Adding and removing family members
+On the family's page, use **Add a member** to add someone, and **Remove** beside a person to take them out of the family. Removing someone does not delete them: they stay a member on their own.
+
+Someone added to a family moves to the family's address.
+
+Lead members can also add people themselves, from **My family** when they sign in: children, and adults with or without their own login. New people join the family membership at no extra charge, on the same invoice.
+
+## Changing the lead member
+On the family's page, press **Make lead member** beside the person who should get the family's invoices from now on.
+
+## Deleting a family
+Remove everyone from the family first, then press **Delete family** at the bottom of its page. The people stay as members.
+
+# Invoices and payments
+Who: Admin, Treasurer
+
+## Invoices: the statuses
+- **Issued**: nothing paid yet.
+- **Part paid**: some paid, some still owed.
+- **Paid**: paid in full. The memberships on it become Active.
+- **Void**: cancelled.
+
+The list at the top of [Invoices](#/invoices) also offers **Overdue**: invoices still owing after their due date.
+
+A family's invoice goes to the family's lead member. Membership, boat storage, key deposits and donations can all be lines on one invoice.
+
+## Recording a payment
+1. Open [Invoices](#/invoices) and click the invoice to open it.
+2. Under the lines, enter the date paid, the amount, how it was paid (**Bacs**, **Cash**, **Cheque** or **Card**) and a reference, such as the bank reference or cheque number.
+3. Press **Record payment**.
+
+The invoice becomes Part paid or Paid. When it is paid in full, the memberships on it become Active straight away.
+
+## Members paying online
+When online payment is switched on, members can pay from **My invoices** with **Pay by bank**, approving the payment in their own banking app. The invoice is marked paid automatically once the money arrives: there is nothing to record.
+
+While an online payment is on its way, the invoice says so, and payments, discounts and voiding are paused until the money arrives or the payment fails.
+
+## Applying a discount to an invoice
+Open the invoice, choose a discount from **Apply a discount...** and press **Apply discount**. It appears as a minus line. **Remove discount** takes it off again.
+
+An invoice can have one discount. It never takes off more than is still owed, and it never reduces key deposits or donations. Discounts are set up on the [Discounts](#/discounts) screen.
+
+## Voiding an invoice
+Voiding cancels an invoice that was raised by mistake. Only an invoice with nothing paid on it can be voided.
+
+Open the invoice, press **Void this invoice**, give a reason and press **Void invoice**. This also removes the Pending memberships and boat storage charges on it, and cancels any keys ordered on it.
+
+## What joining part way through the year costs
+Someone joining part way through a membership year pays for the days left in it: the annual fee divided by 365, times the days remaining, never more than the annual fee. The invoice line shows the working. Boat storage fees are not reduced.
+
+# Renewals
+Who: Admin, Treasurer
+
+## Membership years
+A membership year runs from 1 February to 31 January, for example "2026/27". Each year is a **season** on the [Renewals](#/renewals) screen. Online joining only works while there is a season covering the coming days, so create next year's season in good time.
+
+## Creating a new season
+On [Renewals](#/renewals), press **New season**. Enter the name (such as 2027/28), the date renewals open, the start date (1 February) and the end date (31 January), and press **Create season**.
+
+## Running the renewals
+1. On [Renewals](#/renewals), choose the season in **Renew into**. A preview shows every invoice it would create: who, who it is billed to, the membership type, the people, the fee, boat storage, any discount and the amount to pay.
+2. Choose a discount for anyone who has earned one in the **Discount** column. **To pay** updates.
+3. Check **Needs attention**: these people are left out of the run. Fix the cause (often a missing date of birth or a type that no longer fits their age), then preview again.
+4. Press **Create invoices**.
+
+It is safe to run more than once: people already renewed are skipped, so a second run creates nothing new for them. Memberships stay Pending until each invoice is paid. A fully discounted invoice is created Paid.
+
+## How renewal chooses each person's membership type
+Everyone keeps last year's membership type if it still fits their age. If not, they are moved to the best-fitting type, so a junior turning 18 becomes a full member. Ages are taken on 1 February. Anyone with no date of birth is never moved into an age-based type.
+
+Only boats kept at the club (Stored) are charged storage. People still waiting for a boat space are left out.
+
+# Discounts
+Who: Admin, Treasurer
+
+## Setting up discounts
+Open [Discounts](#/discounts) and press **Add discount**. Give it a name, such as *Two work parties*, choose **Fixed amount (£)** or **Percentage of the invoice**, enter the amount, and press **Save discount**. Untick **Available to choose** to stop offering one without deleting it.
+
+You then pick a discount for each invoice that should have one, either in the renewals preview or on an open invoice. The club office does not work out who has earned a discount: you choose.
+
+# Membership and boat types
+Who: Admin, Treasurer
+
+## Membership types
+[Membership types](#/membership-types) sets each type's name, annual fee, lowest and highest age, and whether it covers a family living at one address. The optional explanation is shown to people joining.
+
+A changed fee applies to invoices raised from then on, not to ones already sent. Types are never deleted, because memberships use them: untick **Available** to stop offering one on the join form and in the renewals. Whether a type covers a family cannot change once anyone has it: add a new type instead.
+
+## Boat types and storage fees
+[Boat types](#/boat-types) sets the kinds of boat (such as sailing dinghy, paddleboard or kayak) and each one's storage fee a year. Every boat kept at the club is charged its type's fee once a year, on the owner's invoice (the lead member's, for a family). A changed fee applies to invoices raised from then on.
+
+# Club keys
+Who: Admin, Treasurer
+
+## How club keys work
+A key is lent on a deposit. Members order one on the join form, or from their Account page once their membership is paid. The deposit is invoiced like anything else.
+
+The [Keys](#/keys) screen lists the keys still needing something under **Still to deal with**. Click a key to see its next step.
+
+## Handing over a key
+Once the deposit's invoice is paid, open the key on [Keys](#/keys), enter the key's number if keys are numbered, and press **Hand over the key**. Until the invoice is paid, the key says it is waiting for the deposit.
+
+## When a key comes back: returns and refunds
+1. Open the key and press **Record the key's return**.
+2. Refund the deposit. If the invoice was paid online, press **Refund ... through GoCardless**. Otherwise pay it back yourself, then record how, when and the reference, and press **Record refund**.
+
+Refunds are kept on the key and never change the invoice.
+
+## Cancelling a key order
+Open the key and press **Cancel this order**. If the deposit is not paid, it comes off the invoice. If it was paid, the key is marked returned so the deposit can be refunded.
+
+## Changing the deposit
+Change **Deposit for new keys** at the top of [Keys](#/keys) and press **Save**. Keys already ordered keep the deposit they were charged.
+
+# Donations and Gift Aid
+Who: Admin, Treasurer
+
+## How members donate
+Members can make a donation on the online join form or from their Account page. It goes on an invoice to the person who gave it, paid like any other. If they tick Gift Aid, their name and home address are kept with the donation for the claim.
+
+Donations cannot be added from **Add member**, because a Gift Aid declaration must be the donor's own.
+
+## The Donations page and Gift Aid claims
+[Donations](#/donations) lists donations between two dates (to start with, the current tax year). Choose **All donations**, **Paid** or **Paid with Gift Aid (to claim)** and press **Show**. Totals at the top include the Gift Aid to claim.
+
+**Download CSV** saves the list as a spreadsheet. Its first nine columns are in the order HMRC's Gift Aid schedule asks for.
+
+# Boats and the boat park
+Who: Admin, Secretary, Treasurer
+
+## Boats: the statuses
+- **Stored**: kept at the club, and charged each year.
+- **Requested**: waiting for the boat park manager. Not charged.
+- **Declined**: there was no space.
+- **Removed**: taken away by its owner.
+
+## Boat park requests
+Who: Admin and Secretary.
+
+Members ask for a space from **My boats**, and people joining ask on their application. The boat park manager is emailed each time.
+
+Open [Boat park requests](#/boat-requests). For each boat, either:
+
+- choose a free space and press **Allocate**. This charges the storage fee (for someone joining, it issues their joining invoice), or
+- press **No space**, add a note for the owner if you wish, and press **Tell them there is no space**.
+
+The owner is emailed either way. Always use this screen for requested boats, so the fee is charged and the owner is told.
+
+## Adding and editing boats
+On [Boats](#/boats), press **Add boat** and choose the owner, boat type, name, sail number, class and insurance details, then **Save boat**. Adding a boat charges its type's storage fee to the owner's invoice for this year. Press **Edit** on a boat to change it.
+
+Members can also add, edit and remove their own boats from **My boats**.
+
+## Where boats are kept: spaces
+Spaces only record where a boat is kept: fees come from the boat type, so moving a boat never changes an invoice.
+
+- On [Boats](#/boats), a boat's **Space** button lets you give it a free space, move it, or **Release** it.
+- [Storage](#/storage) shows every space for a season, with **Allocate** and **Release**, and **Add a space**.
+- **Match spaces to the map** brings the list of spaces in line with the boat park map.
+
+## The boat park map
+[Boat park map](#/me/boat-park) draws the park and which boat is in each space, for the season you choose. The search box picks out a boat, sail number or owner. Staff also see boats whose insurance has expired. Members can see the map too.
+
+## Boat insurance
+Each boat has its own insurer, policy number and expiry date, on the boat's details. Keep them up to date when members send new certificates.
+
+# Events and duties
+Who: Admin, Secretary
+
+## Event types
+An event type is a kind of event, such as *Club race day* or *Work party*, with the duties it usually needs (for example two safety boat drivers). Set them up on [Event types](#/event-types): **Add an event type**, then **Add a duty** for each duty with how many people it needs.
+
+Changing a type later does not change events already scheduled. A type that has events cannot be deleted: untick **Available when scheduling** instead.
+
+## Scheduling events
+Open [Events calendar](#/duties). Press **+** on a day, or fill in the form at the top: event type, title, date, start time and notes. To repeat it each week, set **Repeat weekly until**. Press **Schedule**.
+
+The event gets a copy of its type's duties.
+
+## Duties on an event
+Click an event on the calendar. Under **Duties for this event** you can:
+
+- **Add duty**, or **Remove duty**, or change how many people a duty needs.
+- Search for a member and **Assign** them.
+- Mark people **Completed** or **No show** afterwards.
+
+These changes apply to this event only. **Edit event** and **Delete event** are at the top. Deleting an event deletes its duties too.
+
+## How members sign up for duties
+Members see duties under **My duties**. They can sign up for a duty with places left, drop out up to 2 days before, or offer their duty for cover, which another member can take over. On the club website's home page, coming events show members which duties still need people.
+
+# The club website
+Who: Admin
+
+## Website menus
+[Website menus](#/website) sets the menus on the public website. Up to 4 menus fit along the top; any number can go in the toolbar down the left. Each item can have sub-items.
+
+When clicked, an item can:
+
+- show a page of text,
+- go to a web address,
+- open an uploaded document,
+- show an article, or
+- do nothing but open its sub-items.
+
+Use the arrows to reorder. Untick **Show on the website** to hide an item without deleting it. **Members only** shows it only to signed-in members with a paid membership, and to staff.
+
+## Writing page text
+Pages, articles and the membership information page use simple formatting:
+
+- a line starting with a hash sign and a space is a heading (two hash signs for a smaller one)
+- lines starting with a dash and a space make a bulleted list; lines starting 1., 2. and so on make a numbered one
+- two stars just before and after some words make them **bold**; one star makes them *italic*
+- for a link, put the words to click in square brackets, followed straight away by the web address in round brackets
+- leave a blank line between paragraphs
+
+The editing screens show a reminder of these under the text box. Use **Preview** to see the result before saving. Anything typed as web code is shown as plain text, so it cannot break the site.
+
+## Documents
+Under **Documents** on [Website menus](#/website), upload files such as the constitution or a form (PDF, Word, Excel, PowerPoint, text or pictures, up to 20 MB). A menu item can then open it.
+
+Anyone with a document's link can open it, so never upload anything private. A document a menu item uses cannot be deleted.
+
+## Articles
+An [Article](#/website/articles) is a document written here rather than uploaded, such as a club guide or FAQs. It has an optional title and sections, each with a sub-title, text and an optional picture.
+
+Choose how sections show: **All open**, or **Sub-titles only, like an FAQ**, where visitors click a sub-title to open it. Save the article before adding a picture to a new section.
+
+To put an article on the website, add a menu item on [Website menus](#/website) that shows it. It follows that menu item's hidden and members-only settings.
+
+## Home page pictures
+[Home page pictures](#/website/pictures) sets the pictures behind the home page. They change every 7 seconds in the order shown. Give each a description for people who cannot see it. Wide (landscape) pictures work best. Large photos are made smaller as they upload.
+
+## The membership information page
+[Membership information](#/website/join) sets the picture and paragraph on the page the website's **Join** button opens. The page also lists the membership types and boat storage fees, from their own screens.
+
+# Joining and members' own pages
+Who: Everyone
+
+## How people join online
+1. On the club website they press **Join**, read the membership information and press **Apply to join**.
+2. They create a login, and confirm their email address with the link or code we email them.
+3. They fill in the membership application. Without a boat, their invoice is issued straight away. With a boat, they ask for a boat park space first, and their invoice is issued when the boat park manager gives them a space.
+
+If there is no space, they can join without one or cancel their application. Their membership becomes Active when the invoice is paid.
+
+## What members see when they sign in
+Members see their own **My details** (with what they owe, their memberships, keys and donations), **My boats**, **My invoices**, **My family** and **My duties**. On the home page, signed-in members see a welcome with their membership.
+
+## Your own details
+If you are a member as well as on the committee, your own pages are at the bottom of the menu: **My details**, **My boats**, **My invoices**, **My family** and **My duties**. Change your password under **My details**.
