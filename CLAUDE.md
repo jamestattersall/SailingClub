@@ -96,6 +96,9 @@ portal, public home page and online sign-up with email verification. See `README
   nav link if it needs one.
 - Dates are `yyyy-mm-dd` strings. Do not build them with `toISOString()` (time-zone shift); see `js/views/events.js` for helpers.
 - Static files are served with `Cache-Control: no-cache`, so a normal refresh picks up changes.
+- The club office User guide (`#/guide`, "User guide" in the office top bar) is plain text in `wwwroot/data/office-guide.txt`
+  (`# ` chapter, optional `Who:` roles line, `## ` topic, body in site formatting). Keep its button names and steps in step with the screens
+  when you change them. It is `.txt` because the static file server does not serve unknown types such as `.md`.
 
 ## Style
 - Keep controllers thin and DTOs in `Dtos.cs`. Validation errors use `Problem(message, statusCode: ...)` with a message the member can act on.

@@ -55,6 +55,7 @@
       <div class="portal-brand"><img src="/img/logo.png" alt="" class="site-logo"><span>Club office</span></div>
       <div class="portal-actions">
         <span class="shell-who">{{ store.user?.email }}</span>
+        <a class="btn" v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/guide" :class="{ on: page === 'guide' }">User guide</a>
         <a class="btn" href="#/home">Club website</a>
         <button type="button" @click="logout()">Sign out</button>
       </div>
@@ -2036,6 +2037,44 @@
       <div class="actions"><button class="primary" :disabled="busy">Save</button></div>
     </form>
   </template>
+</template>
+
+<!-- The club office User guide (#/guide). Its text is data/office-guide.txt; see js/views/guide.js. -->
+<template id="guide-tpl">
+  <div class="guide">
+    <header class="bar"><h1>User guide</h1></header>
+    <p class="hint">How to use the club office. Search for what you want to do, or open a topic below.</p>
+    <div class="guide-search">
+      <label class="guide-find">Search the guide
+        <input id="guide-search" type="search" v-model="query" autocomplete="off" placeholder="For example: refund, lead member, renewals"></label>
+      <button type="button" v-if="query" @click="clear()">Clear</button>
+    </div>
+    <label class="check" v-if="!can('Admin')"><input type="checkbox" v-model="mineOnly"> Only show parts for my role</label>
+    <p class="err" v-if="error">{{ error }}</p>
+    <p class="hint guide-count" role="status">{{ searching() ? (count() ? count() + (count() === 1 ? ' topic matches.' : ' topics match.') : (hiddenCount() ? 'Nothing matches in the parts for your role.' : 'Nothing matches. Try fewer or different words.')) : '' }}
+      <template v-if="hiddenCount()">{{ hiddenCount() === 1 ? '1 more topic matches' : hiddenCount() + ' more topics match' }} in parts for other roles.
+        <button type="button" class="link" @click="mineOnly = false">Show them</button></template></p>
+
+    <template v-if="!searching() && chapters.length">
+      <nav class="guide-contents" aria-label="Guide contents">
+        <button type="button" class="small" v-for="c in shown()" :key="c.key" @click="goTo(c)">{{ c.title }}</button>
+      </nav>
+      <p class="article-tools">
+        <button type="button" class="small" @click="openAll(true)">Open all</button>
+        <button type="button" class="small" @click="openAll(false)">Close all</button>
+      </p>
+    </template>
+
+    <section class="guide-chapter" v-for="c in shown()" :key="c.key" :id="'guide-' + c.key">
+      <h2>{{ c.title }}</h2>
+      <p class="hint">{{ whoText(c) }}</p>
+      <!-- While searching, the matching topics open (the key changes, so they open again on each new search). -->
+      <details class="article-section" v-for="t in c.topics" :key="t.key + (searching() ? ':found' : '')" :open="searching()">
+        <summary v-html="title(t)"></summary>
+        <div class="article-body" v-html="body(t)"></div>
+      </details>
+    </section>
+  </div>
 </template>
 
 <template id="articles-tpl">

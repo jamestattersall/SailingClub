@@ -29,6 +29,7 @@ import { EventTypesView } from './views/eventTypes.js';
 import { SiteMenuAdminView } from './views/siteMenuAdmin.js';
 import { CarouselAdminView } from './views/carouselAdmin.js';
 import { ArticlesAdminView } from './views/articlesAdmin.js';
+import { GuideView } from './views/guide.js';
 import { MyDetailsView } from './views/myDetails.js';
 import { MeView } from './views/me.js';
 import { MeInvoicesView } from './views/meInvoices.js';
@@ -98,6 +99,8 @@ const routes = [
   { path: '/website/pictures', component: CarouselAdminView, meta: { page: 'pictures', roles: admin } },
   { path: '/website/join', component: JoinPageAdminView, meta: { page: 'joinPage', roles: admin } },
   { path: '/website/articles', component: ArticlesAdminView, meta: { page: 'articles', roles: admin } },
+  // The club office User guide (linked from the office's top bar). Its text is data/office-guide.txt.
+  { path: '/guide', component: GuideView, meta: { page: 'guide', roles: office } },
 
   // My details: the parent of a member's own pages, with each page docked in it as a child. Account (#/me) is the default.
   // Staff open Account too (it says so if their login is not linked to a member record), inside the club office layout.
