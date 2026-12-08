@@ -77,6 +77,8 @@ portal, public home page and online sign-up with email verification. See `README
   membership is `AwaitingBoatSpace` with no invoice until the boat park decides; if every request is declined the applicant joins without a
   space or cancels. Staff "Add a member" (`/api/signup/office`) is one step: the link creates login, member, membership and invoice.
   A pending sign-up with a password hash is an online login; without one it is a staff sign-up. Passwords and tokens are stored hashed only.
+- "Forgot your password?" emails a link (Identity reset token, `LoginInvites`) and a 6-digit code (`ResetCodes`: hashed in AspNetUserTokens,
+  15 min, 5 tries; `POST api/auth/reset-code` swaps it for the link's token, then `set-password` as usual).
 - `/auth/me` returns `hasMember`; a Member login without one is sent to `#/join` (`stillJoining` in `store.js`).
 
 ## Security conventions
@@ -96,6 +98,9 @@ portal, public home page and online sign-up with email verification. See `README
   nav link if it needs one.
 - Dates are `yyyy-mm-dd` strings. Do not build them with `toISOString()` (time-zone shift); see `js/views/events.js` for helpers.
 - Static files are served with `Cache-Control: no-cache`, so a normal refresh picks up changes.
+- The club office User guide (`#/guide`, "User guide" in the office top bar) is plain text in `wwwroot/data/office-guide.txt`
+  (`# ` chapter, optional `Who:` roles line, `## ` topic, body in site formatting). Keep its button names and steps in step with the screens
+  when you change them. It is `.txt` because the static file server does not serve unknown types such as `.md`.
 
 ## Style
 - Keep controllers thin and DTOs in `Dtos.cs`. Validation errors use `Problem(message, statusCode: ...)` with a message the member can act on.
