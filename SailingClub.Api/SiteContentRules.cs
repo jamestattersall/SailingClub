@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using SailingClub.Domain;
 namespace SailingClub.Api;
 
-/// <summary>Rules for the admin-edited public menus and documents.</summary>
+/// <summary>Rules for the admin-edited public menus, documents and articles.</summary>
 public static partial class SiteContentRules
 {
     public const int MaxTopMenus = 4;
@@ -75,6 +75,44 @@ public static partial class SiteContentRules
     public static string? JoinPictureUrl(Guid? publicId, string? fileName) =>
         publicId is { } id ? $"/api/site/join-picture/{id:N}/{SafeFileName(fileName ?? "picture")}" : null;
 
+    /// <summary>An article section's picture, or null when it has none.</summary>
+    public static string? ArticlePictureUrl(Guid? publicId, string? fileName) =>
+        publicId is { } id ? $"/api/site/article-pictures/{id:N}/{SafeFileName(fileName ?? "picture")}" : null;
+
+    /// <summary>
+    /// Reads and checks an uploaded picture and its description, as the carousel and membership information pictures are
+    /// checked. Returns the picture, or the problem to tell the admin.
+    /// </summary>
+    public static async Task<(byte[] Data, string ContentType, string FileName, string Description, string? Problem)> ReadPictureAsync(IFormFile? file, string? description)
+    {
+        if (file is null || file.Length == 0) return ([], "", "", "", "Choose a picture to upload.");
+        if (file.Length > MaxPictureBytes) return ([], "", "", "", $"The picture is too big. The limit is {MaxPictureBytes / 1024 / 1024} MB.");
+        var fileName = Path.GetFileName(file.FileName);
+        if (!PictureTypes.TryGetValue(Path.GetExtension(fileName), out var contentType))
+            return ([], "", "", "", "That type of file cannot be used. Use a JPG, PNG or WebP picture.");
+        description = description?.Trim() ?? "";
+        if (description.Length == 0) return ([], "", "", "", "Describe what the picture shows, for people who cannot see it.");
+        if (description.Length > 200) return ([], "", "", "", "Keep the description to 200 characters.");
+
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer);
+        var data = buffer.ToArray();
+        if (!LooksLikePicture(data, contentType)) return ([], "", "", "", "That file is not a working JPG, PNG or WebP picture.");
+        return (data, contentType, fileName.Length > 200 ? fileName[^200..] : fileName, description, null);
+    }
+
+    /// <summary>True when the item and every menu above it are visible (hidden ones are not on the website).</summary>
+    public static bool IsShown(IReadOnlyDictionary<int, SiteMenuItem> byId, int id)
+    {
+        int? cur = id;
+        for (var depth = 0; cur is int c; depth++)
+        {
+            if (depth >= MaxDepth || !byId.TryGetValue(c, out var item) || !item.IsVisible) return false;
+            cur = item.ParentId;
+        }
+        return true;
+    }
+
     /// <summary>The file name for the link: letters, digits, dot, dash and underscore only.</summary>
     public static string SafeFileName(string name)
     {
@@ -118,6 +156,7 @@ public static partial class SiteContentRules
         var href = i.Kind switch
         {
             MenuItemKind.Page => $"#/page/{i.SiteMenuItemId}",
+            MenuItemKind.Article => $"#/article/{i.SiteMenuItemId}",
             MenuItemKind.Url => i.Url,
             MenuItemKind.Document when i.Document is not null => DocumentUrl(i.Document),
             _ => null

@@ -78,6 +78,7 @@
       <a v-if="can('Admin')" href="#/website" :class="{ on: page === 'website' }">Website menus</a>
       <a v-if="can('Admin')" href="#/website/pictures" :class="{ on: page === 'pictures' }">Home page pictures</a>
       <a v-if="can('Admin')" href="#/website/join" :class="{ on: page === 'joinPage' }">Membership information</a>
+      <a v-if="can('Admin')" href="#/website/articles" :class="{ on: page === 'articles' }">Articles</a>
       <a v-if="store.user" href="#/me" :class="{ on: page === 'me' }">My details</a>
       <a v-if="can('Member')" href="#/me/boats" :class="{ on: page === 'meBoats' }">My boats</a>
       <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
@@ -1800,7 +1801,8 @@
 <template id="site-menu-tpl">
   <header class="bar"><h1>Website menus</h1></header>
   <p class="hint">The menus on the public home page. Up to 4 menus fit along the top, beside the logo; any number can go in the
-    toolbar down the left. Each item can show a page of text, go to a web address, or open a document uploaded below, and can have
+    toolbar down the left. Each item can show a page of text, go to a web address, open a document uploaded below, or show an
+    article written on <a href="#/website/articles">Articles</a>, and can have
     its own sub-items. Hidden items stay here but are not shown on the website.</p>
   <p class="err" v-if="error && !editing">{{ error }}</p>
 
@@ -1857,6 +1859,7 @@
         <option value="Page">Show a page of text</option>
         <option value="Url">Go to a web address</option>
         <option value="Document">Open an uploaded document</option>
+        <option value="Article">Show an article</option>
         <option value="None">Nothing: it just opens its sub-items</option>
       </select>
     </label>
@@ -1872,6 +1875,15 @@
         <option v-for="d in docs" :key="d.id" :value="d.id">{{ d.title }} ({{ d.fileName }})</option>
       </select>
       <span class="hint" v-if="!docs.length">No documents yet. Upload one in Documents, below, first.</span>
+    </label>
+
+    <label class="wide" v-if="form.kind === 'Article'">Article
+      <select v-model="form.articleId" required>
+        <option :value="null" disabled>Choose an article...</option>
+        <option v-for="a in articles" :key="a.id" :value="a.id">{{ articleName(a) }}</option>
+      </select>
+      <span class="hint" v-if="!articles.length">No articles yet. Write one on <a href="#/website/articles">Articles</a> first.</span>
+      <span class="hint" v-else>Articles are written on <a href="#/website/articles">Articles</a>. Without a title, the article is headed with this menu item's name.</span>
     </label>
 
     <div class="wide" v-if="form.kind === 'Page'">
@@ -2026,6 +2038,111 @@
   </template>
 </template>
 
+<template id="articles-tpl">
+  <header class="bar"><h1>Articles</h1>
+    <button type="button" @click="startNew()" :disabled="busy">New article</button></header>
+  <p class="hint">Documents written here rather than uploaded, such as a club guide or FAQs. Each has an optional title and
+    sections, each with a sub-title, text and an optional picture. To put one on the website, add a menu item on
+    <a href="#/website">Website menus</a> and choose "Show an article". It follows that menu item's Hidden and Members only settings.</p>
+  <p class="err" v-if="error && !editing">{{ error }}</p>
+
+  <table>
+    <thead><tr><th>Article</th><th>Shown as</th><th class="num">Sections</th><th>Used by</th><th>Changed</th><th></th></tr></thead>
+    <tbody>
+      <tr v-for="a in articles" :key="a.id" :class="{ sel: editing && form && form.id === a.id }">
+        <td>{{ name(a) }}</td>
+        <td>{{ layoutText(a.layout) }}</td>
+        <td class="num">{{ a.sections }}</td>
+        <td>{{ a.usedBy ? a.usedBy + (a.usedBy === 1 ? ' menu item' : ' menu items') : 'Not on a menu' }}</td>
+        <td>{{ fmtDate(a.updatedAt) }}</td>
+        <td class="num"><button class="small" @click="edit(a)">Edit</button></td>
+      </tr>
+      <tr v-if="!articles.length"><td colspan="6" class="empty">No articles yet.</td></tr>
+    </tbody>
+  </table>
+
+  <form class="card section menu-form" v-if="editing && form" @submit.prevent="save()">
+    <div class="bar">
+      <h2>{{ form.id ? 'Edit "' + name(form) + '"' : 'New article' }}</h2>
+      <button type="button" class="small" @click="preview = !preview">{{ preview ? 'Back to editing' : 'Preview' }}</button>
+    </div>
+
+    <!-- Preview: as the website shows it (FAQ style sections open and close here too). -->
+    <div v-if="preview" class="site-content article menu-preview">
+      <h1 v-if="form.title">{{ form.title }}</h1>
+      <p class="hint" v-else>No title: the website heads it with the menu item's name.</p>
+      <template v-if="form.layout === 'Collapsed'">
+        <details class="article-section" v-for="s in form.sections" :key="s.key">
+          <summary>{{ s.subtitle || '(no sub-title)' }}</summary>
+          <div class="article-body" v-html="renderText(s.body)"></div>
+          <img class="article-picture" v-if="s.pictureUrl" :src="s.pictureUrl" :alt="s.pictureDescription">
+        </details>
+      </template>
+      <template v-else>
+        <section class="article-section" v-for="s in form.sections" :key="s.key">
+          <h2>{{ s.subtitle || '(no sub-title)' }}</h2>
+          <div class="article-body" v-html="renderText(s.body)"></div>
+          <img class="article-picture" v-if="s.pictureUrl" :src="s.pictureUrl" :alt="s.pictureDescription">
+        </section>
+      </template>
+    </div>
+
+    <template v-else>
+      <div class="grid">
+        <label class="wide">Title <input v-model="form.title" maxlength="120" placeholder="Optional. Leave blank to use the menu item's name"></label>
+        <fieldset class="wide">
+          <legend>Show the sections</legend>
+          <label class="check"><input type="radio" value="Expanded" v-model="form.layout"> All open: every sub-title with its text and picture</label>
+          <label class="check"><input type="radio" value="Collapsed" v-model="form.layout"> Sub-titles only, like an FAQ: click a sub-title to open its text and picture</label>
+        </fieldset>
+      </div>
+
+      <section class="card article-edit" v-for="(s, n) in form.sections" :key="s.key">
+        <div class="bar">
+          <h3>Section {{ n + 1 }}</h3>
+          <div class="row-actions menu-actions">
+            <button type="button" class="small" @click="moveSection(n, -1)" :disabled="n === 0" :aria-label="'Move section ' + (n + 1) + ' up'">&#x2191;</button>
+            <button type="button" class="small" @click="moveSection(n, 1)" :disabled="n === form.sections.length - 1" :aria-label="'Move section ' + (n + 1) + ' down'">&#x2193;</button>
+            <button type="button" class="small" @click="removeSection(n)" :disabled="form.sections.length === 1"
+                    :title="form.sections.length === 1 ? 'An article needs at least one section' : null">Remove</button>
+          </div>
+        </div>
+        <label>Sub-title <input v-model="s.subtitle" required maxlength="150"></label>
+        <label>Text <textarea v-model="s.body" rows="6" maxlength="20000" class="menu-text"></textarea></label>
+
+        <div class="article-picture-edit">
+          <template v-if="s.pictureUrl">
+            <img class="join-picture-thumb" :src="s.pictureUrl" :alt="s.pictureDescription">
+            <p class="hint">{{ s.pictureFileName }}, {{ fileSize(s.pictureSize) }}
+              <button type="button" class="small" @click="removePicture(s)" :disabled="busy">Remove picture</button></p>
+            <label>Picture description <input v-model="s.pictureDescription" required maxlength="200"></label>
+          </template>
+          <p class="hint" v-if="!s.id">Save the article to add a picture to this section.</p>
+          <div class="grid" v-else>
+            <label>{{ s.pictureUrl ? 'Replace the picture' : 'Picture (optional)' }}
+              <input type="file" :key="s.uploadKey" @change="pickFile(s, $event)" accept=".jpg,.jpeg,.png,.webp"></label>
+            <label>Its description <input v-model="s.uploadDescription" maxlength="200" placeholder="What the picture shows"></label>
+            <p class="err wide" v-if="s.uploadError">{{ s.uploadError }}</p>
+            <div class="wide"><button type="button" class="small" @click="uploadPicture(s)" :disabled="busy || !s.uploadFile">Upload picture</button>
+              <span class="hint">JPG, PNG or WebP, made smaller as it uploads. Saved straight away.</span></div>
+          </div>
+        </div>
+      </section>
+      <p><button type="button" class="small" @click="addSection()" :disabled="form.sections.length >= 100">Add a section</button></p>
+      <p class="hint"># Heading, - bulleted list, 1. numbered list, **bold**, *italic*, [link text](https://...).
+        Leave a blank line between paragraphs.</p>
+    </template>
+
+    <p class="err" v-if="error">{{ error }}</p>
+    <div class="actions row-actions">
+      <button class="primary" :disabled="busy">Save</button>
+      <button type="button" @click="close()">Close</button>
+      <button type="button" v-if="form.id" @click="remove()" :disabled="busy || form.usedBy > 0"
+              :title="form.usedBy ? 'A menu item shows this article. Change that menu item first.' : null">Delete article</button>
+    </div>
+  </form>
+</template>
+
 <!-- One public menu level; uses itself for sub-menus. 'bar' = drop-downs (top of page), 'tree' = expanding sections (left toolbar). -->
 <!-- Links to other sites and documents open in a tab named after the menu item, so clicking the item again goes back to
      that tab instead of opening another. (No rel="noopener": it would stop the browser finding the tab by name.) -->
@@ -2047,13 +2164,17 @@
 </template>
 
 <template id="home-tpl">
+  <!-- home-page fills the window with the club blue; home-frame is as tall as the pictures, or the content when that is taller. -->
   <div class="home-page" :class="{ 'has-pictures': site.pictures.length > 0 }" :style="pictureRatio ? { '--picture-ratio': pictureRatio } : null">
+  <div class="home-frame">
   <!-- Pictures behind the page, taking turns; chosen on the Home page pictures screen. Only the one showing is read out. -->
   <!-- Every picture fills the page width at the same height: the widest picture's, so taller ones are trimmed top and bottom. -->
   <div class="carousel" v-if="site.pictures.length">
     <img v-for="(p, i) in site.pictures" :key="p.url" :src="p.url" :class="{ on: i === current() }" @load="measurePicture($event)"
          :alt="i === current() ? p.description : ''" :aria-hidden="i === current() ? null : 'true'" :fetchpriority="i === 0 ? 'high' : 'low'">
-  <!-- Inside the picture area, so the buttons sit on the bottom of the picture. -->
+  </div>
+  <!-- At the bottom of home-frame, in its bottom padding, so the buttons never cover the page's text: on a page no taller than
+       the pictures that is the bottom of the pictures; on a longer page (an article, all events) it is below the content. -->
   <div class="carousel-controls" v-if="site.pictures.length > 1" role="group" aria-label="Pictures">
     <button type="button" class="carousel-play" @click="togglePlay()" :aria-label="playing ? 'Pause the pictures' : 'Play the pictures'"
             :title="playing ? 'Pause the pictures' : 'Play the pictures'">
@@ -2064,7 +2185,6 @@
             @click="goTo(i)" :aria-label="'Picture ' + (i + 1) + ' of ' + site.pictures.length + ': ' + p.description"
             :aria-current="i === current() ? 'true' : null" :title="p.description"></button>
   </div>
-  </div>
   <div class="home-grid" :class="{ 'has-left': site.left.length > 0, 'no-events': !showEvents }">
     <nav class="home-left" v-if="site.left.length" aria-label="Club information">
       <menu-items :items="site.left" mode="tree"></menu-items>
@@ -2072,7 +2192,11 @@
 
     <div class="home-main">
       <!-- Each panel has its own hide button; once hidden, a Show button here brings it back. -->
-      <div class="home-tools" v-if="welcomeHidden() || !showEvents">
+      <div class="home-tools" v-if="welcomeHidden() || articleHidden() || !showEvents">
+        <button type="button" class="small show-panel" v-if="articleHidden()" @click="toggleArticle()">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          Show article
+        </button>
         <button type="button" class="small show-panel" v-if="welcomeHidden()" @click="toggleWelcome()">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
           Show welcome
@@ -2086,9 +2210,35 @@
         <h1>{{ page.label }}</h1>
         <div v-html="renderText(page.content)"></div>
       </article>
+      <!-- An article: every section open, or FAQ style (sub-titles only; click one to open it). -->
+      <article class="site-content article" v-else-if="pageId && article && showArticle">
+        <button type="button" class="panel-hide" @click="toggleArticle()" aria-label="Hide article" title="Hide article">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+        </button>
+        <h1>{{ article.heading }}</h1>
+        <template v-if="article.layout === 'Collapsed'">
+          <p class="article-tools" v-if="article.sections.length > 1">
+            <button type="button" class="small" @click="openAll(true)">Open all</button>
+            <button type="button" class="small" @click="openAll(false)">Close all</button>
+          </p>
+          <details class="article-section" v-for="(s, n) in article.sections" :key="n">
+            <summary>{{ s.subtitle }}</summary>
+            <div class="article-body" v-html="renderText(s.body)"></div>
+            <img class="article-picture" v-if="s.pictureUrl" :src="s.pictureUrl" :alt="s.pictureDescription" loading="lazy">
+          </details>
+        </template>
+        <template v-else>
+          <section class="article-section" v-for="(s, n) in article.sections" :key="n">
+            <h2>{{ s.subtitle }}</h2>
+            <div class="article-body" v-html="renderText(s.body)"></div>
+            <img class="article-picture" v-if="s.pictureUrl" :src="s.pictureUrl" :alt="s.pictureDescription" loading="lazy">
+          </section>
+        </template>
+      </article>
       <article class="site-content" v-else-if="pageId && pageMissing">
-        <h1>Page not found</h1>
-        <p>This page is not available. <a href="#/home">Go to the home page</a></p>
+        <h1>{{ pageError ? 'Members only' : 'Page not found' }}</h1>
+        <p v-if="pageError">{{ pageError }} <a href="#/login" v-if="!store.user">Sign in</a></p>
+        <p v-else>This page is not available. <a href="#/home">Go to the home page</a></p>
       </article>
       <!-- A signed-in member gets their own welcome instead of the club's text. -->
       <article class="site-content" id="welcome-panel" v-else-if="!pageId && personal() && showWelcome">
@@ -2193,6 +2343,7 @@
         <button type="button" class="small" @click="toggleAllEvents()" :disabled="loading">{{ allEvents ? 'Show fewer' : 'Show all' }}</button>
       </p>
     </aside>
+  </div>
   </div>
   </div>
 </template>

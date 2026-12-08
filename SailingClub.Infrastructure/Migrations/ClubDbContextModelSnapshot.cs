@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208092327_AddSignupCode";
+    public override string LastMigrationId => "20261208100638_AddArticles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -255,6 +255,98 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Postcode");
 
                 b.ToTable("Addresses");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.Article", b =>
+            {
+                var articleId = b.Property<int>("ArticleId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(articleId);
+
+                b.Property<byte>("Layout")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("nvarchar(120)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("ArticleId");
+
+                b.ToTable("Articles");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.ArticleSection", b =>
+            {
+                var articleSectionId = b.Property<int>("ArticleSectionId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(articleSectionId);
+
+                b.Property<int>("ArticleId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(20000)
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("PictureContentType")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("PictureDescription")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("PictureFileName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("PicturePublicId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("PictureSize")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.Property<string>("Subtitle")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
+
+                b.HasKey("ArticleSectionId");
+
+                b.HasIndex("PicturePublicId")
+                    .IsUnique()
+                    .HasFilter("[PicturePublicId] IS NOT NULL");
+
+                b.HasIndex("ArticleId", "SortOrder");
+
+                b.ToTable("ArticleSections");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.ArticleSectionPicture", b =>
+            {
+                b.Property<int>("ArticleSectionId")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("Data")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.HasKey("ArticleSectionId");
+
+                b.ToTable("ArticleSectionPictures");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Boat", b =>
@@ -1291,6 +1383,9 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(siteMenuItemId);
 
+                b.Property<int?>("ArticleId")
+                    .HasColumnType("int");
+
                 b.Property<string>("Content")
                     .HasColumnType("nvarchar(max)");
 
@@ -1328,6 +1423,8 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(500)");
 
                 b.HasKey("SiteMenuItemId");
+
+                b.HasIndex("ArticleId");
 
                 b.HasIndex("SiteDocumentId");
 
@@ -1441,6 +1538,26 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.ArticleSection", b =>
+            {
+                b.HasOne("SailingClub.Domain.Article", "Article")
+                    .WithMany("Sections")
+                    .HasForeignKey("ArticleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Article");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.ArticleSectionPicture", b =>
+            {
+                b.HasOne("SailingClub.Domain.ArticleSection", null)
+                    .WithOne("Picture")
+                    .HasForeignKey("SailingClub.Domain.ArticleSectionPicture", "ArticleSectionId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
@@ -1696,6 +1813,11 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("SailingClub.Domain.SiteMenuItem", b =>
             {
+                b.HasOne("SailingClub.Domain.Article", "Article")
+                    .WithMany()
+                    .HasForeignKey("ArticleId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("SailingClub.Domain.SiteMenuItem", "Parent")
                     .WithMany("Children")
                     .HasForeignKey("ParentId")
@@ -1705,6 +1827,8 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("SiteDocumentId")
                     .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Article");
 
                 b.Navigation("Document");
 
@@ -1741,6 +1865,16 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("SailingClub.Domain.Address", b =>
             {
                 b.Navigation("Members");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.Article", b =>
+            {
+                b.Navigation("Sections");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.ArticleSection", b =>
+            {
+                b.Navigation("Picture");
             });
 
         modelBuilder.Entity("SailingClub.Domain.CarouselImage", b =>

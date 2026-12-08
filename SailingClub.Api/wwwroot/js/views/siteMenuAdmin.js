@@ -7,7 +7,7 @@ const MAX_TOP = 4;     // menus along the top, beside the logo (the server check
 const MAX_DEPTH = 4;   // a top-level menu and three levels below it
 
 const blank = (parentId = null, placement = 'Top') => ({
-  id: null, parentId, label: '', placement, isVisible: true, kind: 'Page', url: '', siteDocumentId: null, content: '', showOnHomePage: false,
+  id: null, parentId, label: '', placement, isVisible: true, kind: 'Page', url: '', siteDocumentId: null, articleId: null, content: '', showOnHomePage: false,
   membersOnly: false
 });
 const byOrder = (a, b) => a.sortOrder - b.sortOrder || a.id - b.id;
@@ -19,7 +19,7 @@ export function fileSize(bytes) {
 }
 
 export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
-    items: [], docs: [], error: '', busy: false,
+    items: [], docs: [], articles: [], error: '', busy: false,
     editing: false, form: blank(), preview: false,
     uploadTitle: '', uploadFile: null, uploadKey: 0, uploadError: '',
     placements: [
@@ -29,7 +29,7 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
     fileSize,
 
     async load() {
-      try { [this.items, this.docs] = await Promise.all([api('/site-menu'), api('/site-documents')]); }
+      try { [this.items, this.docs, this.articles] = await Promise.all([api('/site-menu'), api('/site-documents'), api('/articles')]); }
       catch (e) { this.error = describeError(e); }
     },
     // After any change: reload this screen and the menus the public site shows.
@@ -85,9 +85,11 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
         case 'Page': return 'Shows a page of text';
         case 'Url': return item.url;
         case 'Document': return 'Opens ' + (this.docs.find(d => d.id === item.siteDocumentId)?.title ?? 'a document');
+        case 'Article': return 'Shows ' + (this.articleName(this.articles.find(a => a.id === item.articleId)) ?? 'an article');
         default: return '';
       }
     },
+    articleName(a) { return a ? (a.title || 'Untitled article ' + a.id) : null; },
     shownText(r) { return !r.item.isVisible ? 'Hidden' : r.shown ? 'Shown' : 'Hidden by its menu'; },
 
     startNew(parentId, placement) {
@@ -106,6 +108,7 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
         parentId: f.parentId, label: f.label, placement: f.placement, isVisible: f.isVisible, kind: f.kind,
         url: f.kind === 'Url' ? f.url : null,
         siteDocumentId: f.kind === 'Document' ? f.siteDocumentId : null,
+        articleId: f.kind === 'Article' ? f.articleId : null,
         content: f.kind === 'Page' ? f.content : null,
         showOnHomePage: f.kind === 'Page' && f.showOnHomePage,
         membersOnly: f.membersOnly
