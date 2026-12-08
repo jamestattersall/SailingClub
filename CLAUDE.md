@@ -28,7 +28,7 @@ portal, public home page and online sign-up with email verification. See `README
 - The owner creates and applies migrations. Write the model and DbContext changes, then tell them the migration name to use and any data
   that must be cleared first. Do not run `database update` or `database drop` unless asked.
 - Front-end JS has no build, so check syntax with `node --check` on a copy named `.mjs`.
-- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddDonations`); check there before adding one.
+- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddSignupCode`); check there before adding one.
 - EF Core 11 throws on synchronous I/O: keep all EF calls async.
 
 ## Domain rules to keep
@@ -48,6 +48,11 @@ portal, public home page and online sign-up with email verification. See `README
   boat any other way.
 - Boat park map: the layout and the full list of space codes live in `wwwroot/data/boat-park-map.json` (`BoatParkMap` reads it; the
   `#/me/boat-park` page draws it). Space codes in the database should match it; Storage "Match spaces to the map" brings them in line.
+- Articles (`Article`, `ArticleSection`, `ArticlesController`, `#/website/articles`, Admin): documents written in the app, not uploaded
+  files. Optional title, layout Expanded or Collapsed (FAQ: `<details>` per section), sections with sub-title, text (site formatting, via
+  `renderText`) and an optional picture uploaded to a saved section. A menu item of kind Article shows one at `#/article/{menuItemId}`
+  (`/api/site/articles/{menuItemId}`), so the menu item's Hidden and Members only rules apply; its pictures follow the same rules.
+  An article on a menu cannot be deleted.
 - Discounts are manual categories (fixed or percent), applied to the invoice total, or in the renewals preview. A discount is one negative
   invoice line per invoice, never more than what is still owed. A renewal invoice that is fully discounted is created Paid.
   Discounts never reduce key deposits (`ClubKeys.DepositsOnAsync`) or donations (`Donations.OnInvoiceAsync`).
