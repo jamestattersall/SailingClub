@@ -13,10 +13,64 @@ namespace SailingClub.Api.Controllers;
 /// created, the membership waits (AwaitingBoatSpace, no invoice) and the boat park manager is emailed; the invoice follows
 /// their decision (BoatPark). If the boat park has no space, the applicant joins without one or cancels.
 /// Always about the signed-in login itself: there is no acting for someone else here.
+/// Staff logins (Admin, Secretary, Treasurer) become members the same way, from "Become a member" in the club office, or by
+/// linking the member record that already has their email address (GET existing, POST link). Either way the login also
+/// gets the Member role, so the member pages appear at once.
 /// </summary>
 [ApiController, Route("api/join"), Authorize]
-public class JoinController(ClubDbContext db, UserManager<IdentityUser> users, BoatPark boatPark, Mailer mailer) : ControllerBase
+public class JoinController(ClubDbContext db, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn, BoatPark boatPark, Mailer mailer) : ControllerBase
 {
+    private const string OfficeRoles = "Admin,Secretary,Treasurer";
+
+    /// <summary>Gives the login the Member role if it lacks it (a staff login), and refreshes the sign-in so the role applies now.</summary>
+    private async Task BecomeMemberAsync(IdentityUser user)
+    {
+        if (await users.IsInRoleAsync(user, "Member")) return;
+        await users.AddToRoleAsync(user, "Member");
+        await signIn.RefreshSignInAsync(user);
+    }
+
+    /// <summary>The member records with the login's email address (for a staff login that is not linked to one yet).</summary>
+    private Task<List<Member>> SameEmailAsync(IdentityUser user) =>
+        db.Members.Where(m => m.Email == user.Email && m.IdentityUserId != user.Id).ToListAsync();
+
+    /// <summary>
+    /// For a staff login with no member record: the member record that already has its email address, if there is exactly
+    /// one, so it can be linked instead of joining again. Null if there is none (the membership application is next).
+    /// </summary>
+    [HttpGet("existing"), Authorize(Roles = OfficeRoles)]
+    public async Task<ActionResult<ExistingMemberDto?>> Existing()
+    {
+        var (user, member) = await WhoAsync();
+        if (user?.Email is null || member is not null) return Ok(null);
+        var matches = await SameEmailAsync(user);
+        if (matches.Count == 0) return Ok(null);
+        if (matches.Count > 1) return Ok(new ExistingMemberDto(null, null, false, matches.Count));
+        var m = matches[0];
+        return Ok(new ExistingMemberDto(m.FirstName, m.LastName, m.IdentityUserId is not null, 1));
+    }
+
+    /// <summary>Links the staff login to the member record that has its email address (see <see cref="Existing"/>).</summary>
+    [HttpPost("link"), Authorize(Roles = OfficeRoles)]
+    public async Task<IActionResult> Link()
+    {
+        var (user, member) = await WhoAsync();
+        if (user?.Email is null) return Unauthorized();
+        if (member is not null) return Problem("Your login is already linked to your member record.", statusCode: 409);
+        var matches = await SameEmailAsync(user);
+        if (matches.Count == 0)
+            return Problem("No member record has your email address. Fill in the membership application instead.", statusCode: 404);
+        if (matches.Count > 1)
+            return Problem("More than one member record has your email address. Give each its own email address on its member page, then try again.", statusCode: 409);
+        if (matches[0].IdentityUserId is not null)
+            return Problem("That member record already has its own login. Ask an Admin to remove that login, or sign in with it for your member pages.", statusCode: 409);
+
+        matches[0].IdentityUserId = user.Id;
+        await db.SaveChangesAsync();
+        await BecomeMemberAsync(user);
+        return NoContent();
+    }
+
     private async Task<(IdentityUser? User, Member? Member)> WhoAsync()
     {
         var user = await users.GetUserAsync(User);
@@ -45,7 +99,9 @@ public class JoinController(ClubDbContext db, UserManager<IdentityUser> users, B
             return Problem("You have already applied. Your application and boats are on your My details pages.", statusCode: 409);
         var email = user.Email ?? "";
         if (await db.Members.AnyAsync(m => m.Email == email))
-            return Problem("The club already has a member record with your email address. Please contact the membership secretary to link it to your login.", statusCode: 409);
+            return Problem(User.IsInRole("Admin") || User.IsInRole("Secretary") || User.IsInRole("Treasurer")
+                ? "The club already has a member record with your email address. Use \"Link it to my login\" on the Become a member page instead."
+                : "The club already has a member record with your email address. Please contact the membership secretary to link it to your login.", statusCode: 409);
 
         var today = Joining.Today;
         var (error, status, season, type) = await Joining.CheckAsync(db, input, today);
@@ -70,12 +126,14 @@ public class JoinController(ClubDbContext db, UserManager<IdentityUser> users, B
         {
             var invoice = await Joining.IssueAsync(db, member, membership, type, season, today);
             await db.SaveChangesAsync();
+            await BecomeMemberAsync(user);   // a staff login joining
             return new JoinResult(false, invoice.InvoiceId, invoice.Total);
         }
 
         var boats = input.Boats.Select(b => Joining.RequestedBoat(member, b, today)).ToList();
         db.Boats.AddRange(boats);
         await db.SaveChangesAsync();
+        await BecomeMemberAsync(user);
         await boatPark.NotifyRequestAsync(member, boats, type.Name, mailer.BaseUrl(Request));
         return new JoinResult(true, null, null);
     }

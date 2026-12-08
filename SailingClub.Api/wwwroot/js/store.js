@@ -15,6 +15,10 @@ export const roleHas = (user, ...roles) => (user?.roles ?? []).some(r => roles.i
 // A member's login (no staff role) that has not applied to join yet: it goes to the joining pages instead of My details.
 export const stillJoining = user => !!user && user.hasMember === false && roleHas(user, 'Member') && !roleHas(user, 'Admin', 'Secretary', 'Treasurer');
 
+// A staff login (Admin, Secretary, Treasurer) not linked to a member record: "Become a member" in the club office opens the
+// joining pages for it, where it can link the member record with its email address or fill in the membership application.
+export const canBecomeMember = user => !!user && user.hasMember === false && roleHas(user, 'Admin', 'Secretary', 'Treasurer');
+
 // A signed-in user's own account page (their details and password), whatever their role.
 export const accountLink = '#/me';
 
