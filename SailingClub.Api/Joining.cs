@@ -63,7 +63,7 @@ public static class Joining
         var member = new Member
         {
             FirstName = input.FirstName.Trim(), LastName = input.LastName.Trim(), Email = email, Phone = Clean(input.Phone),
-            DateOfBirth = input.DateOfBirth, JoinedOn = today, Status = MemberStatus.Active, IdentityUserId = userId,
+            DateOfBirth = input.DateOfBirth, Gender = input.Gender, JoinedOn = today, Status = MemberStatus.Active, IdentityUserId = userId,
             EmergencyContactName = Clean(input.EmergencyContactName), EmergencyContactPhone = Clean(input.EmergencyContactPhone),
             Address = new Address
             {
@@ -108,6 +108,9 @@ public static class Joining
             foreach (var boat in boats.Where(b => b.Status == BoatStatus.Stored))
                 await BoatCharges.ChargeAsync(db, boat, member, season, invoice);
         }
+
+        await ClubKeys.AddWaitingDepositsAsync(db, member, invoice);   // a key ordered on the join form
+        await Donations.AddWaitingAsync(db, member, invoice);         // a donation made on the join form
 
         var settled = invoice.Total <= 0;
         if (settled) invoice.Status = InvoiceStatus.Paid;

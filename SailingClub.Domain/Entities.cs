@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 namespace SailingClub.Domain;
 
 public enum MemberStatus : byte { Active = 1, Lapsed = 2, Resigned = 3 }
+/// <summary>As the member chose to give it. A member with none recorded has a null Gender.</summary>
+public enum Gender : byte { Female = 1, Male = 2, PreferNotToSay = 3 }
 /// <summary>
 /// AwaitingBoatSpace: a new member asked for a boat space when joining. No invoice yet: it is issued when the boat park
 /// manager allocates a space (or, if there is no space, when the applicant chooses to join without one).
@@ -53,6 +55,8 @@ public class Member
     public string? Email { get; set; }
     public string? Phone { get; set; }
     public DateOnly? DateOfBirth { get; set; }
+    /// <summary>Null: not recorded.</summary>
+    public Gender? Gender { get; set; }
     public DateOnly JoinedOn { get; set; }
     public MemberStatus Status { get; set; } = MemberStatus.Active;
     public string? EmergencyContactName { get; set; }
@@ -308,8 +312,87 @@ public class PendingSignup
     /// a password when they open the emailed link.
     /// </summary>
     public string? PasswordHash { get; set; }
+    /// <summary>
+    /// SHA-256 of the short code sent alongside the link (online sign-ups only), so the person can confirm in the tab they
+    /// signed up in. Null when there is no code, or it was used up by too many wrong tries.
+    /// </summary>
+    public string? CodeHash { get; set; }
+    /// <summary>Wrong (or any) tries at the current code. Reset when a new code is sent.</summary>
+    public int CodeAttempts { get; set; }
     /// <summary>The sign-up form (without the password) as JSON.</summary>
     public string PayloadJson { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }
     public DateTime LastSentAtUtc { get; set; }
+}
+
+/// <summary>
+/// A club key on deposit. Ordered: the deposit is (or will be) on an invoice, the key not yet handed over. HandedOver: the
+/// member has it. Returned: brought back, deposit still to refund. Refunded: deposit paid back. Cancelled: never handed
+/// over and nothing paid (the order was cancelled or its invoice voided).
+/// </summary>
+public enum KeyStatus : byte { Ordered = 1, HandedOver = 2, Returned = 3, Refunded = 4, Cancelled = 5 }
+
+/// <summary>One key ordered by (and lent to) a member. Its deposit is billed to the family's lead member like other charges.</summary>
+public class KeyRequest
+{
+    public int KeyRequestId { get; set; }
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    /// <summary>The deposit charged when it was ordered, so the refund matches even if the club's deposit changes.</summary>
+    public decimal Deposit { get; set; }
+    public KeyStatus Status { get; set; } = KeyStatus.Ordered;
+    public DateOnly OrderedOn { get; set; }
+    /// <summary>The deposit's invoice line. Null while a new member's invoice waits for the boat park's decision.</summary>
+    public int? InvoiceLineId { get; set; }
+    public InvoiceLine? InvoiceLine { get; set; }
+    /// <summary>Which key was handed over (the number stamped on it), if the club numbers them.</summary>
+    public string? KeyNumber { get; set; }
+    public DateOnly? HandedOverOn { get; set; }
+    public DateOnly? ReturnedOn { get; set; }
+    public DateOnly? RefundedOn { get; set; }
+    public PaymentMethod? RefundMethod { get; set; }
+    public string? RefundReference { get; set; }
+    /// <summary>The GoCardless refund ("RF..."), when the deposit went back through GoCardless.</summary>
+    public string? GoCardlessRefundId { get; set; }
+    /// <summary>GoCardless refunds tried so far: part of each attempt's idempotency key, so a retry after a failed refund is a new refund.</summary>
+    public int RefundAttempts { get; set; }
+    /// <summary>Anything worth knowing, e.g. that a GoCardless refund failed.</summary>
+    public string? Notes { get; set; }
+}
+
+/// <summary>
+/// A donation to the club, made by a member on the join form (it goes on the joining invoice) or from My details (its own
+/// invoice). Billed to the donor themselves, never to the family's lead member, because a Gift Aid declaration is the
+/// donor's own. Whether it is paid comes from its invoice.
+/// </summary>
+public class Donation
+{
+    public int DonationId { get; set; }
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    public decimal Amount { get; set; }
+    public DateOnly MadeOn { get; set; }
+    /// <summary>The donor declared they are a UK taxpayer and asked the club to claim Gift Aid on this donation.</summary>
+    public bool GiftAid { get; set; }
+    /// <summary>
+    /// The donor's name and home address when the Gift Aid declaration was made: HMRC needs them for the claim, and the
+    /// member's address can change later. Null without Gift Aid.
+    /// </summary>
+    public string? GiftAidFirstName { get; set; }
+    public string? GiftAidLastName { get; set; }
+    /// <summary>HMRC's "house name or number": the number that starts the first address line, or else that whole line.</summary>
+    public string? GiftAidHouse { get; set; }
+    public string? GiftAidAddress { get; set; }
+    public string? GiftAidPostcode { get; set; }
+    /// <summary>The donation's invoice line. Null while a new member's invoice waits for the boat park's decision.</summary>
+    public int? InvoiceLineId { get; set; }
+    public InvoiceLine? InvoiceLine { get; set; }
+}
+
+/// <summary>Club-wide settings an admin can change. One row; when there is none yet the defaults apply.</summary>
+public class ClubSettings
+{
+    public int ClubSettingsId { get; set; }
+    public decimal KeyDeposit { get; set; } = DefaultKeyDeposit;
+    public const decimal DefaultKeyDeposit = 40m;
 }

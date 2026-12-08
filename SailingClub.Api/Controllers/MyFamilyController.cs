@@ -57,7 +57,7 @@ public class MyFamilyController(ClubDbContext db, UserManager<IdentityUser> user
         var member = new Member
         {
             HouseholdId = familyId, AddressId = lead.AddressId, FirstName = first, LastName = last, Email = email,
-            Phone = Clean(input.Phone), DateOfBirth = input.DateOfBirth, JoinedOn = today, Status = MemberStatus.Active,
+            Phone = Clean(input.Phone), DateOfBirth = input.DateOfBirth, Gender = input.Gender, JoinedOn = today, Status = MemberStatus.Active,
             EmergencyContactName = Clean(input.EmergencyContactName), EmergencyContactPhone = Clean(input.EmergencyContactPhone),
             MedicalNotes = Clean(input.MedicalNotes)
         };

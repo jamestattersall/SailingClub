@@ -21,6 +21,12 @@ public class EmailOptions
     public string BaseUrl { get; set; } = "";
     /// <summary>The boat park manager: told about requests for a space and about boats members remove.</summary>
     public string BoatParkAddress { get; set; } = "boatpark@combssailingclub.co.uk";
+    /// <summary>
+    /// For testing: when set, every email the app sends goes to this address instead of its real recipient (members, applicants
+    /// and the boat park manager alike). The subject is marked [TEST] and the body starts with who it was meant for.
+    /// Leave empty in live use.
+    /// </summary>
+    public string TestRecipient { get; set; } = "";
 }
 
 /// <summary>
@@ -42,8 +48,18 @@ public class Mailer(IOptions<EmailOptions> options, IHostEnvironment env, ILogge
         return env.IsDevelopment() ? $"{request.Scheme}://{request.Host}" : null;
     }
 
+    /// <summary>The testing address every email is redirected to (Email:TestRecipient), or null in live use.</summary>
+    public string? TestRecipient => string.IsNullOrWhiteSpace(o.TestRecipient) ? null : o.TestRecipient.Trim();
+
     public async Task SendAsync(string to, string subject, string body)
     {
+        if (TestRecipient is { } tester)
+        {
+            log.LogInformation("Email:TestRecipient is set: email for {To} sent to {Tester} instead", to, tester);
+            subject = $"[TEST for {to}] {subject}";
+            body = $"TEST EMAIL. In live use this would have gone to {to}.\n\n{body}";
+            to = tester;
+        }
         if (!IsConfigured)
         {
             if (env.IsDevelopment())
