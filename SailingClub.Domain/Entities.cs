@@ -312,6 +312,13 @@ public class PendingSignup
     /// a password when they open the emailed link.
     /// </summary>
     public string? PasswordHash { get; set; }
+    /// <summary>
+    /// SHA-256 of the short code sent alongside the link (online sign-ups only), so the person can confirm in the tab they
+    /// signed up in. Null when there is no code, or it was used up by too many wrong tries.
+    /// </summary>
+    public string? CodeHash { get; set; }
+    /// <summary>Wrong (or any) tries at the current code. Reset when a new code is sent.</summary>
+    public int CodeAttempts { get; set; }
     /// <summary>The sign-up form (without the password) as JSON.</summary>
     public string PayloadJson { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }

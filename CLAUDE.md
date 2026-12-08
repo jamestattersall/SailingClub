@@ -67,7 +67,7 @@ portal, public home page and online sign-up with email verification. See `README
   a portal feature that should work while acting for a member must live under `/api/me`.
 - Events: an `EventType` has default duties (`EventTypeDuty`). Scheduling a `ClubEvent` *copies* them to `DutySlot`s. Editing an event's duties
   never changes the type, and editing the type never changes existing events.
-- Joining online: create a login (parked in `PendingSignup`, emailed link; verifying creates only the login, name kept as claims), then the
+- Joining online: create a login (parked in `PendingSignup`, emailed link plus a 6-digit code typed on the page, 15 min, 5 tries; verifying creates only the login, name kept as claims), then the
   membership application (`JoinController`, `#/join`). Without boats the invoice is issued at once (`Joining.IssueAsync`). With boats the
   membership is `AwaitingBoatSpace` with no invoice until the boat park decides; if every request is declined the applicant joins without a
   space or cancels. Staff "Add a member" (`/api/signup/office`) is one step: the link creates login, member, membership and invoice.
