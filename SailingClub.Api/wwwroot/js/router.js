@@ -73,8 +73,9 @@ const routes = [
     meta: { page: 'setPassword', public: true } },
 
   // The boat park map on its own, in the club website layout (for a link on the website menus). Members only: it names boats
-  // and owners. #/me/boat-park is the same page inside My details or the club office.
+  // and owners. #/me/boat-park is the same page inside My details; #/office/boat-park inside the club office.
   { path: '/boat-park', component: BoatParkMapView, meta: { page: 'boatParkMap', public: true, roles: signedIn } },
+  { path: '/office/boat-park', component: BoatParkMapView, meta: { page: 'boatParkMap', roles: office } },
 
   { path: '/members', component: MembersView, meta: { page: 'members', roles: staff } },
   // Adding a member is signing them up: the same form as the public one, without a password (they choose it from the email).
@@ -104,7 +105,8 @@ const routes = [
   { path: '/guide', component: GuideView, meta: { page: 'guide', roles: office } },
 
   // My details: the parent of a member's own pages, with each page docked in it as a child. Account (#/me) is the default.
-  // Staff open Account too (it says so if their login is not linked to a member record), inside the club office layout.
+  // Staff use the same layout (the Account button), with Club office added to its links. A staff login with no member record
+  // gets only Account (to change its password), Add membership and Club office.
   { path: '/me', component: MyDetailsView, meta: { roles: signedIn }, children: [
     { path: '', component: MeView, meta: { page: 'me', roles: signedIn } },
     { path: 'boats', component: MeBoatsView, meta: { page: 'meBoats', roles: member } },

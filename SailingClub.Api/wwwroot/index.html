@@ -27,13 +27,15 @@
         <span>Combs Sailing Club</span>
       </a>
       <button class="site-toggle" type="button" :aria-expanded="String(menuOpen)" aria-controls="site-menu" @click="menuOpen = !menuOpen">Menu</button>
-      <!-- Menus along the top are edited on the Website menus screen; Club office is added for staff. -->
+      <!-- Menus along the top are edited on the Website menus screen. -->
       <nav class="site-nav" id="site-menu" :class="{ open: menuOpen }" aria-label="Main">
         <menu-items :items="site.top" mode="bar"></menu-items>
-        <ul v-if="can('Admin', 'Secretary', 'Treasurer')" class="site-office"><li><a :href="homeLink()">Club office</a></li></ul>
       </nav>
+      <!-- Signed in: Account opens My details for everyone; staff also get Club office. -->
       <div class="site-account">
-        <span v-if="store.user"><a class="btn" :href="accountLink()">My account</a> <button class="link light" @click="logout()">Sign out</button></span>
+        <span v-if="store.user"><a class="btn" :href="accountLink()">Account</a>
+          <a class="btn" v-if="can('Admin', 'Secretary', 'Treasurer')" :href="homeLink()">Club office</a>
+          <button class="link light" @click="logout()">Sign out</button></span>
         <span v-else><a class="btn" href="#/login">Sign in</a> <a class="btn primary" href="#/signup">Join</a></span>
       </div>
     </header>
@@ -43,9 +45,9 @@
     <footer class="site-foot">Combs Sailing Club, in the High Peak</footer>
   </div>
 
-  <!-- A member's login: their pages draw their own layout (the My details parent view, which keeps its child pages docked).
-       Not keyed, so the parent stays put while the child pages change. -->
-  <router-view v-else-if="memberOnly()"></router-view>
+  <!-- A member's login, and anyone on My details (#/me...): the page draws its own layout (the My details parent view, which
+       keeps its child pages docked). Not keyed, so the parent stays put while the child pages change. -->
+  <router-view v-else-if="memberOnly() || (inMyDetails && store.user)"></router-view>
 
   <!-- Only with someone signed in: while signing out, nothing shows here until the home page opens (otherwise the
        office layout would flash up and reopen the page, whose requests then fail and send them to the sign-in page). -->
@@ -56,6 +58,8 @@
       <div class="portal-actions">
         <span class="shell-who">{{ store.user?.email }}</span>
         <a class="btn" v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/guide" :class="{ on: page === 'guide' }">User guide</a>
+        <!-- Their own details, password and (if they are a member) boats, invoices and so on: My details, with its own layout. -->
+        <a class="btn" :href="accountLink()">Account</a>
         <a class="btn" href="#/home">Club website</a>
         <button type="button" @click="logout()">Sign out</button>
       </div>
@@ -72,7 +76,7 @@
       <a v-if="can('Admin', 'Treasurer')" href="#/boat-types" :class="{ on: page === 'boatTypes' }">Boat types</a>
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/boats" :class="{ on: page === 'boats' }">Boats</a>
       <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/storage" :class="{ on: page === 'storage' }">Storage</a>
-      <a href="#/me/boat-park" :class="{ on: page === 'boatParkMap' }">Boat park map</a>
+      <a href="#/office/boat-park" :class="{ on: page === 'boatParkMap' }">Boat park map</a>
       <a v-if="can('Admin', 'Secretary')" href="#/boat-requests" :class="{ on: page === 'boatRequests' }">Boat park requests</a>
       <a v-if="can('Admin', 'Secretary')" href="#/duties" :class="{ on: page === 'duties' }">Events calendar</a>
       <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
@@ -80,13 +84,6 @@
       <a v-if="can('Admin')" href="#/website/pictures" :class="{ on: page === 'pictures' }">Home page pictures</a>
       <a v-if="can('Admin')" href="#/website/join" :class="{ on: page === 'joinPage' }">Membership information</a>
       <a v-if="can('Admin')" href="#/website/articles" :class="{ on: page === 'articles' }">Articles</a>
-      <a v-if="store.user" href="#/me" :class="{ on: page === 'me' }">My details</a>
-      <!-- Staff who are not members yet: link the member record with their email address, or apply to join. -->
-      <a v-if="canBecomeMember()" href="#/join">Become a member</a>
-      <a v-if="can('Member')" href="#/me/boats" :class="{ on: page === 'meBoats' }">My boats</a>
-      <a v-if="can('Member')" href="#/me/invoices" :class="{ on: page === 'meInvoices' }">My invoices</a>
-      <a v-if="can('Member')" href="#/me/family" :class="{ on: page === 'meFamily' }">My family</a>
-      <a v-if="can('Member')" href="#/me/duties" :class="{ on: page === 'meDuties' }">My duties</a>
     </nav>
     <main>
       <div class="acting" v-if="store.actAs">
@@ -717,7 +714,7 @@
                 so it cannot have a space.</p>
               <template v-else>
                 <p>{{ r.space.space ? 'Now in space ' + r.space.space + '.' : 'No space allocated for this season.' }}
-                  <a href="#/me/boat-park">See the boat park map</a></p>
+                  <a href="#/office/boat-park">See the boat park map</a></p>
                 <form class="pay" @submit.prevent="setSpace(r.space, Number(spaceId))">
                   <select v-model="spaceId" required aria-label="Storage space">
                     <option value="" disabled>{{ freeSpaces().length ? 'Choose a free space...' : 'No free spaces this season' }}</option>
@@ -792,7 +789,7 @@
   </div>
   <p class="empty" v-else>No seasons yet. Create a season on the Renewals screen first.</p>
   <p class="err" v-if="error">{{ error }}</p>
-  <p class="hint"><a href="#/me/boat-park">See the boat park map</a></p>
+  <p class="hint"><a href="#/office/boat-park">See the boat park map</a></p>
   <!-- The spaces should be the ones on the boat park map (wwwroot/data/boat-park-map.json). -->
   <section class="card section" v-if="mapDiffers()">
     <h2>Match spaces to the map</h2>
@@ -1087,10 +1084,10 @@
 </template>
 
 <!-- My details: the parent of a member's own pages. Top bar with Club website and Sign out, the child pages listed down the
-     left, and the chosen child page docked beside them (Account by default, at #/me). Staff open the same child pages
-     inside the club office layout, so for them this just shows the child page. -->
+     left, and the chosen child page docked beside them (Account by default, at #/me). Staff get the same layout, with
+     Club office among the links (and Add membership if their login has no member record). -->
 <template id="my-details-tpl">
-  <div class="portal" v-if="memberOnly()">
+  <div class="portal">
     <header class="portal-top">
       <div class="portal-brand"><img src="/img/logo.png" alt="" class="site-logo"><span>My details</span></div>
       <div class="portal-actions">
@@ -1106,7 +1103,6 @@
       <main><router-view :key="$route.fullPath"></router-view></main>
     </div>
   </div>
-  <router-view v-else :key="$route.fullPath"></router-view>
 </template>
 
 <template id="me-tpl">
