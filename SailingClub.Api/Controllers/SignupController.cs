@@ -268,13 +268,17 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
     private async Task<IActionResult> CreateLoginAsync(PendingSignup pending)
     {
         var input = JsonSerializer.Deserialize<AccountInput>(pending.PayloadJson, Json)!;
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var (user, error) = await NewUserAsync(pending.Email, pending.PasswordHash!);
+        var (user, error) = await Transactions.RunAsync(db, async tx =>
+        {
+            var (user, error) = await NewUserAsync(pending.Email, pending.PasswordHash!);
+            if (error is not null) return (user, error);
+            await users.AddClaimsAsync(user!, [new Claim(ClaimTypes.GivenName, input.FirstName.Trim()), new Claim(ClaimTypes.Surname, input.LastName.Trim())]);
+            db.PendingSignups.Remove(pending);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return (user, error);
+        });
         if (error is not null) return error;
-        await users.AddClaimsAsync(user!, [new Claim(ClaimTypes.GivenName, input.FirstName.Trim()), new Claim(ClaimTypes.Surname, input.LastName.Trim())]);
-        db.PendingSignups.Remove(pending);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
 
         await signIn.SignInAsync(user!, isPersistent: false);
         return Ok(new SignupResult(pending.Email, ["Member"], false, null, null));
@@ -294,23 +298,27 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         var (checkError, status, season, type) = await Joining.CheckAsync(db, input, today);
         if (checkError is not null) return Problem(checkError, statusCode: status);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var (user, error) = await NewUserAsync(email, passwordHash);
+        var (user, invoice, error) = await Transactions.RunAsync(db, async tx =>
+        {
+            var (user, error) = await NewUserAsync(email, passwordHash);
+            if (error is not null) return (user, (Invoice?)null, error);
+
+            var member = Joining.NewMember(input, email, user!.Id, type!, today);
+            db.Members.Add(member);
+            var membership = new Membership { Member = member, SeasonId = season!.SeasonId, MembershipTypeId = type!.MembershipTypeId };
+            db.Memberships.Add(membership);
+            if (input.OrderKey) ClubKeys.Order(db, member, await ClubKeys.DepositAsync(db), today);
+            var invoice = await Joining.IssueAsync(db, member, membership, type, season, today);
+
+            db.PendingSignups.Remove(pending);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return (user, invoice, error);
+        });
         if (error is not null) return error;
 
-        var member = Joining.NewMember(input, email, user!.Id, type!, today);
-        db.Members.Add(member);
-        var membership = new Membership { Member = member, SeasonId = season!.SeasonId, MembershipTypeId = type!.MembershipTypeId };
-        db.Memberships.Add(membership);
-        if (input.OrderKey) ClubKeys.Order(db, member, await ClubKeys.DepositAsync(db), today);
-        var invoice = await Joining.IssueAsync(db, member, membership, type, season, today);
-
-        db.PendingSignups.Remove(pending);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-
-        await signIn.SignInAsync(user, isPersistent: false);
-        return Ok(new SignupResult(email, ["Member"], true, invoice.InvoiceId, invoice.Total));
+        await signIn.SignInAsync(user!, isPersistent: false);
+        return Ok(new SignupResult(email, ["Member"], true, invoice!.InvoiceId, invoice.Total));
     }
 
     /// <summary>A confirmed login in the Member role. Returns the user, or the problem to answer with.</summary>

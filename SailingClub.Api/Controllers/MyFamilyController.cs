@@ -54,34 +54,37 @@ public class MyFamilyController(ClubDbContext db, UserManager<IdentityUser> user
         if (held is not null && !held.MembershipType.IsHousehold)
             return Problem($"Your {held.MembershipType.Name} membership is not a family membership. Please contact the club about changing it.", statusCode: 409);
 
-        var member = new Member
-        {
-            HouseholdId = familyId, AddressId = lead.AddressId, FirstName = first, LastName = last, Email = email,
-            Phone = Clean(input.Phone), DateOfBirth = input.DateOfBirth, Gender = input.Gender, JoinedOn = today, Status = MemberStatus.Active,
-            EmergencyContactName = Clean(input.EmergencyContactName), EmergencyContactPhone = Clean(input.EmergencyContactPhone),
-            MedicalNotes = Clean(input.MedicalNotes)
-        };
-        db.Members.Add(member);
-        // Pending until the family's invoice is paid, then Active. AwaitingBoatSpace: the family's application has no invoice
-        // yet; when it is issued, everyone waiting in the family goes on it (see Joining.IssueAsync).
-        if (held is not null && held.Status is MembershipStatus.Active or MembershipStatus.Pending or MembershipStatus.AwaitingBoatSpace)
-            db.Memberships.Add(new Membership
-            {
-                Member = member, SeasonId = held.SeasonId, MembershipTypeId = held.MembershipTypeId,
-                InvoiceId = held.InvoiceId, Status = held.Status
-            });
-
         // The member and their login are saved together, or not at all. Identity uses this same DbContext.
-        await using var tx = await db.Database.BeginTransactionAsync();
-        IdentityUser? login = null;
-        if (email is not null)
+        var (login, loginError) = await Transactions.RunAsync(db, async tx =>
         {
-            var (user, loginError) = await invites.CreateAsync(member);
-            if (loginError is not null) return Problem(loginError, statusCode: 409);
-            login = user;
-        }
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
+            var member = new Member
+            {
+                HouseholdId = familyId, AddressId = lead.AddressId, FirstName = first, LastName = last, Email = email,
+                Phone = Clean(input.Phone), DateOfBirth = input.DateOfBirth, Gender = input.Gender, JoinedOn = today, Status = MemberStatus.Active,
+                EmergencyContactName = Clean(input.EmergencyContactName), EmergencyContactPhone = Clean(input.EmergencyContactPhone),
+                MedicalNotes = Clean(input.MedicalNotes)
+            };
+            db.Members.Add(member);
+            // Pending until the family's invoice is paid, then Active. AwaitingBoatSpace: the family's application has no invoice
+            // yet; when it is issued, everyone waiting in the family goes on it (see Joining.IssueAsync).
+            if (held is not null && held.Status is MembershipStatus.Active or MembershipStatus.Pending or MembershipStatus.AwaitingBoatSpace)
+                db.Memberships.Add(new Membership
+                {
+                    Member = member, SeasonId = held.SeasonId, MembershipTypeId = held.MembershipTypeId,
+                    InvoiceId = held.InvoiceId, Status = held.Status
+                });
+
+            IdentityUser? user = null;
+            if (email is not null)
+            {
+                (user, var error) = await invites.CreateAsync(member);
+                if (error is not null) return (null, error);
+            }
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return (user, (string?)null);
+        });
+        if (loginError is not null) return Problem(loginError, statusCode: 409);
 
         string? notice = null;
         if (login is not null)

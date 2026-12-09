@@ -20,7 +20,9 @@ builder.Services.AddSerilog((services, lc) => lc
 
 builder.Services.AddDbContext<ClubDbContext>(o => o.UseSqlServer(
     builder.Configuration.GetConnectionString("Club"),
-    sql => sql.MigrationsAssembly("SailingClub.Infrastructure")));
+    // Retries ride out Azure SQL's brief failovers. Explicit transactions must go through Transactions.RunAsync.
+    sql => sql.MigrationsAssembly("SailingClub.Infrastructure")
+              .EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null)));
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
 {
