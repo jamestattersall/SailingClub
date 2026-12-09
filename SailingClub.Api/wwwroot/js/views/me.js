@@ -1,6 +1,6 @@
 import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
-import { store, toast } from '../store.js';
+import { store, toast, canBecomeMember } from '../store.js';
 import { giftAidDeclaration, giftAidOn } from '../giftAid.js';
 
 // Account (#/me): the member's details, memberships and password. Boats have their own page, My boats (#/me/boats).
@@ -14,6 +14,8 @@ export const MeView = defineView('#me-tpl', () => ({
       this.form = { phone: p.phone ?? '', emergencyContactName: p.emergencyContactName ?? '', emergencyContactPhone: p.emergencyContactPhone ?? '', medicalNotes: p.medicalNotes ?? '' };
     },
     async load() {
+      // A staff login with no member record has only its password here (Add membership is on the left).
+      if (!store.actAs && canBecomeMember(store.user)) return;
       try { this.apply(await api('/me/profile')); }
       catch (e) { this.error = describeError(e); }
       try { this.keys = await api('/me/keys'); } catch { this.keys = null; }   // the page works without the keys section
