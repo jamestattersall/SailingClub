@@ -1,6 +1,7 @@
 import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
 import { toast } from '../store.js';
+import { formRows } from '../formRows.js';
 
 const blank = () => ({ eventTypeId: null, name: '', description: '', isActive: true, duties: [] });
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -11,6 +12,8 @@ export const EventTypesView = defineView('#event-types-tpl', () => ({
     async load() {
       try { this.types = await api('/event-types'); } catch (e) { this.error = describeError(e); }
     },
+    // The table's rows, with the form just below the type being edited (at the top for a new one), so it opens in view.
+    rows() { return formRows(this.types, t => t.eventTypeId, this.form ? this.form.eventTypeId : undefined); },
     startNew() { this.form = blank(); this.error = ''; },
     startEdit(t) {
       this.form = { eventTypeId: t.eventTypeId, name: t.name, description: t.description || '', isActive: t.isActive,

@@ -3,6 +3,7 @@ import { api, upload, describeError } from '../api.js';
 import { toast } from '../store.js';
 import { fileSize } from './siteMenuAdmin.js';
 import { shrinkPicture } from '../shrinkPicture.js';
+import { formRows } from '../formRows.js';
 
 // The Articles screen (#/website/articles): documents written in the app, each with an optional title and sections (a
 // sub-title, text and an optional picture). A menu item shows one (Website menus, "Show an article"), either with every
@@ -29,6 +30,8 @@ export const ArticlesAdminView = defineView('#articles-tpl', () => ({
       try { this.articles = await api('/articles'); }
       catch (e) { this.error = describeError(e); }
     },
+    // The table's rows, with the article being edited just below its row (at the top for a new one), so it opens in view.
+    rows() { return formRows(this.articles, a => a.id, this.editing && this.form ? this.form.id : undefined); },
     name(a) { return a.title || 'Untitled article ' + a.id; },
     layoutText(layout) { return layout === 'Collapsed' ? 'Sub-titles only (FAQ)' : 'All sections open'; },
 

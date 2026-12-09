@@ -2,6 +2,7 @@ import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
 import { toast } from '../store.js';
 import { blankBoat, boatBody } from '../boatForm.js';
+import { formRows } from '../formRows.js';
 
 // My boats (#/me/boats, or #/as/{id}/boats for staff acting for a member). A new boat is a request to the boat park
 // manager: nothing is charged until a space is allocated. Members keep each boat's details and insurance up to date here,
@@ -15,6 +16,9 @@ export const MeBoatsView = defineView('#me-boats-tpl', () => ({
       if (b.status === 'Declined') return 'No space available';
       return b.storageSpace ? 'Space ' + b.storageSpace : 'No space allocated yet';
     },
+    // The table's rows, with the form just below the boat being edited, or at the end for a new request (just above
+    // where its button was), so it opens in view.
+    rows() { return formRows(this.data?.boats ?? [], b => b.boatId, this.editing ? this.editing.boatId : undefined, { newAt: 'end' }); },
     fee() { return this.data?.boatTypes.find(t => t.boatTypeId === Number(this.editing?.boatTypeId))?.annualStorageFee; },
 
     async load() {
