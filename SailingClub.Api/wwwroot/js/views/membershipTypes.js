@@ -1,6 +1,7 @@
 import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
 import { toast } from '../store.js';
+import { formRows } from '../formRows.js';
 
 const blank = () => ({ membershipTypeId: null, name: '', annualFee: 0, minAge: '', maxAge: '', isHousehold: false, isActive: true, memberships: 0, description: '' });
 const age = v => (v === '' || v === null || v === undefined ? null : Number(v));
@@ -24,6 +25,8 @@ export const MembershipTypesView = defineView('#membership-types-tpl', () => ({
     },
 
     async load() { try { this.items = await api('/membership-types'); } catch (e) { this.error = describeError(e); } },
+    // The table's rows, with the form just below the type being edited (at the top for a new one), so it opens in view.
+    rows() { return formRows(this.items, t => t.membershipTypeId, this.editing ? this.form.membershipTypeId : undefined); },
     startNew() { this.form = blank(); this.error = ''; this.editing = true; },
     edit(t) { this.form = { ...t, minAge: t.minAge ?? '', maxAge: t.maxAge ?? '', description: t.description ?? '' }; this.error = ''; this.editing = true; },
     async save() {

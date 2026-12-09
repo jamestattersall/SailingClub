@@ -59,6 +59,24 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
       walk(null, 0, true);
       return out;
     },
+    // The rows of one placement's table, with the form among them where it was opened (formAt), so it opens in view.
+    tableRows(placement) {
+      const out = this.rows(placement).map(r => ({ ...r, key: 'item-' + r.item.id }));
+      const at = this.formAt;
+      if (!this.editing || !at || at.placement !== placement) return out;
+      const i = at.below == null ? -1 : out.findIndex(r => r.item.id === at.below);
+      out.splice(i + 1, 0, { key: 'form', form: true });
+      return out;
+    },
+    // Where the form opens: the table (placement) and the row it goes just below (null: the top of the table). Set when it
+    // opens, so it stays put while "Goes in" is changed.
+    formAt: null,
+    placementOf(id) {
+      let item = this.items.find(i => i.id === id);
+      while (item?.parentId != null) item = this.items.find(i => i.id === item.parentId);
+      return item?.placement ?? 'Top';
+    },
+    hasFormIn(placement) { return this.editing && this.formAt?.placement === placement; },
     topCount() { return this.items.filter(i => i.parentId === null && i.placement === 'Top' && i.isVisible).length; },
     canAddChild(r) { return r.depth < MAX_DEPTH - 1; },
 
@@ -95,10 +113,13 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
     startNew(parentId, placement) {
       if (parentId !== null) this.expanded[parentId] = true;   // open the parent, so the new sub-item shows once saved
       this.form = blank(parentId, placement);
+      // A new sub-item's form opens below its parent; a new menu's at the top of its table.
+      this.formAt = { placement: parentId === null ? placement : this.placementOf(parentId), below: parentId };
       this.error = ''; this.preview = false; this.editing = true;
     },
     edit(item) {
       this.form = { ...item, url: item.url ?? '', content: item.content ?? '' };
+      this.formAt = { placement: this.placementOf(item.id), below: item.id };
       this.error = ''; this.preview = false; this.editing = true;
     },
     async save() {
