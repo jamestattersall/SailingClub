@@ -35,6 +35,8 @@ async function boot() {
         route, menuOpen,
         page: computed(() => route.meta.page ?? ''),
         isPublic: computed(() => !!route.meta.public),
+        // My details (#/me and its child pages) draws its own layout for everyone, staff included.
+        inMyDetails: computed(() => route.matched[0]?.path === '/me'),
         homeLink: () => homeFor(store.user),
         accountLink: () => accountLink
       };
