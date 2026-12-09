@@ -23,8 +23,10 @@ export const MeInvoicesView = defineView('#me-invoices-tpl', () => ({
         await this.select(returned);
       }
     },
-    async select(id) {
+    // Opens an invoice's details just below its row; clicking the row again closes them (Pay now keeps them open).
+    async select(id, keepOpen = false) {
       this.error = '';
+      if (!keepOpen && this.detail?.invoiceId === id) { this.detail = null; return; }
       try { this.detail = await api(`/me/invoices/${id}`); } catch (e) { this.error = describeError(e); }
     },
     // Issued (or part paid) and still owing, with no online payment already on its way, seen by the member themselves
@@ -34,7 +36,7 @@ export const MeInvoicesView = defineView('#me-invoices-tpl', () => ({
     },
     // Shows the invoice's details with its payment button, as clicking the row does, and brings them into view.
     async payNow(id) {
-      await this.select(id);
+      await this.select(id, true);
       this.$nextTick(() => document.querySelector('.detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     },
     // Off to GoCardless's pages; they send the member back here when done.
