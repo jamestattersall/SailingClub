@@ -363,3 +363,6 @@ MigrationBackup/
 FodyWeavers.xsd
 # Serilog file output
 logs/
+
+# Data exports (membermojo and the like) hold personal data: never commit them.
+*.csv
