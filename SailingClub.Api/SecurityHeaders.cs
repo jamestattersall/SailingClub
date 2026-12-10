@@ -10,13 +10,14 @@ namespace SailingClub.Api;
 /// - 'unsafe-eval': Vue compiles the templates in index.html in the browser, which uses new Function.
 /// - the inline import map, allowed by its SHA-256 hash, worked out from index.html when the app starts (edit it freely,
 ///   then restart). Any other inline script is refused, so scripts go in their own files.
+/// In Development only, connections to localhost are allowed too, for Visual Studio's Browser Link and hot reload.
 /// Inline styles are allowed: the templates use a few style attributes, and styles cannot run script.
 /// </summary>
 public static partial class SecurityHeaders
 {
     public static void UseSecurityHeaders(this WebApplication app)
     {
-        var csp = BuildPolicy(app.Environment.WebRootPath);
+        var csp = BuildPolicy(app.Environment.WebRootPath, app.Environment.IsDevelopment());
         app.Use((ctx, next) =>
         {
             ctx.Response.OnStarting(() =>
@@ -35,8 +36,10 @@ public static partial class SecurityHeaders
         });
     }
 
-    private static string BuildPolicy(string webRoot)
+    private static string BuildPolicy(string webRoot, bool development)
     {
+        // In Development, Visual Studio's Browser Link and hot reload talk to their own servers on localhost (any port).
+        var devTools = development ? " http://localhost:* ws://localhost:* wss://localhost:*" : "";
         // The browser reads CRLF as LF before hashing, so do the same (the file may have either, depending on the checkout).
         var html = File.ReadAllText(Path.Combine(webRoot, "index.html")).Replace("\r\n", "\n").Replace('\r', '\n');
         var hashes = ImportMap().Matches(html)
@@ -45,7 +48,7 @@ public static partial class SecurityHeaders
                $"script-src 'self' 'unsafe-eval'{string.Concat(hashes)}; " +
                "style-src 'self' 'unsafe-inline'; " +
                "img-src 'self' data: blob:; " +
-               "connect-src 'self'; " +
+               $"connect-src 'self'{devTools}; " +
                "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     }
 
