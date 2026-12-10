@@ -369,3 +369,6 @@ logs/
 
 # Member import reports (Import/MemberImport.cs) list membermojo IDs: keep them out of the repository
 *-import-report-*.txt
+
+# The hand-drawn boat park plan names members: kept locally only (the map is drawn from data/boat-park-map.json)
+SailingClub.Api/wwwroot/img/boat_park.png
