@@ -211,6 +211,8 @@ Configure the `Email` section of appsettings (keep the password in user-secrets:
 `TestRecipient` (for testing: when set, every email the app sends goes to this address instead, with `[TEST for <real address>]` in
 the subject and the real recipient named at the top; a warning is logged at startup while it is set. Leave it empty in live use).
 In Development with no `Host`, the email is written to the console log so you can copy the link.
+Email to a reserved test address (`example.com`, `.org`, `.net`, or a `.test`, `.example`, `.invalid` or `.localhost` domain) is never
+sent, only logged: the demo members use `example.com`, and those messages could only bounce. With `TestRecipient` set they still go to it.
 
 ## Home page: coming events
 The public home page has a "Coming events" side panel (next 8 events within 120 days; `GET /api/upcoming-events`, anonymous). Visitors can hide or show it with the button above the page text; the choice is remembered in their browser. Visitors see
