@@ -28,7 +28,7 @@ public record MemberListItem(int MemberId, string FirstName, string LastName, st
 public record MemberDetail(int MemberId, string FirstName, string LastName, string? Email, string? Phone,
     DateOnly? DateOfBirth, DateOnly JoinedOn, MemberStatus Status, string? EmergencyContactName,
     string? EmergencyContactPhone, string? MedicalNotes, string RowVersion, int? HouseholdId, string? HouseholdName,
-    AddressDto? Address, bool HasLogin, Gender? Gender);
+    AddressDto? Address, bool HasLogin, Gender? Gender, bool IsHonorary, bool IsToddbrook);
 
 public class MemberInput
 {
@@ -44,6 +44,9 @@ public class MemberInput
     [StringLength(100)] public string? EmergencyContactName { get; set; }
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [StringLength(1000)] public string? MedicalNotes { get; set; }
+    /// <summary>Honorary and Toddbrook (free membership renewal): only an Admin may change them. Null leaves them as they are.</summary>
+    public bool? IsHonorary { get; set; }
+    public bool? IsToddbrook { get; set; }
     public string? RowVersion { get; set; }
     /// <summary>Live at an existing address (shared with whoever already lives there).</summary>
     public int? AddressId { get; set; }
@@ -150,7 +153,7 @@ public class BoatInput
     public DateOnly? InsuranceExpiresOn { get; set; }
 }
 
-public record StorageSpaceItem(int StorageSpaceId, string Code, string? Area, bool IsActive,
+public record StorageSpaceItem(int StorageSpaceId, string Code, string? Area, bool IsActive, bool IsRack,
     int? AllocationId, int? BoatId, string? BoatName, string? OwnerName);
 
 public class StorageSpaceInput
@@ -165,6 +168,13 @@ public record AllocationRequest(int StorageSpaceId, int BoatId, int SeasonId);
 public record BoatSpaceRequest(int SeasonId, int? StorageSpaceId);
 public record BoatSpaceResult(string? Space);
 
+// ---- Weather (see EcowittWind)
+/// <summary>
+/// The wind at Combs. Direction: degrees the wind comes from (0 = north), Compass its 16-point name. Speed and Gust in Unit
+/// ("kn", knots). ObservedAt: when the station took the reading.
+/// </summary>
+public record WindReading(decimal Speed, decimal? Gust, int Direction, string Compass, string Unit, DateTimeOffset ObservedAt);
+
 // ---- The boat park map (see BoatParkMap)
 /// <summary>Missing: codes on the plan with no storage space. Extra: spaces not on the plan. Changed: spaces whose area differs or that are inactive.</summary>
 public record MapCheck(List<string> Missing, List<MapCheckExtra> Extra, int Changed);
@@ -178,7 +188,9 @@ public record BoatParkMapData(List<MapSeason> Seasons, int? SeasonId, List<MapSp
 /// One storage space. Mine: the boat belongs to the signed-in member or their family. Insurance: for staff only (null for members).
 /// </summary>
 public record MapSpace(string Code, bool Active, string? BoatName, string? SailNumber, string? BoatClass, string? Owner, bool Mine,
-    InsuranceState? Insurance);
+    InsuranceState? Insurance, bool Rack = false, List<MapRackBoat>? Boats = null);
+/// <summary>A boat on a rack (a space with Rack set lists its boats here instead of in BoatName and the rest).</summary>
+public record MapRackBoat(string Name, string? SailNumber, string? BoatClass, string Owner, bool Mine, InsuranceState? Insurance);
 
 // ---- Boat park requests (Admin, Secretary)
 /// <summary>

@@ -12,7 +12,10 @@ namespace SailingClub.Api.Controllers;
 [ApiController, Route("api/storage"), Authorize(Roles = "Admin,Secretary,Treasurer")]
 public class StorageController(ClubDbContext db) : ControllerBase
 {
-    /// <summary>Every space, with who has it for the chosen season (if anyone).</summary>
+    /// <summary>
+    /// Every space, with who has it for the chosen season (if anyone). A rack has a row for each boat on it, then one row
+    /// with no boat (a rack always has room).
+    /// </summary>
     [HttpGet("spaces")]
     public async Task<List<StorageSpaceItem>> Spaces(int? seasonId)
     {
@@ -23,11 +26,14 @@ public class StorageController(ClubDbContext db) : ControllerBase
                 a.StorageAllocationId, a.StorageSpaceId, a.BoatId, BoatName = a.Boat.Name,
                 Owner = a.Boat.Owner.LastName + ", " + a.Boat.Owner.FirstName
             }).ToListAsync();
-        return spaces.Select(s =>
+        var bySpace = allocations.ToLookup(a => a.StorageSpaceId);
+        return spaces.SelectMany(s =>
         {
-            var a = allocations.FirstOrDefault(x => x.StorageSpaceId == s.StorageSpaceId);
-            return new StorageSpaceItem(s.StorageSpaceId, s.Code, s.Area, s.IsActive,
-                a?.StorageAllocationId, a?.BoatId, a?.BoatName, a?.Owner);
+            var held = bySpace[s.StorageSpaceId].OrderBy(a => a.Owner).Select(a => new StorageSpaceItem(s.StorageSpaceId, s.Code,
+                s.Area, s.IsActive, s.IsRack, a.StorageAllocationId, a.BoatId, a.BoatName, a.Owner)).ToList();
+            if (held.Count == 0 || s.IsRack)
+                held.Add(new StorageSpaceItem(s.StorageSpaceId, s.Code, s.Area, s.IsActive, s.IsRack, null, null, null, null));
+            return held;
         }).ToList();
     }
 
@@ -39,7 +45,7 @@ public class StorageController(ClubDbContext db) : ControllerBase
         var s = new StorageSpace { Code = code, Area = Clean(input.Area), IsActive = input.IsActive };
         db.StorageSpaces.Add(s);
         await db.SaveChangesAsync();
-        return CreatedAtAction(nameof(Spaces), new StorageSpaceItem(s.StorageSpaceId, s.Code, s.Area, s.IsActive, null, null, null, null));
+        return CreatedAtAction(nameof(Spaces), new StorageSpaceItem(s.StorageSpaceId, s.Code, s.Area, s.IsActive, s.IsRack, null, null, null, null));
     }
 
     [HttpPut("spaces/{id:int}")]
@@ -51,7 +57,7 @@ public class StorageController(ClubDbContext db) : ControllerBase
         if (await db.StorageSpaces.AnyAsync(x => x.Code == code && x.StorageSpaceId != id)) return Problem($"A space called {code} already exists.", statusCode: 409);
         s.Code = code; s.Area = Clean(input.Area); s.IsActive = input.IsActive;
         await db.SaveChangesAsync();
-        return new StorageSpaceItem(s.StorageSpaceId, s.Code, s.Area, s.IsActive, null, null, null, null);
+        return new StorageSpaceItem(s.StorageSpaceId, s.Code, s.Area, s.IsActive, s.IsRack, null, null, null, null);
     }
 
     [HttpPost("allocations")]
@@ -69,7 +75,7 @@ public class StorageController(ClubDbContext db) : ControllerBase
         var season = await db.Seasons.FindAsync(request.SeasonId);
         if (season is null) return Problem("Season not found.", statusCode: 400);
 
-        if (await db.StorageAllocations.AnyAsync(a => a.StorageSpaceId == space.StorageSpaceId && a.SeasonId == season.SeasonId))
+        if (!space.IsRack && await db.StorageAllocations.AnyAsync(a => a.StorageSpaceId == space.StorageSpaceId && a.SeasonId == season.SeasonId))
             return Problem($"{space.Code} is already taken for {season.Name}.", statusCode: 409);
         if (await db.StorageAllocations.AnyAsync(a => a.BoatId == boat.BoatId && a.SeasonId == season.SeasonId))
             return Problem($"{boat.Name} already has a storage space for {season.Name}.", statusCode: 409);
@@ -119,7 +125,7 @@ public class StorageController(ClubDbContext db) : ControllerBase
         var space = await db.StorageSpaces.FindAsync(spaceId);
         if (space is null || !space.IsActive) return Problem("Choose an active storage space.", statusCode: 400);
         if (current?.StorageSpaceId == spaceId) return new BoatSpaceResult(space.Code);
-        var holder = await db.StorageAllocations.Where(a => a.StorageSpaceId == spaceId && a.SeasonId == season.SeasonId)
+        var holder = space.IsRack ? null : await db.StorageAllocations.Where(a => a.StorageSpaceId == spaceId && a.SeasonId == season.SeasonId)
             .Select(a => a.Boat.Name).FirstOrDefaultAsync();
         if (holder is not null) return Problem($"{space.Code} is already taken for {season.Name} by {holder}.", statusCode: 409);
 
@@ -145,7 +151,7 @@ public class StorageController(ClubDbContext db) : ControllerBase
             plan.Where(p => !codes.Contains(p.Code)).Select(p => p.Code).ToList(),
             spaces.Where(s => !onPlan.ContainsKey(s.Code))
                 .Select(s => new MapCheckExtra(s.StorageSpaceId, s.Code, s.Area, counts.GetValueOrDefault(s.StorageSpaceId))).ToList(),
-            spaces.Count(s => onPlan.TryGetValue(s.Code, out var p) && (s.Area != p.Area || !s.IsActive)));
+            spaces.Count(s => onPlan.TryGetValue(s.Code, out var p) && (s.Area != p.Area || !s.IsActive || s.IsRack != p.Rack)));
     }
 
     /// <summary>
@@ -164,8 +170,8 @@ public class StorageController(ClubDbContext db) : ControllerBase
         {
             if (onPlan.TryGetValue(s.Code, out var p))
             {
-                if (s.Area == p.Area && s.IsActive) continue;
-                s.Area = p.Area; s.IsActive = true; updated++;
+                if (s.Area == p.Area && s.IsActive && s.IsRack == p.Rack) continue;
+                s.Area = p.Area; s.IsActive = true; s.IsRack = p.Rack; updated++;
             }
             else
             {
@@ -176,7 +182,7 @@ public class StorageController(ClubDbContext db) : ControllerBase
         var codes = spaces.Select(s => s.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var p in plan.Where(p => !codes.Contains(p.Code)))
         {
-            db.StorageSpaces.Add(new StorageSpace { Code = p.Code, Area = p.Area, IsActive = true });
+            db.StorageSpaces.Add(new StorageSpace { Code = p.Code, Area = p.Area, IsActive = true, IsRack = p.Rack });
             added++;
         }
         await db.SaveChangesAsync();

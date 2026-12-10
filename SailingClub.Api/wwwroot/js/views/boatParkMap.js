@@ -53,13 +53,19 @@ export const BoatParkMapView = defineView('#boat-park-map-tpl', () => ({
     },
 
     info(slot) { return this.spaces[slot.code.toUpperCase()]; },
-    taken() { return Object.values(this.spaces).filter(s => s.boatName).length; },
-    hasMine() { return Object.values(this.spaces).some(s => s.mine); },
+    // The boats in a space: a rack lists any number, any other space holds one or none.
+    boatsOf(i) {
+      if (!i) return [];
+      if (i.rack) return i.boats ?? [];
+      return i.boatName ? [{ name: i.boatName, sailNumber: i.sailNumber, boatClass: i.boatClass, owner: i.owner, mine: i.mine, insurance: i.insurance }] : [];
+    },
+    taken() { return Object.values(this.spaces).reduce((n, s) => n + this.boatsOf(s).length, 0); },
+    hasMine() { return Object.values(this.spaces).some(s => this.boatsOf(s).some(b => b.mine)); },
+    matchesBoat(b, q) { return [b.name, b.sailNumber, b.boatClass, b.owner].some(v => v && String(v).toLowerCase().includes(q)); },
     matches(slot) {
       const q = this.search.trim().toLowerCase();
       if (!q) return false;
-      const i = this.info(slot);
-      return [slot.code, i?.boatName, i?.sailNumber, i?.boatClass, i?.owner].some(v => v && String(v).toLowerCase().includes(q));
+      return slot.code.toLowerCase().includes(q) || this.boatsOf(this.info(slot)).some(b => this.matchesBoat(b, q));
     },
     hits() { return this.plan ? this.plan.slots.filter(s => this.matches(s)) : []; },
     // After typing in the search box, bring the first match into view.
@@ -69,10 +75,10 @@ export const BoatParkMapView = defineView('#boat-park-map-tpl', () => ({
     },
 
     slotClass(slot) {
-      const i = this.info(slot);
+      const i = this.info(slot), boats = this.boatsOf(i);
       return {
-        taken: !!i?.boatName, mine: !!i?.mine, hit: this.matches(slot),
-        expired: i?.insurance === 'Expired', unset: !i, inactive: !!i && !i.active,
+        taken: boats.length > 0, mine: boats.some(b => b.mine), hit: this.matches(slot),
+        expired: boats.some(b => b.insurance === 'Expired'), unset: !i, inactive: !!i && !i.active,
         sel: this.chosen?.code === slot.code
       };
     },
@@ -80,16 +86,30 @@ export const BoatParkMapView = defineView('#boat-park-map-tpl', () => ({
     tip(slot) {
       const i = this.info(slot);
       if (!i) return `${slot.code}: not set up as a storage space yet`;
+      if (i.rack) {
+        const boats = this.boatsOf(i);
+        return `${slot.label}: ${boats.length === 1 ? '1 boat' : boats.length + ' boats'}` +
+          boats.map(b => `\n${[b.name, b.boatClass, b.sailNumber].filter(Boolean).join(' ')} (${b.owner})`).join('');
+      }
       if (!i.boatName) return `${slot.code}: free`;
       return `${slot.code}: ${[i.boatName, i.boatClass, i.sailNumber].filter(Boolean).join(' ')} (${i.owner})`;
     },
     choose(slot) { this.chosen = this.chosen?.code === slot.code ? null : { ...slot, ...this.info(slot) }; },
 
-    // The text drawn in a space: its number, and the boat's name, class and sail number when it is taken.
+    // The text drawn in a space: its number, and the boat's name, class and sail number when it is taken. A rack shows its
+    // name and a line for each boat on it.
     texts(slot) {
       const i = this.info(slot), { x, y, w, h } = slot, out = [];
       const boat = i?.boatName;
-      if (w > h * 1.5) {             // a wide space (Rack 3's canoe racks, M15 and M16): number on the left, boat beside it
+      if (slot.rack) {               // a rack: its name, then owner and boat for as many boats as fit
+        out.push({ text: slot.label, x: x + 5, y: y + 16, size: 13, cls: 'n' });
+        const boats = this.boatsOf(i), room = Math.floor((h - 26) / 11), max = fits(w - 8, 9);
+        const shown = boats.length > room ? room - 1 : boats.length;
+        boats.slice(0, shown).forEach((b, n) =>
+          out.push({ text: wrap(`${b.owner}: ${b.name}`, max, 1)[0], x: x + 5, y: y + 30 + n * 11, size: 9 }));
+        if (shown < boats.length) out.push({ text: `and ${boats.length - shown} more`, x: x + 5, y: y + 30 + shown * 11, size: 9, cls: 'b' });
+        if (i && !boats.length) out.push({ text: 'No boats yet', x: x + 5, y: y + 30, size: 9 });
+      } else if (w > h * 1.5) {      // a wide space (M15 and M16): number on the left, boat beside it
         const n = h < 30 ? 12 : 15;
         out.push({ text: slot.label, x: x + 5, y: y + h / 2 + n * 0.35, size: n, cls: 'n' });
         if (boat) {

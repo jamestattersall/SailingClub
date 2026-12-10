@@ -363,3 +363,12 @@ MigrationBackup/
 FodyWeavers.xsd
 # Serilog file output
 logs/
+
+# Data exports (membermojo and the like) hold personal data: never commit them.
+*.csv
+
+# Member import reports (Import/MemberImport.cs) list membermojo IDs: keep them out of the repository
+*-import-report-*.txt
+
+# The hand-drawn boat park plan names members: kept locally only (the map is drawn from data/boat-park-map.json)
+SailingClub.Api/wwwroot/img/boat_park.png

@@ -52,6 +52,8 @@ A member's page is the same page the member sees when they sign in, with the off
 ## Changing a member's details
 On the member's page, change the details and press **Save changes**. You can change their name, email, phone, date of birth, gender, status, emergency contact and medical notes.
 
+An Admin can also tick **Honorary member** or **Toddbrook member** there. Both mean free membership renewal (see "Free renewals" under Renewals in this guide); everyone else sees the ticks but cannot change them.
+
 Members can change their own phone number, emergency contact and medical notes themselves. They ask the membership secretary to change their name, email or address.
 
 ## Member status: Active, Lapsed and Resigned
@@ -167,6 +169,14 @@ On [Renewals](#/renewals), press **New season**. Enter the name (such as 2027/28
 
 It is safe to run more than once: people already renewed are skipped, so a second run creates nothing new for them. Memberships stay Pending until each invoice is paid. A fully discounted invoice is created Paid.
 
+## Free renewals: honorary and Toddbrook members
+An Admin marks a member as honorary or Toddbrook on their page. At renewal:
+
+- An **honorary** member renews their own membership free. If they are on a family membership, the family pays as usual.
+- A **Toddbrook** member renews free. A family membership is free when its lead member is a Toddbrook member.
+
+Their membership line shows £0.00 and says why, for example "(honorary: no fee)". Boat storage is still charged. If there is nothing else to pay, the invoice is created Paid and the membership starts Active straight away.
+
 ## How renewal chooses each person's membership type
 Everyone keeps last year's membership type if it still fits their age. If not, they are moved to the best-fitting type, so a junior turning 18 becomes a full member. Ages are taken on 1 February. Anyone with no date of birth is never moved into an age-based type.
 
@@ -259,6 +269,8 @@ Spaces only record where a boat is kept: fees come from the boat type, so moving
 - On [Boats](#/boats), a boat's **Space** button lets you give it a free space, move it, or **Release** it.
 - [Storage](#/storage) shows every space for a season, with **Allocate** and **Release**, and **Add a space**.
 - **Match spaces to the map** brings the list of spaces in line with the boat park map.
+
+Racks 1, 2 and 3 are each one space that holds a list of boats, as many as fit. On Storage a rack has a row for each boat on it and an **Add a boat** row; on Boats it is always offered as a free space. Every other space holds one boat.
 
 ## The boat park map
 [Boat park map](#/office/boat-park) draws the park and which boat is in each space, for the season you choose. The search box picks out a boat, sail number or owner. Staff also see boats whose insurance has expired. Members can see the map too.

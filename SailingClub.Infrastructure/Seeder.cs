@@ -11,6 +11,7 @@ public static class Seeder
     {
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ClubDbContext>();
+                
         await db.Database.MigrateAsync();
 
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
@@ -49,7 +50,7 @@ public static class Seeder
                 new BoatType { Name = "Paddleboard", AnnualStorageFee = 25m },
                 new BoatType { Name = "Kayak", AnnualStorageFee = 30m },
                 new BoatType { Name = "Canoe", AnnualStorageFee = 30m },
-                new BoatType { Name = "Skull", AnnualStorageFee = 80m });
+                new BoatType { Name = "Scull", AnnualStorageFee = 80m });
         await db.SaveChangesAsync();
 
         if (demoData && !await db.Members.AnyAsync())

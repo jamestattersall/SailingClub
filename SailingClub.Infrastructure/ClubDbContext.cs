@@ -114,7 +114,9 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
         });
         b.Entity<StorageAllocation>(e =>
         {
-            e.HasIndex(x => new { x.StorageSpaceId, x.SeasonId }).IsUnique(); // one boat per space per season
+            // One boat per space per season, except a rack, which holds any number: checked where boats are allocated
+            // (StorageController, BoatPark), so this index is not unique.
+            e.HasIndex(x => new { x.StorageSpaceId, x.SeasonId });
             e.HasIndex(x => new { x.BoatId, x.SeasonId }).IsUnique();         // one space per boat per season
         });
         b.Entity<EventType>(e =>

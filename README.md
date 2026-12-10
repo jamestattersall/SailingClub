@@ -51,6 +51,11 @@ nothing the second time. New memberships start as Pending and become Active when
 type (age-banded types such as Junior first, then the dearer one, so a Junior turning 18 becomes Full). Members with no date of birth are never
 moved into an age-banded type. Anyone no type fits appears under "Needs attention" and is left out of the run.
 
+**Free renewals** (`Member.IsHonorary`, `Member.IsToddbrook`, set by an Admin on the member's page): an honorary member renews their own
+individual membership free (a family membership is charged as usual); a Toddbrook member renews free, and so does their family when they are
+its billed lead. The membership line is £0.00 with a note saying why; boat storage is charged as usual, and an invoice with nothing to pay is
+created Paid.
+
 Demo data (Development only) adds an "Ainsley family" at one address, and two individual members sharing a flat.
 
 ## Public home page
@@ -130,7 +135,7 @@ explanation of who each type is for replaces the made-up wording on the membersh
 the join form's list of types.
 
 ## Boats, insurance and storage fees
-Each boat has a **boat type** (Sailing dinghy, Paddleboard, Kayak, Canoe, Skull; edit on the Boat types screen, Admin/Treasurer) and its own
+Each boat has a **boat type** (Sailing dinghy, Paddleboard, Kayak, Canoe, Scull; edit on the Boat types screen, Admin/Treasurer) and its own
 insurance: insurer, policy number and expiry date. Each type has an **annual storage fee**. Every boat kept at the club is charged its type's
 fee once per season on an invoice line: at renewal (one invoice per family/individual), when the boat park manager allocates it a space, or
 when staff add a boat on the Boats screen (added to the owner's open invoice for the current season, or a new one; the family lead pays for a
@@ -158,9 +163,10 @@ Space is limited, so members and people joining **ask** for a space. A boat has 
   club website layout, for a link on the website menus) draws the park with the boat allocated to each
   space for a season, a search box that picks out a boat, sail number or owner, and the member's own boats highlighted. Staff also see
   expired insurance. The layout is `wwwroot/data/boat-park-map.json`, traced from the club's plan (Oct 2025 V1): one line per space
-  with its code (`B7`, `R1-A` for Rack 1 cell A, `R3-R2` for Rack 3's canoe rack R2), area and position, plus the buildings, tracks and
-  shore. To change the park, edit that file; the Storage screen then offers **Match spaces to the map**, which adds the missing spaces,
-  sets their areas, and deletes spaces that are not on the map (with their allocations, after asking).
+  with its code (`B7`), area and position, plus the buildings, tracks and shore. Racks 1, 2 and 3 (`R1`, `R2`, `R3`, marked
+  `"rack": true`) are one space each that holds a list of boats, any number of them; every other space holds one boat a season.
+  To change the park, edit that file; the Storage screen then offers **Match spaces to the map**, which adds the missing spaces,
+  sets their areas and whether they are racks, and deletes spaces that are not on the map (with their allocations, after asking).
 
 ## Sign-up
 `#/signup` (linked from the sign-in page) is public. Joining online has three steps:
@@ -278,6 +284,19 @@ Set-up (sandbox first):
 5. For real money, set `GoCardless:Environment` to `Live` and use a live token and webhook.
 
 The button only appears when both secrets are set. Webhook events are recorded in `ProcessedWebhookEvents`, so a repeated event is ignored.
+
+## Wind at Combs (home page)
+The home page shows the wind now, as a small compass at the top of the Coming events panel: where it is coming from, the speed
+and gusts in knots, and when the reading was taken. It comes from the club's Ecowitt weather station through Ecowitt's public API
+(`EcowittWind`, `GET /api/weather/wind`, anonymous). The server asks Ecowitt at most once every two minutes and keeps the last good
+reading through a short outage; visitors never contact Ecowitt themselves (the Content-Security-Policy would not let them).
+
+It is off until the station's keys are set. On ecowitt.net, signed in as the club's account, open User profile > Private center to make
+an Application Key and an API Key; the station's MAC address is on its device page. Then:
+`dotnet user-secrets set "Ecowitt:ApplicationKey" "..." --project SailingClub.Api`
+`dotnet user-secrets set "Ecowitt:ApiKey" "..." --project SailingClub.Api`
+`dotnet user-secrets set "Ecowitt:Mac" "..." --project SailingClub.Api`
+The "Weather at Combs" menu item is separate: it links to the station's public share page on ecowitt.net.
 
 ## Club keys
 A key is lent on a deposit (£40 to start with; an Admin changes it at the top of the **Keys** page, and each key keeps the deposit it

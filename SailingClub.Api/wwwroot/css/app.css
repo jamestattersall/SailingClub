@@ -205,6 +205,19 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .home-left details[open]>summary::after{content:" \25BE"}
 .home-left .menu-self{font-style:italic}
 .events-panel{background:rgba(255,255,255,.7);border:1px solid var(--line);padding:1rem;margin-top:1.5rem}
+/* The wind at Combs, at the top of the events panel (a compass dial from /api/weather/wind) */
+.wind{margin:0 0 1rem;padding-bottom:.75rem;border-bottom:1px solid var(--line)}
+.wind-body{display:flex;align-items:center;gap:.75rem}
+.wind-dial{width:6.5rem;height:6.5rem;flex:none}
+.wind-dial .ring{fill:#fff;stroke:var(--mooring);stroke-width:2}
+.wind-dial .tick{stroke:var(--muted);stroke-width:1}
+.wind-dial .tick.major{stroke:var(--mooring);stroke-width:2}
+.wind-dial .cardinal{fill:var(--mooring);font-size:11px;font-weight:700}
+.wind-dial .pointer{fill:var(--buoy)}
+.wind-dial .speed{fill:var(--ink);font-size:20px;font-weight:700}
+.wind-dial .unit{fill:var(--muted);font-size:9px}
+.wind-text p{margin:.15rem 0}
+.wind-from{font-weight:700}
 .event-list{list-style:none;margin:0;padding:0}
 .event-list li{padding:.6rem 0;border-top:1px solid var(--line)}
 .event-list li:first-child{border-top:0}
@@ -310,6 +323,9 @@ a.pennant{text-decoration:none}
 .park-map .slot.hit rect{fill:#ffd166;stroke:var(--buoy);stroke-width:3}
 .park-map .slot:hover rect,.park-map .slot:focus-visible rect{stroke:var(--mooring);stroke-width:3}
 .park-map .slot.sel rect{stroke:var(--mooring);stroke-width:4}
+.map-detail .rack-list{margin:.25rem 0 .75rem;padding-left:1.2rem}
+.map-detail .rack-list li{margin:.15rem 0}
+.map-detail .rack-list li.mine{background:#fde49a}
 .map-key{display:flex;flex-wrap:wrap;gap:.35rem 1rem;align-items:center;margin:.25rem 0}
 .map-key .swatch{display:inline-block;width:14px;height:14px;margin-right:.35rem;vertical-align:-2px;border:1.5px solid var(--kelp);background:#fff}
 .map-key .swatch.taken{background:#dcefd2}
