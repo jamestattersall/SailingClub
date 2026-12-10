@@ -51,6 +51,20 @@ public class Mailer(IOptions<EmailOptions> options, IHostEnvironment env, ILogge
     /// <summary>The testing address every email is redirected to (Email:TestRecipient), or null in live use.</summary>
     public string? TestRecipient => string.IsNullOrWhiteSpace(o.TestRecipient) ? null : o.TestRecipient.Trim();
 
+    // Domains reserved for examples and testing (RFC 2606, RFC 6761): no mail can be delivered to them.
+    private static readonly string[] ReservedDomains = ["example.com", "example.org", "example.net"];
+    private static readonly string[] ReservedEndings = [".test", ".example", ".invalid", ".localhost"];
+
+    /// <summary>True for an address on a domain reserved for examples and testing, such as name@example.com.</summary>
+    public static bool IsReservedTestAddress(string address)
+    {
+        var at = address.LastIndexOf('@');
+        if (at < 0) return false;
+        var domain = address[(at + 1)..].Trim().TrimEnd('.').ToLowerInvariant();
+        return ReservedDomains.Any(d => domain == d || domain.EndsWith("." + d))
+            || ReservedEndings.Any(e => domain.EndsWith(e)) || domain is "test" or "example" or "invalid" or "localhost";
+    }
+
     public async Task SendAsync(string to, string subject, string body)
     {
         if (TestRecipient is { } tester)
@@ -59,6 +73,14 @@ public class Mailer(IOptions<EmailOptions> options, IHostEnvironment env, ILogge
             subject = $"[TEST for {to}] {subject}";
             body = $"TEST EMAIL. In live use this would have gone to {to}.\n\n{body}";
             to = tester;
+        }
+        // Reserved test addresses (the demo members are on example.com) can never receive mail: sending to them would only
+        // bounce and harm the sender's standing with the mail service, so they are skipped. After the TestRecipient
+        // redirect, so in testing they still reach the tester.
+        if (IsReservedTestAddress(to))
+        {
+            log.LogInformation("Email to {To} not sent: it is a reserved test address. Subject: {Subject}", to, subject);
+            return;
         }
         if (!IsConfigured)
         {
