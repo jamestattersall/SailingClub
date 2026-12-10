@@ -87,6 +87,7 @@ app.UseExceptionHandler();
 // One summary line per request (method, path, status, elapsed time). Placed before static files so page loads are logged too.
 app.UseSerilogRequestLogging();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.UseSecurityHeaders();   // nosniff, no framing, and the page's Content-Security-Policy (SecurityHeaders.cs)
 app.UseHttpsRedirection();
 app.UseDefaultFiles();
 // "no-cache" means the browser keeps its copy but asks the server whether it changed before using it (a cheap 304 when
