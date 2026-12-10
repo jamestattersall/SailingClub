@@ -14,7 +14,7 @@ portal, public home page and online sign-up with email verification. See `README
 - `SailingClub.Api` – controllers, DTOs (`Dtos.cs`), services (`RenewalService`, `BoatCharges`, `BoatPark`, `Mailer`), static helpers
   (`InvoiceRules`, `AddressQueries`, `ActingMember`, `Joining`), and the front end in `wwwroot`. Most business logic still lives inline in controllers.
 - Front end: Vue 3 with **no build step**. `wwwroot/index.html` holds the layout and every view template (`<template id="...-tpl">`);
-  `wwwroot/js/views/*.js` hold the view logic; `js/router.js` holds routes. Vue and vue-router load from unpkg through an import map.
+  `wwwroot/js/views/*.js` hold the view logic; `js/router.js` holds routes. Vue and vue-router are pinned copies in `wwwroot/js`, loaded through an import map.
   There is no npm, bundler or TypeScript. Do not add one without asking.
 
 ## Commands
@@ -91,6 +91,9 @@ portal, public home page and online sign-up with email verification. See `README
   Call `ensureCsrf()` after login, logout and sign-up verification.
 - Public endpoints that create things (sign-up, verify, resend, login) are rate limited by the "signup" and "login" policies.
 - Seeded admin and demo logins are for Development only. Secrets (SMTP password) go in user-secrets, never in the repo.
+- `SecurityHeaders.cs` adds nosniff, no framing and a Content-Security-Policy on the page: scripts, styles, pictures and
+  data from this site only. No inline scripts (the import map is allowed by a hash worked out at start-up) and no CDNs;
+  `'unsafe-eval'` is there only because Vue compiles the templates in the browser.
 
 ## Front-end conventions
 - A view is `defineView('#template-id', factory, props?)` (see `js/defineView.js`): the factory returns state and methods in one object, and a

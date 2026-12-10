@@ -9,7 +9,8 @@
        Browsers that ignore these ask for /favicon.ico, which holds the same icon at 16, 32 and 48 px. -->
   <link rel="icon" type="image/png" sizes="32x32" href="/img/tab-icon-32.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-  <!-- Vue 3 and Vue Router, pinned. For offline use save these two files under /lib and point the paths there (see README). -->
+  <!-- Vue 3 and Vue Router, pinned copies in /js. The Content-Security-Policy allows this inline import map by its hash,
+       which SecurityHeaders.cs works out from this file when the app starts, so it can be edited freely. -->
   <script type="importmap">
   { "imports": {
       "vue": "/js/vue.esm-browser.js",
@@ -2483,16 +2484,7 @@
   </div>
 </template>
 
-<script>
-  // Safety net: if the module graph fails to load (blocked CDN, syntax error) say so instead of showing a blank page.
-  setTimeout(function () {
-    var a = document.getElementById('app');
-    if (!window.__clubReady && a) {
-      a.removeAttribute('v-cloak');
-      a.innerHTML = '<p style="padding:2rem">The app did not start. Press F12 and check the Console tab for errors, and check that unpkg.com is reachable.</p>';
-    }
-  }, 5000);
-</script>
+<script src="/js/startup-check.js"></script>
 <script type="module" src="/js/main.js"></script>
 </body>
 </html>
