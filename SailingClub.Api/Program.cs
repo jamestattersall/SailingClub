@@ -77,11 +77,21 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifes
 builder.Services.Configure<GoCardlessOptions>(builder.Configuration.GetSection("GoCardless"));
 builder.Services.AddHttpClient("GoCardless");
 builder.Services.AddScoped<GoCardlessService>();
+// The wind on the home page is off until Ecowitt:ApplicationKey, Ecowitt:ApiKey and Ecowitt:Mac are set (user-secrets).
+builder.Services.Configure<EcowittOptions>(builder.Configuration.GetSection("Ecowitt"));
+builder.Services.AddHttpClient("Ecowitt");
+builder.Services.AddSingleton<EcowittWind>();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers(o => o.Filters.Add<AntiforgeryFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var app = builder.Build();
+
+// One-off command: import members from a membermojo export (Import/MemberImport.cs). It runs instead of the web app, with no
+// migrations or seeding: dotnet run --project SailingClub.Api -- import-members "C:\path\file.csv" [--commit]
+// Without --commit it is a dry run that only prints the report.
+if (args is ["import-members", var csvPath, .. var rest])
+    return await SailingClub.Api.Import.MemberImport.RunAsync(app.Services, csvPath, commit: rest.Contains("--commit"));
 
 app.UseExceptionHandler();
 // One summary line per request (method, path, status, elapsed time). Placed before static files so page loads are logged too.
@@ -107,3 +117,4 @@ await Seeder.RunAsync(app.Services, app.Configuration, demoData: app.Environment
 if (app.Configuration["Email:TestRecipient"] is { Length: > 0 } tester && !string.IsNullOrWhiteSpace(tester))
     app.Logger.LogWarning("Email:TestRecipient is set: every email is sent to {Tester} instead of its real recipient. Clear it for live use.", tester.Trim());
 app.Run();
+return 0;

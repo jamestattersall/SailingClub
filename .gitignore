@@ -366,3 +366,6 @@ logs/
 
 # Data exports (membermojo and the like) hold personal data: never commit them.
 *.csv
+
+# Member import reports (Import/MemberImport.cs) list membermojo IDs: keep them out of the repository
+*-import-report-*.txt

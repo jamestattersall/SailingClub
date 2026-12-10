@@ -64,6 +64,16 @@ public class Member
     public string? MedicalNotes { get; set; }
     // One per household: the person invoiced for household memberships.
     public bool IsBillingContact { get; set; }
+    /// <summary>
+    /// Honorary member: the renewal run charges nothing for their membership when it is their own (an individual type).
+    /// A family membership is charged as usual. Boat storage is always charged. Only an Admin may change it.
+    /// </summary>
+    public bool IsHonorary { get; set; }
+    /// <summary>
+    /// Toddbrook member: the renewal run charges nothing for their own membership, or for their family's when they are the
+    /// lead member who is billed. Boat storage is always charged. Only an Admin may change it.
+    /// </summary>
+    public bool IsToddbrook { get; set; }
     [Timestamp] public byte[] RowVersion { get; set; } = [];
     public List<Membership> Memberships { get; set; } = [];
 }
@@ -231,6 +241,11 @@ public class StorageSpace
     public string Code { get; set; } = "";
     public string? Area { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>
+    /// A rack (Rack 1, 2 and 3 on the boat park map) holds a list of boats, any number of them in a season, rather than one.
+    /// Set from the map ("rack": true) by "Match spaces to the map".
+    /// </summary>
+    public bool IsRack { get; set; }
 }
 
 public class StorageAllocation

@@ -28,7 +28,7 @@ portal, public home page and online sign-up with email verification. See `README
 - The owner creates and applies migrations. Write the model and DbContext changes, then tell them the migration name to use and any data
   that must be cleared first. Do not run `database update` or `database drop` unless asked.
 - Front-end JS has no build, so check syntax with `node --check` on a copy named `.mjs`.
-- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddSignupCode`); check there before adding one.
+- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddHonoraryAndToddbrook`); check there before adding one.
 - EF Core 11 throws on synchronous I/O: keep all EF calls async.
 
 ## Domain rules to keep
@@ -48,11 +48,16 @@ portal, public home page and online sign-up with email verification. See `README
   boat any other way.
 - Boat park map: the layout and the full list of space codes live in `wwwroot/data/boat-park-map.json` (`BoatParkMap` reads it; the
   `#/me/boat-park` page draws it). Space codes in the database should match it; Storage "Match spaces to the map" brings them in line.
+  Racks 1–3 (`R1`, `R2`, `R3`, `StorageSpace.IsRack`) hold any number of boats a season; every other space holds one. The one-boat
+  rule is checked in code wherever a space is allocated, not by a unique index.
 - Articles (`Article`, `ArticleSection`, `ArticlesController`, `#/website/articles`, Admin): documents written in the app, not uploaded
   files. Optional title, layout Expanded or Collapsed (FAQ: `<details>` per section), sections with sub-title, text (site formatting, via
   `renderText`) and an optional picture uploaded to a saved section. A menu item of kind Article shows one at `#/article/{menuItemId}`
   (`/api/site/articles/{menuItemId}`), so the menu item's Hidden and Members only rules apply; its pictures follow the same rules.
   An article on a menu cannot be deleted.
+- Free renewals: `Member.IsHonorary` (own individual membership only, never a family's) and `Member.IsToddbrook` (own membership, or
+  the family's when they are its billed lead). The renewal run makes the membership line £0.00; boat storage is still charged. Only an Admin
+  may change either flag (`MembersController.Update`). Joining fees are unaffected (the flags are set after someone joins).
 - Discounts are manual categories (fixed or percent), applied to the invoice total, or in the renewals preview. A discount is one negative
   invoice line per invoice, never more than what is still owed. A renewal invoice that is fully discounted is created Paid.
   Discounts never reduce key deposits (`ClubKeys.DepositsOnAsync`) or donations (`Donations.OnInvoiceAsync`).
@@ -90,7 +95,9 @@ portal, public home page and online sign-up with email verification. See `README
 - All unsafe requests (POST/PUT/DELETE) are checked by `AntiforgeryFilter`: the SPA sends the `XSRF-TOKEN` cookie back in `X-XSRF-TOKEN`.
   Call `ensureCsrf()` after login, logout and sign-up verification.
 - Public endpoints that create things (sign-up, verify, resend, login) are rate limited by the "signup" and "login" policies.
-- Seeded admin and demo logins are for Development only. Secrets (SMTP password) go in user-secrets, never in the repo.
+- Seeded admin and demo logins are for Development only. Secrets (SMTP password, GoCardless, Ecowitt keys) go in user-secrets, never in the repo.
+- Outside services are called from the server, never the browser (the CSP allows this site only): e.g. the home page wind,
+  `EcowittWind` (Ecowitt's public v3 API, cached two minutes) behind the anonymous `GET /api/weather/wind`.
 - `SecurityHeaders.cs` adds nosniff, no framing and a Content-Security-Policy on the page: scripts, styles, pictures and
   data from this site only. No inline scripts (the import map is allowed by a hash worked out at start-up) and no CDNs;
   `'unsafe-eval'` is there only because Vue compiles the templates in the browser.

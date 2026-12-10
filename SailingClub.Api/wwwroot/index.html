@@ -205,6 +205,9 @@
     <label>Emergency contact <input v-model="form.emergencyContactName"></label>
     <label>Emergency phone <input v-model="form.emergencyContactPhone"></label>
     <label class="wide">Medical notes <textarea v-model="form.medicalNotes" rows="3" maxlength="1000"></textarea></label>
+    <label class="check wide"><input type="checkbox" v-model="form.isHonorary" :disabled="!can('Admin')"> Honorary member: renews their own membership free (not a family membership; boat storage is still charged)</label>
+    <label class="check wide"><input type="checkbox" v-model="form.isToddbrook" :disabled="!can('Admin')"> Toddbrook member: renews free, and so does their family when they are its lead (boat storage is still charged)</label>
+    <p class="hint wide" v-if="!can('Admin')">Only an Admin can change Honorary and Toddbrook.</p>
     <fieldset class="wide addr">
       <legend>Address</legend>
       <div v-if="!addrMode">
@@ -794,7 +797,7 @@
         <option v-for="s in seasons" :value="s.seasonId">{{ s.name }}</option>
       </select>
     </label>
-    <span class="hint">{{ taken() }} of {{ spaces.length }} spaces allocated</span>
+    <span class="hint">{{ taken() }} boats in {{ spaceCount() }} spaces</span>
   </div>
   <p class="empty" v-else>No seasons yet. Create a season on the Renewals screen first.</p>
   <p class="err" v-if="error">{{ error }}</p>
@@ -818,17 +821,18 @@
   <table v-if="seasons.length">
     <thead><tr><th>Space</th><th>Area</th><th>Boat</th><th>Owner</th><th></th></tr></thead>
     <tbody>
-      <template v-for="s in spaces" :key="s.storageSpaceId">
-        <tr :class="{ sel: picking?.storageSpaceId === s.storageSpaceId }">
-          <td>{{ s.code }}</td><td>{{ s.area }}</td>
+      <!-- A rack has a row per boat, then a row to add another (see StorageController.Spaces). -->
+      <template v-for="s in spaces" :key="s.storageSpaceId + '-' + (s.allocationId ?? 'free')">
+        <tr :class="{ sel: picking === s }">
+          <td>{{ s.code }}<span class="hint" v-if="s.isRack"> (rack)</span></td><td>{{ s.area }}</td>
           <td>{{ s.boatName }}</td><td>{{ s.ownerName }}</td>
           <td class="num">
-            <button class="small" v-if="!s.allocationId" @click="startPick(s)">Allocate</button>
+            <button class="small" v-if="!s.allocationId" @click="startPick(s)">{{ s.isRack ? 'Add a boat' : 'Allocate' }}</button>
             <button class="small" v-else @click="release(s)">Release</button>
           </td>
         </tr>
         <!-- The allocate form opens just below its space, so it is in view when Allocate is clicked. -->
-        <tr v-if="picking?.storageSpaceId === s.storageSpaceId" class="pick-row">
+        <tr v-if="picking === s" class="pick-row">
           <td colspan="5">
             <section class="card">
               <h2>Allocate {{ picking.code }} for {{ seasonName() }}</h2>
@@ -918,8 +922,21 @@
     </svg>
   </div>
   <section class="card section map-detail" v-if="chosen">
-    <h2>Space {{ chosen.code }} <small>{{ chosen.area }}</small></h2>
-    <template v-if="chosen.boatName">
+    <h2 v-if="chosen.rack">{{ chosen.label }} <small>{{ boatsOf(chosen).length === 1 ? '1 boat' : boatsOf(chosen).length + ' boats' }}</small></h2>
+    <h2 v-else>Space {{ chosen.code }} <small>{{ chosen.area }}</small></h2>
+    <template v-if="chosen.rack">
+      <ul class="rack-list" v-if="boatsOf(chosen).length">
+        <li v-for="(b, n) in boatsOf(chosen)" :key="n" :class="{ mine: b.mine }">
+          <strong>{{ b.name }}</strong>{{ b.boatClass ? ', ' + b.boatClass : '' }}{{ b.sailNumber ? ', sail number ' + b.sailNumber : '' }}:
+          {{ b.owner }}<span v-if="b.mine"> (your boat)</span>
+          <span class="pennant resigned" v-if="b.insurance === 'Expired'">Insurance expired</span>
+          <span class="pennant lapsed" v-else-if="b.insurance === 'ExpiresSoon'">Insurance expires within a month</span>
+        </li>
+      </ul>
+      <p v-else>No boats on this rack for {{ seasons.find(x => x.seasonId === seasonId)?.name ?? 'this season' }}.</p>
+      <p class="hint" v-if="can('Admin', 'Secretary')">A rack holds any number of boats. Add one on <a href="#/storage">Storage</a> or the Boats page.</p>
+    </template>
+    <template v-else-if="chosen.boatName">
       <p><strong>{{ chosen.boatName }}</strong>{{ chosen.boatClass ? ', ' + chosen.boatClass : '' }}{{ chosen.sailNumber ? ', sail number ' + chosen.sailNumber : '' }}</p>
       <p>Owner: {{ chosen.owner }}<span v-if="chosen.mine"> (your boat)</span></p>
       <p v-if="chosen.insurance === 'Expired'"><span class="pennant resigned">Insurance expired</span></p>
@@ -2459,6 +2476,30 @@
       <button type="button" class="panel-hide" @click="toggleEvents()" aria-label="Hide events" title="Hide events" aria-expanded="true" aria-controls="events-panel">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
       </button>
+      <!-- The wind at Combs now (home page only), from the club's Ecowitt station. The pointer sits on the ring at the
+           direction the wind comes from and points into the dial; the speed is in the middle. -->
+      <section class="wind" v-if="!pageId && wind" aria-labelledby="wind-title">
+        <h2 id="wind-title">Wind at Combs</h2>
+        <div class="wind-body">
+          <svg class="wind-dial" viewBox="0 0 120 120" role="img" :aria-label="windLabel()">
+            <circle class="ring" cx="60" cy="60" r="42"></circle>
+            <line v-for="t in 16" :key="t" class="tick" :class="{ major: t % 4 === 1 }" x1="60" y1="18" x2="60" :y2="t % 4 === 1 ? 26 : 22"
+                  :transform="'rotate(' + (t - 1) * 22.5 + ' 60 60)'"></line>
+            <text class="cardinal" x="60" y="12" text-anchor="middle">N</text>
+            <text class="cardinal" x="113" y="64" text-anchor="middle">E</text>
+            <text class="cardinal" x="60" y="117" text-anchor="middle">S</text>
+            <text class="cardinal" x="7" y="64" text-anchor="middle">W</text>
+            <path v-if="!calm()" class="pointer" d="M60 36 L53 16 L60 21 L67 16 Z" :transform="'rotate(' + wind.direction + ' 60 60)'"></path>
+            <text class="speed" x="60" y="67" text-anchor="middle">{{ calm() ? 'Calm' : wind.speed }}</text>
+            <text class="unit" x="60" y="80" text-anchor="middle" v-if="!calm()">knots</text>
+          </svg>
+          <div class="wind-text">
+            <p class="wind-from" v-if="!calm()">From the {{ windFrom() }} <span class="hint">({{ wind.direction }}°)</span></p>
+            <p v-if="wind.gust != null && !calm()">Gusts {{ wind.gust }} knots</p>
+            <p class="hint">{{ windTime() }}</p>
+          </div>
+        </div>
+      </section>
       <h2 id="coming-events">Coming events</h2>
       <p class="hint" v-if="loading">Loading...</p>
       <ul class="event-list" v-if="events.length">

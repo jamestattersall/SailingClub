@@ -16,6 +16,8 @@ export const StorageView = defineView('#storage-tpl', () => ({
 
     seasonName() { return this.seasons.find(s => s.seasonId === this.seasonId)?.name ?? ''; },
     taken() { return this.spaces.filter(s => s.allocationId).length; },
+    // A rack comes back as several rows (one per boat, one to add another), so count spaces by id.
+    spaceCount() { return new Set(this.spaces.map(s => s.storageSpaceId)).size; },
 
     async load() {
       this.error = '';

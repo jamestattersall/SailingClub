@@ -61,7 +61,7 @@ public class BoatPark(ClubDbContext db, Mailer mailer, ILogger<BoatPark> log)
         if (boat.Status != BoatStatus.Requested) return ($"{boat.Name} is not waiting for a space any more. Reload the page.", 409);
         var space = await db.StorageSpaces.FindAsync(storageSpaceId);
         if (space is null || !space.IsActive) return ("Choose an available space.", 400);
-        if (await db.StorageAllocations.AnyAsync(a => a.StorageSpaceId == space.StorageSpaceId && a.SeasonId == season.SeasonId))
+        if (!space.IsRack && await db.StorageAllocations.AnyAsync(a => a.StorageSpaceId == space.StorageSpaceId && a.SeasonId == season.SeasonId))
             return ($"{space.Code} is already taken for {season.Name}. Choose another space.", 409);
 
         boat.Status = BoatStatus.Stored;

@@ -10,7 +10,8 @@ public static class BoatParkMap
 {
     public const string FilePath = "data/boat-park-map.json";
 
-    public record Space(string Code, string Area);
+    /// <summary>Rack: the space is a rack holding a list of boats ("rack": true on the plan).</summary>
+    public record Space(string Code, string Area, bool Rack = false);
     private record Plan(List<Space> Slots);
 
     public static async Task<List<Space>> SpacesAsync(IWebHostEnvironment env)

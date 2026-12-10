@@ -19,7 +19,16 @@ public class RenewalService(ClubDbContext db)
         /// <summary>Boats owned by the people on this invoice that have no storage charge for the season yet.</summary>
         public List<BoatBill> Boats { get; init; } = [];
         public decimal Storage => Boats.Sum(b => b.Fee);
-        public decimal Base => Type.AnnualFee + Storage;
+        public decimal Base => Fee + Storage;
+        /// <summary>
+        /// Why the membership itself is free, or null when it is charged. Honorary members renew their own (individual)
+        /// membership free, never a family's. Toddbrook members renew free, and so does a family whose billed lead is one.
+        /// Boat storage is charged either way.
+        /// </summary>
+        public string? FreeBecause =>
+            BillTo.IsToddbrook ? "Toddbrook" : Kind == "Individual" && BillTo.IsHonorary ? "honorary" : null;
+        public decimal Fee => FreeBecause is null ? Type.AnnualFee : 0m;
+        public string TypeLabel => FreeBecause is null ? Type.Name : $"{Type.Name} ({FreeBecause}: no fee)";
     }
 
     public async Task<RenewalPlan?> PreviewAsync(int seasonId, IReadOnlyList<DiscountSelection>? picks, CancellationToken ct)
@@ -31,7 +40,7 @@ public class RenewalService(ClubDbContext db)
         var lines = drafts.Select(d =>
         {
             var (category, amount) = DiscountFor(d, chosen);
-            return new PlanLine(d.Kind, d.Name, Display(d.BillTo), d.BillTo.MemberId, d.Type.Name, d.Type.AnnualFee,
+            return new PlanLine(d.Kind, d.Name, Display(d.BillTo), d.BillTo.MemberId, d.TypeLabel, d.Fee,
                 d.Storage, d.Boats.Count, d.Members.Count, category?.Name, amount, d.Base - amount);
         }).ToList();
         return new(season.SeasonId, season.Name, lines, skipped, lines.Sum(l => l.Net));
@@ -57,9 +66,7 @@ public class RenewalService(ClubDbContext db)
 
             var lines = new List<InvoiceLine>
             {
-                new() { Description = d.Kind == "Family"
-                    ? $"{d.Type.Name} membership {season.Name} ({d.Members.Count} members)"
-                    : $"{d.Type.Name} membership {season.Name}", Amount = d.Type.AnnualFee }
+                new() { Description = $"{d.Type.Name} membership {season.Name}" + Notes(d), Amount = d.Fee }
             };
             var charges = new List<(BoatBill Boat, InvoiceLine Line)>();
             foreach (var boat in d.Boats)
@@ -70,7 +77,8 @@ public class RenewalService(ClubDbContext db)
             }
             if (category is not null) lines.Add(new() { Description = DiscountRules.Describe(category), Amount = -discount });
 
-            // A fully discounted invoice owes nothing, so it is settled and its memberships start Active.
+            // An invoice that owes nothing (fully discounted, or a free membership with no boats) is settled, and its
+            // memberships start Active.
             var settled = net <= 0;
             var invoice = new Invoice
             {
@@ -174,6 +182,14 @@ public class RenewalService(ClubDbContext db)
         }).ToList();
 
         return (drafts.OrderBy(d => d.Name).ToList(), skipped);
+    }
+
+    // "(3 members)", "(honorary: no fee)", "(3 members; Toddbrook: no fee)" or nothing.
+    private static string Notes(Draft d)
+    {
+        string?[] notes = [d.Kind == "Family" ? $"{d.Members.Count} members" : null, d.FreeBecause is { } why ? $"{why}: no fee" : null];
+        var text = string.Join("; ", notes.OfType<string>());
+        return text == "" ? "" : $" ({text})";
     }
 
     private static string Display(Member m) => $"{m.LastName}, {m.FirstName}";

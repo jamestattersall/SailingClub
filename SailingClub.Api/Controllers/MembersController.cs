@@ -61,7 +61,12 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
         if (m is null) return NotFound();
         if (string.IsNullOrEmpty(input.RowVersion)) return Problem("RowVersion is required.", statusCode: 400);
         db.Entry(m).Property(x => x.RowVersion).OriginalValue = Convert.FromBase64String(input.RowVersion);
+        // The free-renewal flags are the Admin's to set; anyone else may send them back unchanged.
+        if (!User.IsInRole("Admin") && ((input.IsHonorary is bool h && h != m.IsHonorary) || (input.IsToddbrook is bool t && t != m.IsToddbrook)))
+            return Problem("Only an Admin can change whether a member is honorary or Toddbrook.", statusCode: 403);
         Apply(m, input);
+        if (input.IsHonorary is bool honorary) m.IsHonorary = honorary;
+        if (input.IsToddbrook is bool toddbrook) m.IsToddbrook = toddbrook;
         var problem = await ApplyAddressAsync(m, input);
         if (problem is not null) return problem;
         try { await db.SaveChangesAsync(); }
@@ -164,5 +169,6 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
 
     private static MemberDetail ToDetail(Member m, AddressDto? address) => new(m.MemberId, m.FirstName, m.LastName, m.Email, m.Phone,
         m.DateOfBirth, m.JoinedOn, m.Status, m.EmergencyContactName, m.EmergencyContactPhone, m.MedicalNotes,
-        Convert.ToBase64String(m.RowVersion), m.HouseholdId, m.Household?.Name, address, m.IdentityUserId != null, m.Gender);
+        Convert.ToBase64String(m.RowVersion), m.HouseholdId, m.Household?.Name, address, m.IdentityUserId != null, m.Gender,
+        m.IsHonorary, m.IsToddbrook);
 }

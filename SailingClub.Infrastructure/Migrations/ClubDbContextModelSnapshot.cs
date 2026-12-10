@@ -16,13 +16,13 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208100638_AddArticles";
+    public override string LastMigrationId => "20261210145359_AddStorageRacks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1067,6 +1067,12 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsBillingContact")
                     .HasColumnType("bit");
 
+                b.Property<bool>("IsHonorary")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("IsToddbrook")
+                    .HasColumnType("bit");
+
                 b.Property<DateOnly>("JoinedOn")
                     .HasColumnType("date");
 
@@ -1457,8 +1463,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("BoatId", "SeasonId")
                     .IsUnique();
 
-                b.HasIndex("StorageSpaceId", "SeasonId")
-                    .IsUnique();
+                b.HasIndex("StorageSpaceId", "SeasonId");
 
                 b.ToTable("StorageAllocations");
             });
@@ -1481,6 +1486,9 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(20)");
 
                 b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("IsRack")
                     .HasColumnType("bit");
 
                 b.HasKey("StorageSpaceId");

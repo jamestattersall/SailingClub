@@ -27,7 +27,7 @@ public class BoatRequestsController(ClubDbContext db, BoatPark boatPark, Mailer 
                     .Select(x => x.MembershipType.Name).FirstOrDefault()))
             .ToListAsync();
         var free = season is null ? [] : await db.StorageSpaces.AsNoTracking()
-            .Where(s => s.IsActive && !db.StorageAllocations.Any(a => a.StorageSpaceId == s.StorageSpaceId && a.SeasonId == season.SeasonId))
+            .Where(s => s.IsActive && (s.IsRack || !db.StorageAllocations.Any(a => a.StorageSpaceId == s.StorageSpaceId && a.SeasonId == season.SeasonId)))
             .OrderBy(s => s.Area).ThenBy(s => s.Code)
             .Select(s => new FreeSpace(s.StorageSpaceId, s.Code, s.Area)).ToListAsync();
         return new BoatRequests(season?.SeasonId, season?.Name, requests, free);

@@ -11,6 +11,13 @@ const readShown = key => { try { return localStorage.getItem(key) !== 'false'; }
 const saveShown = (key, v) => { try { localStorage.setItem(key, String(v)); } catch { /* not remembered */ } };
 
 const SLIDE_MS = 7000;   // how long each carousel picture shows
+const WIND_REFRESH_MS = 5 * 60 * 1000;   // the wind is fetched again this often (the server asks Ecowitt at most every 2 minutes)
+// Compass points in words, for screen readers and the "From the ..." line.
+const COMPASS_WORDS = {
+  N: 'north', NNE: 'north-north-east', NE: 'north-east', ENE: 'east-north-east', E: 'east', ESE: 'east-south-east',
+  SE: 'south-east', SSE: 'south-south-east', S: 'south', SSW: 'south-south-west', SW: 'south-west', WSW: 'west-south-west',
+  W: 'west', WNW: 'west-north-west', NW: 'north-west', NNW: 'north-north-west'
+};
 // People who ask their device for less motion get the first picture, still; they can still step through or press play.
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -62,8 +69,31 @@ export const HomeView = defineView('#home-tpl', (id, asArticle) => ({
       finally { this.joinBusy = false; }
     },
 
+    // ---- The wind at Combs (home page only), from the club's Ecowitt station through /api/weather/wind. Nothing shows
+    // until the station is set up, or when it cannot be reached.
+    wind: null, windTimer: null,
+    loadWind() { return api('/weather/wind').then(r => { this.wind = r; }).catch(() => { this.wind = null; }); },
+    calm() { return this.wind && this.wind.speed < 0.5; },
+    windFrom() { return COMPASS_WORDS[this.wind.compass] ?? this.wind.compass; },
+    windLabel() {
+      const w = this.wind;
+      if (this.calm()) return 'Wind at Combs: calm';
+      return `Wind at Combs: from the ${this.windFrom()} at ${w.speed} knots` + (w.gust != null ? `, gusting ${w.gust}` : '');
+    },
+    // When the station took the reading: just the time today, with the date when it is older (the station may be offline).
+    windTime() {
+      const at = new Date(this.wind.observedAt), old = Date.now() - at > 30 * 60 * 1000;
+      const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      return old ? `Last reading ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}` : `Reading at ${time}`;
+    },
+
     async load() {
       this.restartTimer();
+      if (!this.pageId) {
+        this.loadWind();
+        clearInterval(this.windTimer);
+        this.windTimer = setInterval(() => this.loadWind(), WIND_REFRESH_MS);
+      }
       if (!this.pageId && this.store.user) api('/me/welcome').then(r => { this.welcome = r; }).catch(() => { this.welcome = null; });
       // Public. When an active member is signed in the server also says which events still need people.
       const events = this.loadEvents();
@@ -108,5 +138,5 @@ export const HomeView = defineView('#home-tpl', (id, asArticle) => ({
       clearInterval(this.timer);
       this.timer = this.playing ? setInterval(() => { if (this.site.pictures.length > 1) this.slide = (this.current() + 1) % this.site.pictures.length; }, SLIDE_MS) : null;
     },
-    unload() { clearInterval(this.timer); }
+    unload() { clearInterval(this.timer); clearInterval(this.windTimer); }
 }), ['id', 'asArticle']);

@@ -35,14 +35,21 @@ public class BoatParkMapController(ClubDbContext db, UserManager<IdentityUser> u
                 Owner = a.Boat.Owner.FirstName + " " + a.Boat.Owner.LastName,
                 a.Boat.OwnerMemberId, a.Boat.Owner.HouseholdId
             }).ToListAsync();
-        var bySpace = taken.ToDictionary(a => a.StorageSpaceId);
+        var bySpace = taken.ToLookup(a => a.StorageSpaceId);
+        bool Mine(int ownerId, int? householdId) =>
+            me is not null && (ownerId == me.MemberId || (me.HouseholdId is not null && householdId == me.HouseholdId));
 
         var spaces = await db.StorageSpaces.AsNoTracking().OrderBy(s => s.Code).ToListAsync();
         return new BoatParkMapData(seasons, seasonId, spaces.Select(s =>
         {
-            if (!bySpace.TryGetValue(s.StorageSpaceId, out var a)) return new MapSpace(s.Code, s.IsActive, null, null, null, null, false, null);
-            var mine = me is not null && (a.OwnerMemberId == me.MemberId || (me.HouseholdId is not null && a.HouseholdId == me.HouseholdId));
-            return new MapSpace(s.Code, s.IsActive, a.Name, a.SailNumber, a.BoatClass, a.Owner, mine,
+            // A rack lists all its boats.
+            if (s.IsRack)
+                return new MapSpace(s.Code, s.IsActive, null, null, null, null, false, null, Rack: true,
+                    Boats: bySpace[s.StorageSpaceId].OrderBy(a => a.Owner).Select(a => new MapRackBoat(a.Name, a.SailNumber, a.BoatClass,
+                        a.Owner, Mine(a.OwnerMemberId, a.HouseholdId), staff ? InsuranceRules.State(a.InsuranceExpiresOn, today) : null)).ToList());
+            var a = bySpace[s.StorageSpaceId].FirstOrDefault();
+            if (a is null) return new MapSpace(s.Code, s.IsActive, null, null, null, null, false, null);
+            return new MapSpace(s.Code, s.IsActive, a.Name, a.SailNumber, a.BoatClass, a.Owner, Mine(a.OwnerMemberId, a.HouseholdId),
                 staff ? InsuranceRules.State(a.InsuranceExpiresOn, today) : null);
         }).ToList());
     }
