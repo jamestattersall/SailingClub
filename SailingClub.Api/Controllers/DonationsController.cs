@@ -3,7 +3,6 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using SailingClub.Domain;
 using SailingClub.Infrastructure;
 namespace SailingClub.Api.Controllers;
 

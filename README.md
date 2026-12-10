@@ -86,7 +86,7 @@ after signing in, and "Club website" in the side menu returns to the home page.
 
 ## Front end (Vue 3, no build step)
 The SPA is plain ES modules in `wwwroot`, so F5 in Visual Studio is all you need: no Node, npm or bundler.
-- `index.html` has an import map that loads **Vue 3.5.13** and **Vue Router 4.5.0** from unpkg (pinned versions), the layout (public site header,
+- `index.html` has an import map that loads **Vue 3.5.13** and **Vue Router 4.5.0** from pinned copies in `js/`, the layout (public site header,
   staff/member side menu, "acting for" banner) and every screen's markup as `<template id="...-tpl">`.
 - `js/router.js` is Vue Router with hash URLs (`#/members`, `#/me/invoices`, `#/as/12/me`): routes, role guards (`meta.roles`) and the act-as logic.
 - `js/views/*.js` are the screens. Each is `defineView('#template-id', () => ({ state..., methods... }))` from `js/defineView.js`, which makes a Vue
@@ -94,12 +94,17 @@ The SPA is plain ES modules in `wwwroot`, so F5 in Visual Studio is all you need
 - `js/main.js` boots the app and registers helpers every template can use: `store`, `money`, `fmtDate`, `fmtDay`, `can`.
 - To add a screen: add a `<template id>`, a view file, and a route in `router.js`; add a menu link in `index.html`.
 
-Templates are compiled in the browser, which needs the full Vue build (the `esm-browser` file, as used here) and, if you ever add a strict
-Content-Security-Policy, `'unsafe-eval'`. The import map points at Vue's **development** builds, which print helpful warnings in the console;
-for production change `vue.esm-browser.js` to `vue.esm-browser.prod.js`.
-**Offline / no CDN:** save `https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js` and
-`https://unpkg.com/vue-router@4.5.0/dist/vue-router.esm-browser.js` into `wwwroot/lib/` and change the two paths in the import map to `/lib/...`.
-(The third import-map entry, `@vue/devtools-api`, already points at a local stub, `js/devtools-stub.js`, which Vue Router's browser build needs.)
+Templates are compiled in the browser, which needs the full Vue build (the `esm-browser` file, as used here).
+The import map points at Vue's **development** build, which prints helpful warnings in the console. For production, save
+`https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js` into `wwwroot/js/` and point the `vue` entry at `/js/vue.esm-browser.prod.js`.
+Keep Vue and Vue Router as files on this site: the Content-Security-Policy refuses scripts from anywhere else, CDNs included.
+(The third import-map entry, `@vue/devtools-api`, points at a local stub, `js/devtools-stub.js`, which Vue Router's browser build needs.)
+
+**Security headers** (`SecurityHeaders.cs`): every response says `nosniff`, may not be framed (`X-Frame-Options: DENY`) and sends a
+`Referrer-Policy` and `Permissions-Policy`. The page also gets a Content-Security-Policy: scripts, styles, pictures and API calls from this site
+only, no framing, no plugins. It allows `'unsafe-eval'`, because Vue compiles the templates in the browser, and the inline import map by its
+SHA-256 hash, which the app works out from `index.html` when it starts (edit the import map freely, then restart). Any other inline script is
+refused, so new scripts go in their own files under `js/`; `js/startup-check.js` is the "app did not start" message.
 
 ## Discounts
 Treasurer/Admin define **discount categories** (Discounts screen): a fixed amount or a percentage, e.g. "One work party" or "Two work parties".
