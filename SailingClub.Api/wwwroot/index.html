@@ -2482,7 +2482,10 @@
         <h2 id="wind-title">Wind at Combs</h2>
         <div class="wind-body">
           <svg class="wind-dial" viewBox="0 0 120 120" role="img" :aria-label="windLabel()">
+            <defs><clipPath id="wind-face"><circle cx="60" cy="60" r="41"></circle></clipPath></defs>
             <circle class="ring" cx="60" cy="60" r="42"></circle>
+            <!-- The reservoir, north up, behind the dial. -->
+            <image href="img/reservoir.jpg" x="21" y="18" width="78" height="84" preserveAspectRatio="xMidYMid meet" clip-path="url(#wind-face)"></image>
             <line v-for="t in 16" :key="t" class="tick" :class="{ major: t % 4 === 1 }" x1="60" y1="18" x2="60" :y2="t % 4 === 1 ? 26 : 22"
                   :transform="'rotate(' + (t - 1) * 22.5 + ' 60 60)'"></line>
             <text class="cardinal" x="60" y="12" text-anchor="middle">N</text>
