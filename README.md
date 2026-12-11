@@ -69,6 +69,11 @@ Demo data (Development only) adds an "Ainsley family" at one address, and two in
 - **Page text** uses a small safe formatting syntax (`# heading`, `- list`, `**bold**`, `*italic*`, `[text](url)`), rendered by
   `wwwroot/js/markup.js`. HTML typed into a page is shown as text, never run. One page can be ticked "Show this text on the home
   page"; it shows there even if hidden from the menus (the seeded "Welcome" page works this way).
+- **Club office menu.** The club office side panel is a third placement (`MenuPlacement.Office`) on the same screen. Its items go to
+  a page of the app (`#/...`) or only open their sub-items; only top-level items show until one is clicked, and the group holding the
+  current page stays open. Each item shows only to roles allowed on its route (`meta.roles` in `js/router.js`; the page's API checks
+  again), and empty groups are left out. Served to staff by `GET /api/office-menu`. A default grouped menu (Membership, Site layout,
+  Events, Boats, Keys, Accounting) is seeded when there is none, and Admins always get Website menus even if it is removed.
 - **Documents.** PDF, Office, OpenDocument, text, CSV and images up to 20 MB, stored in the database. Each opens at
   `/api/site/documents/{random id}/{file name}`, which anyone with the link can open, so nothing private belongs there.
   HTML and SVG uploads are refused (they could run script as this site). A document used by a menu item cannot be deleted.

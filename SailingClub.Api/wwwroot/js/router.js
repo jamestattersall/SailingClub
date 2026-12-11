@@ -49,6 +49,7 @@ const NotFound = { template: '<p class="empty">Page not found. <a href="#/">Go t
 
 // meta.page is the name the menus use to highlight the current page; meta.roles who may open it (none = anyone);
 // meta.public pages use the club website layout; meta.acting pages are a member's own pages opened by an Admin (/as/{id}/...).
+// meta.menu: the page the club office menu highlights for this one, when it has no menu item of its own.
 const routes = [
   { path: '/home', component: HomeView, meta: { page: 'home', public: true } },
   // A page of text from a public menu, shown in the home page layout.
@@ -79,11 +80,11 @@ const routes = [
 
   { path: '/members', component: MembersView, meta: { page: 'members', roles: staff } },
   // Adding a member is signing them up: the same form as the public one, without a password (they choose it from the email).
-  { path: '/members/new', component: SignupView, props: { office: true }, meta: { page: 'members', roles: staff } },
+  { path: '/members/new', component: SignupView, props: { office: true }, meta: { page: 'members', roles: staff, menu: '/members' } },
   // There is no separate member record page any more: a member's own page (with the office fields on it) is the one place.
   { path: '/members/:id(\\d+)', redirect: to => `/as/${to.params.id}/me` },
   { path: '/households', component: HouseholdsView, meta: { page: 'households', roles: staff } },
-  { path: '/households/:id', component: HouseholdEditView, props: true, meta: { page: 'householdEdit', roles: staff } },
+  { path: '/households/:id', component: HouseholdEditView, props: true, meta: { page: 'householdEdit', roles: staff, menu: '/households' } },
   { path: '/invoices', component: InvoicesView, meta: { page: 'invoices', roles: money } },
   { path: '/renewals', component: RenewalsView, meta: { page: 'renewals', roles: money } },
   { path: '/discounts', component: DiscountsView, meta: { page: 'discounts', roles: money } },
@@ -119,11 +120,11 @@ const routes = [
 
   // An Admin or Secretary using a member's own pages on their behalf: the same screens, with portal calls made for that member.
   // (Invoices are Admin only.)
-  { path: '/as/:id(\\d+)/me', component: MeView, meta: { page: 'me', roles: staff, acting: true } },
-  { path: '/as/:id(\\d+)/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: admin, acting: true } },
-  { path: '/as/:id(\\d+)/family', component: MeFamilyView, meta: { page: 'meFamily', roles: staff, acting: true } },
-  { path: '/as/:id(\\d+)/boats', component: MeBoatsView, meta: { page: 'meBoats', roles: staff, acting: true } },
-  { path: '/as/:id(\\d+)/duties', component: MeDutiesView, meta: { page: 'meDuties', roles: staff, acting: true } },
+  { path: '/as/:id(\\d+)/me', component: MeView, meta: { page: 'me', roles: staff, acting: true, menu: '/members' } },
+  { path: '/as/:id(\\d+)/invoices', component: MeInvoicesView, meta: { page: 'meInvoices', roles: admin, acting: true, menu: '/members' } },
+  { path: '/as/:id(\\d+)/family', component: MeFamilyView, meta: { page: 'meFamily', roles: staff, acting: true, menu: '/members' } },
+  { path: '/as/:id(\\d+)/boats', component: MeBoatsView, meta: { page: 'meBoats', roles: staff, acting: true, menu: '/members' } },
+  { path: '/as/:id(\\d+)/duties', component: MeDutiesView, meta: { page: 'meDuties', roles: staff, acting: true, menu: '/members' } },
 
   { path: '/:pathMatch(.*)*', component: NotFound, meta: { page: 'notfound' } }
 ];

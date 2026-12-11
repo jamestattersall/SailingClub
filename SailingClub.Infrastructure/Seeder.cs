@@ -144,7 +144,7 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
-        if (!await db.SiteMenuItems.AnyAsync())
+        if (!await db.SiteMenuItems.AnyAsync(i => i.Placement != MenuPlacement.Office))
         {
             // The public menu as it was when menus became editable: links to the club's existing website. Admins change it
             // on the Website menus screen. (If every item is deleted, this comes back on the next start.)
@@ -175,6 +175,33 @@ public static class Seeder
                     Content = "# Welcome to Combs Sailing Club\n\nSailing, paddling and swimming at Combs Reservoir in the High Peak.\n\n" +
                               "Members can [sign in](#/login) to see their details, boats, invoices and duties, or [join online](#/signup)."
                 });
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.SiteMenuItems.AnyAsync(i => i.ParentId == null && i.Placement == MenuPlacement.Office))
+        {
+            // The club office side panel menu, grouped. Admins change it on the Website menus screen (Club office menu).
+            // Each item shows only to staff whose role can open its page. (If every item is deleted, this comes back on the next start.)
+            SiteMenuItem Page(string label, string path, int order) =>
+                new() { Label = label, Kind = MenuItemKind.Url, Url = path, SortOrder = order, Placement = MenuPlacement.Office };
+            SiteMenuItem Group(string label, int order, params SiteMenuItem[] children) =>
+                new() { Label = label, Kind = MenuItemKind.None, SortOrder = order, Placement = MenuPlacement.Office, Children = [.. children] };
+
+            db.SiteMenuItems.AddRange(
+                Group("Membership", 1,
+                    Page("Membership types", "#/membership-types", 1), Page("Members", "#/members", 2), Page("Families", "#/households", 3)),
+                Group("Site layout", 2,
+                    Page("Articles", "#/website/articles", 1), Page("Website menus", "#/website", 2),
+                    Page("Home page pictures", "#/website/pictures", 3), Page("Membership information", "#/website/join", 4)),
+                Group("Events", 3,
+                    Page("Calendar", "#/duties", 1), Page("Event types", "#/event-types", 2)),
+                Group("Boats", 4,
+                    Page("Boats", "#/boats", 1), Page("Boat types", "#/boat-types", 2), Page("Storage", "#/storage", 3),
+                    Page("Boat park requests", "#/boat-requests", 4), Page("Boat park map", "#/office/boat-park", 5)),
+                Page("Keys", "#/keys", 5),
+                Group("Accounting", 6,
+                    Page("Invoices", "#/invoices", 1), Page("Discounts", "#/discounts", 2), Page("Renewals", "#/renewals", 3),
+                    Page("Donations", "#/donations", 4)));
             await db.SaveChangesAsync();
         }
 

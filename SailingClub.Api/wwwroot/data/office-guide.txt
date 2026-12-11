@@ -4,6 +4,8 @@ Who: Everyone
 ## What the club office is
 The club office is where the committee looks after the club's members, money, boats, events and website. You only see the screens your job needs: the menu down the left changes with your role (Admin, Secretary or Treasurer).
 
+The menu is grouped: **Membership**, **Site layout**, **Events**, **Boats**, **Keys** and **Accounting**. Click a group to open it and see its screens; click it again to close it. The group holding the screen you are on stays open.
+
 The buttons at the top are always there:
 
 - **User guide** opens this guide.
@@ -318,6 +320,11 @@ When clicked, an item can:
 - do nothing but open its sub-items.
 
 Use the arrows to reorder. Untick **Show on the website** to hide an item without deleting it. **Members only** shows it only to signed-in members with a paid membership, and to staff.
+
+## The club office menu
+The menu down the left of the club office is edited on [Website menus](#/website) too, under **Club office menu**. Its items either go to a page of the club office or just open their sub-items. To add one, open the page first and copy the end of its address from the # (for example #/members), then choose **Go to a page of the club office** and paste it in.
+
+Each item only shows to people whose role can open its page, so the Treasurer does not see Members, and a group with nothing in it for them is left out. If **Website menus** is ever removed from the menu, it is added back at the bottom for Admins, so you can always get back to this screen.
 
 ## Writing page text
 Pages, articles and the membership information page use simple formatting:
