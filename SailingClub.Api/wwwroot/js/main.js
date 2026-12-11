@@ -4,6 +4,7 @@ import { api, ensureCsrf } from './api.js';
 import { store, roleHas, homeFor, accountLink, canBecomeMember } from './store.js';
 import { router } from './router.js';
 import { site, loadSite } from './siteMenu.js';
+import { OfficeNav } from './officeMenu.js';
 import { renderText } from './markup.js';
 import { MemberEditView } from './views/memberEdit.js';
 
@@ -51,6 +52,8 @@ async function boot() {
   // A public-site menu and its sub-menus, at any depth (it uses itself for the sub-menus).
   // mode 'bar': drop-downs, for the top of the page; 'tree': expanding sections, for the left toolbar.
   app.component('menu-items', { template: '#menu-items-tpl', props: { items: Array, mode: { type: String, default: 'bar' } } });
+  // The club office side panel menu (edited on Website menus, Club office menu).
+  app.component('office-nav', OfficeNav);
   // Available in every template.
   Object.assign(app.config.globalProperties, {
     store,

@@ -1,7 +1,10 @@
 namespace SailingClub.Domain;
 
-/// <summary>Where a top-level menu sits on the public site. Sub-items follow their top-level menu.</summary>
-public enum MenuPlacement : byte { Top = 1, Left = 2 }
+/// <summary>
+/// Where a top-level menu sits: along the top or down the left of the public site, or in the club office side panel.
+/// Sub-items follow their top-level menu.
+/// </summary>
+public enum MenuPlacement : byte { Top = 1, Left = 2, Office = 3 }
 
 /// <summary>What clicking a menu item does.</summary>
 public enum MenuItemKind : byte

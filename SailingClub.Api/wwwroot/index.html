@@ -65,27 +65,8 @@
         <button type="button" @click="logout()">Sign out</button>
       </div>
     </header>
-    <nav class="side">
-      <a v-if="can('Admin', 'Secretary')" href="#/members" :class="{ on: page.startsWith('member') || !!store.actAs }">Members</a>
-      <a v-if="can('Admin', 'Secretary')" href="#/households" :class="{ on: page.startsWith('household') }">Families</a>
-      <a v-if="can('Admin', 'Treasurer')" href="#/invoices" :class="{ on: page === 'invoices' }">Invoices</a>
-      <a v-if="can('Admin', 'Treasurer')" href="#/renewals" :class="{ on: page === 'renewals' }">Renewals</a>
-      <a v-if="can('Admin', 'Treasurer')" href="#/discounts" :class="{ on: page === 'discounts' }">Discounts</a>
-      <a v-if="can('Admin', 'Treasurer')" href="#/keys" :class="{ on: page === 'keys' }">Keys</a>
-      <a v-if="can('Admin', 'Treasurer')" href="#/donations" :class="{ on: page === 'donations' }">Donations</a>
-      <a v-if="can('Admin', 'Treasurer')" href="#/membership-types" :class="{ on: page === 'membershipTypes' }">Membership types</a>
-      <a v-if="can('Admin', 'Treasurer')" href="#/boat-types" :class="{ on: page === 'boatTypes' }">Boat types</a>
-      <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/boats" :class="{ on: page === 'boats' }">Boats</a>
-      <a v-if="can('Admin', 'Secretary', 'Treasurer')" href="#/storage" :class="{ on: page === 'storage' }">Storage</a>
-      <a href="#/office/boat-park" :class="{ on: page === 'boatParkMap' }">Boat park map</a>
-      <a v-if="can('Admin', 'Secretary')" href="#/boat-requests" :class="{ on: page === 'boatRequests' }">Boat park requests</a>
-      <a v-if="can('Admin', 'Secretary')" href="#/duties" :class="{ on: page === 'duties' }">Events calendar</a>
-      <a v-if="can('Admin', 'Secretary')" href="#/event-types" :class="{ on: page === 'eventTypes' }">Event types</a>
-      <a v-if="can('Admin')" href="#/website" :class="{ on: page === 'website' }">Website menus</a>
-      <a v-if="can('Admin')" href="#/website/pictures" :class="{ on: page === 'pictures' }">Home page pictures</a>
-      <a v-if="can('Admin')" href="#/website/join" :class="{ on: page === 'joinPage' }">Membership information</a>
-      <a v-if="can('Admin')" href="#/website/articles" :class="{ on: page === 'articles' }">Articles</a>
-    </nav>
+    <!-- The office menu, edited on Website menus (Club office menu); each item shows only to roles that can open its page. -->
+    <office-nav></office-nav>
     <main>
       <div class="acting" v-if="store.actAs">
         <strong>Acting for {{ store.actAsName || 'member' }}</strong>
@@ -1899,10 +1880,12 @@
 
 <template id="site-menu-tpl">
   <header class="bar"><h1>Website menus</h1></header>
-  <p class="hint">The menus on the public home page. Up to 4 menus fit along the top, beside the logo; any number can go in the
-    toolbar down the left. Each item can show a page of text, go to a web address, open a document uploaded below, or show an
+  <p class="hint">The menus on the public home page, and the club office menu in the side panel here. Up to 4 menus fit along
+    the top, beside the logo; any number can go in the toolbar down the left. Each item can show a page of text, go to a web address, open a document uploaded below, or show an
     article written on <a href="#/website/articles">Articles</a>, and can have
     its own sub-items. Hidden items stay here but are not shown on the website.</p>
+  <p class="hint">Club office menu items go to a page of the club office, such as #/members, or just open their sub-items.
+    Each item shows only to people whose role can open its page, and a menu with nothing in it for them is left out.</p>
   <p class="err" v-if="error && !editing">{{ error }}</p>
 
   <div class="section" v-for="p in placements" :key="p.value">
@@ -1912,7 +1895,7 @@
               :title="p.value === 'Top' && topCount() >= 4 ? 'The top is full. Hide a menu there first.' : null">Add menu</button>
     </div>
     <table>
-      <thead><tr><th>Menu item</th><th>When clicked</th><th>On the website</th><th></th></tr></thead>
+      <thead><tr><th>Menu item</th><th>When clicked</th><th>{{ p.value === 'Office' ? 'In the menu' : 'On the website' }}</th><th></th></tr></thead>
       <tbody>
         <!-- The form opens just below the item being edited (a new sub-item's below its parent, a new menu's at the top of
              its table), so it is in view. -->
@@ -1951,10 +1934,15 @@
                   <select v-model="form.placement">
                     <option value="Top">Along the top, beside the logo</option>
                     <option value="Left">In the toolbar down the left</option>
+                    <option value="Office">In the club office menu</option>
                   </select>
                 </label>
                 <label>When clicked
-                  <select v-model="form.kind">
+                  <select v-model="form.kind" v-if="inOffice()">
+                    <option value="Url">Go to a page of the club office</option>
+                    <option value="None">Nothing: it just opens its sub-items</option>
+                  </select>
+                  <select v-model="form.kind" v-else>
                     <option value="Page">Show a page of text</option>
                     <option value="Url">Go to a web address</option>
                     <option value="Document">Open an uploaded document</option>
@@ -1965,7 +1953,8 @@
             
                 <label class="wide" v-if="form.kind === 'Url'">Web address
                   <input v-model="form.url" required maxlength="500" placeholder="https://www.example.org/page">
-                  <span class="hint">A full address starting https://, an email address starting mailto:, or a page of this site such as #/signup.</span>
+                  <span class="hint" v-if="inOffice()">A page of the club office, starting #/, such as #/members. Open the page and copy the end of its address, from the #.</span>
+                  <span class="hint" v-else>A full address starting https://, an email address starting mailto:, or a page of this site such as #/signup.</span>
                 </label>
             
                 <label class="wide" v-if="form.kind === 'Document'">Document
@@ -1997,8 +1986,8 @@
                   <label class="check"><input type="checkbox" v-model="form.showOnHomePage"> Show this text on the home page (it replaces any other home page text)</label>
                 </div>
             
-                <label class="check wide"><input type="checkbox" v-model="form.isVisible"> Show on the website</label>
-                <label class="check wide"><input type="checkbox" v-model="form.membersOnly"> Members only
+                <label class="check wide"><input type="checkbox" v-model="form.isVisible"> {{ inOffice() ? 'Show in the club office menu' : 'Show on the website' }}</label>
+                <label class="check wide" v-if="!inOffice()"><input type="checkbox" v-model="form.membersOnly"> Members only
                   <span class="hint">Shown, with all its sub-items, only to signed-in members whose membership is paid for the current season, and to club staff.</span></label>
                 <p class="err wide" v-if="error">{{ error }}</p>
                 <div class="wide actions row-actions">
@@ -2309,6 +2298,29 @@
         <button v-else type="button" :aria-haspopup="item.children.length ? 'true' : null">{{ item.label }}</button>
         <menu-items v-if="item.children.length" :items="item.children" :mode="mode"></menu-items>
       </template>
+    </li>
+  </ul>
+</template>
+
+<!-- The club office side panel (js/officeMenu.js): top-level items, each menu opening when clicked. -->
+<template id="office-nav-tpl">
+  <nav class="side office-nav" aria-label="Club office">
+    <office-menu-items :items="tree" :state="state"></office-menu-items>
+  </nav>
+</template>
+
+<template id="office-menu-items-tpl">
+  <ul>
+    <li v-for="n in items" :key="n.id">
+      <template v-if="n.children.length">
+        <button type="button" class="menu-group" :class="{ holds: n.holdsOn }" :aria-expanded="String(state.isOpen(n))"
+                @click="state.toggle(n)">{{ n.label }}</button>
+        <div v-if="state.isOpen(n)">
+          <a v-if="n.href" class="menu-self" :href="n.href" :class="{ on: n.on }" :aria-current="n.on ? 'page' : null">Open {{ n.label }}</a>
+          <office-menu-items :items="n.children" :state="state"></office-menu-items>
+        </div>
+      </template>
+      <a v-else :href="n.href" :class="{ on: n.on }" :aria-current="n.on ? 'page' : null">{{ n.label }}</a>
     </li>
   </ul>
 </template>

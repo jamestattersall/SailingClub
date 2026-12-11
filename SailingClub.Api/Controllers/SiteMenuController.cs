@@ -6,8 +6,9 @@ using SailingClub.Infrastructure;
 namespace SailingClub.Api.Controllers;
 
 /// <summary>
-/// Admins edit the public site's menus: top-level menus along the top (at most four) or down the left, with sub-items.
-/// An item can show a page of text, go to a web address, open an uploaded document or show an article.
+/// Admins edit the menus: the public site's top-level menus along the top (at most four) or down the left, and the club
+/// office side panel menu, each with sub-items. A public item can show a page of text, go to a web address, open an uploaded
+/// document or show an article; a club office item goes to a page of the app (#/...) or only opens its sub-items.
 /// </summary>
 [ApiController, Route("api/site-menu"), Authorize(Roles = "Admin")]
 public class SiteMenuController(ClubDbContext db) : ControllerBase
@@ -105,6 +106,15 @@ public class SiteMenuController(ClubDbContext db) : ControllerBase
         if (input.ShowOnHomePage && input.Kind != MenuItemKind.Page)
             return Problem("Only a page of text can be shown on the home page.", statusCode: 400);
 
+        // The club office menu only holds links to pages of the app, and menus of them (with any sub-items it brings along).
+        if (PlacementFor(input, all) == MenuPlacement.Office)
+        {
+            if (!IsOfficeKind(input.Kind, input.Url))
+                return Problem("A club office menu item goes to a page of the app, such as #/members, or just opens its sub-items.", statusCode: 400);
+            if (item.SiteMenuItemId != 0 && Below(all, item.SiteMenuItemId).Any(i => !IsOfficeKind(i.Kind, i.Url)))
+                return Problem("Some of its sub-items show pages, documents or articles, which the club office menu cannot hold. Move them out first.", statusCode: 400);
+        }
+
         // Where it goes: an existing parent, never itself or one of its own sub-items, and not too deep.
         var depthBelow = item.SiteMenuItemId == 0 ? 0 : Height(all, item.SiteMenuItemId);
         if (input.ParentId is int parentId)
@@ -129,9 +139,9 @@ public class SiteMenuController(ClubDbContext db) : ControllerBase
     {
         item.ParentId = input.ParentId;
         item.Label = input.Label.Trim();
-        item.Placement = input.Placement;
+        item.Placement = PlacementFor(input, all);   // a sub-item takes its top-level menu's
         item.IsVisible = input.IsVisible;
-        item.MembersOnly = input.MembersOnly;
+        item.MembersOnly = item.Placement != MenuPlacement.Office && input.MembersOnly;   // the office is staff only anyway
         item.Kind = input.Kind;
         // Keep only what the chosen kind uses, so stale links and text do not linger.
         item.Url = input.Kind == MenuItemKind.Url ? input.Url!.Trim() : null;
@@ -142,6 +152,24 @@ public class SiteMenuController(ClubDbContext db) : ControllerBase
         if (item.ShowOnHomePage)   // only one home page
             foreach (var other in all.Where(i => i.ShowOnHomePage && i != item)) other.ShowOnHomePage = false;
     }
+
+    /// <summary>Where the item will sit: its own placement for a top-level menu, otherwise its top-level menu's.</summary>
+    private static MenuPlacement PlacementFor(SiteMenuItemInput input, List<SiteMenuItem> all)
+    {
+        if (input.ParentId is not int parentId) return input.Placement;
+        var top = all.FirstOrDefault(i => i.SiteMenuItemId == parentId);
+        for (var guard = 0; top?.ParentId is int up && guard <= SiteContentRules.MaxDepth; guard++)
+            top = all.FirstOrDefault(i => i.SiteMenuItemId == up);
+        return top?.Placement ?? input.Placement;
+    }
+
+    private static bool IsOfficeKind(MenuItemKind kind, string? url) =>
+        kind == MenuItemKind.None || (kind == MenuItemKind.Url && url?.Trim().StartsWith("#/") == true);
+
+    /// <summary>Every item below the given one, at any depth.</summary>
+    private static IEnumerable<SiteMenuItem> Below(List<SiteMenuItem> all, int id, int guard = 0) =>
+        guard > SiteContentRules.MaxDepth ? [] :
+        all.Where(i => i.ParentId == id).SelectMany(i => Below(all, i.SiteMenuItemId, guard + 1).Prepend(i));
 
     private static IEnumerable<SiteMenuItem> Siblings(List<SiteMenuItem> all, SiteMenuItem item) =>
         all.Where(i => i.ParentId == item.ParentId && (item.ParentId is not null || i.Placement == item.Placement));

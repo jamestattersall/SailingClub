@@ -2,6 +2,7 @@ import { defineView } from '../defineView.js';
 import { api, upload, describeError } from '../api.js';
 import { toast } from '../store.js';
 import { loadSite } from '../siteMenu.js';
+import { loadOfficeMenu } from '../officeMenu.js';
 
 const MAX_TOP = 4;     // menus along the top, beside the logo (the server checks too)
 const MAX_DEPTH = 4;   // a top-level menu and three levels below it
@@ -24,7 +25,8 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
     uploadTitle: '', uploadFile: null, uploadKey: 0, uploadError: '',
     placements: [
       { value: 'Top', title: `Along the top, beside the logo (up to ${MAX_TOP})` },
-      { value: 'Left', title: 'Toolbar down the left of the home page' }
+      { value: 'Left', title: 'Toolbar down the left of the home page' },
+      { value: 'Office', title: 'Club office menu (the side panel here)' }
     ],
     fileSize,
 
@@ -32,8 +34,8 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
       try { [this.items, this.docs, this.articles] = await Promise.all([api('/site-menu'), api('/site-documents'), api('/articles')]); }
       catch (e) { this.error = describeError(e); }
     },
-    // After any change: reload this screen and the menus the public site shows.
-    async refresh() { await Promise.all([this.load(), loadSite(true)]); },
+    // After any change: reload this screen, the menus the public site shows and the club office menu.
+    async refresh() { await Promise.all([this.load(), loadSite(true), loadOfficeMenu()]); },
 
     // Which items are open in the tree, by id. Everything starts closed, so only the top-level menu names show.
     expanded: {},
@@ -90,7 +92,7 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
           skipBelow = null;
           if (this.form.id !== null && r.item.id === this.form.id) { skipBelow = r.depth; continue; }
           if (r.depth >= MAX_DEPTH - 1) continue;
-          const where = r.depth === 0 ? (p.value === 'Top' ? ' (top)' : ' (left)') : '';
+          const where = r.depth === 0 ? { Top: ' (top)', Left: ' (left)', Office: ' (club office)' }[p.value] : '';
           out.push({ id: r.item.id, text: '— '.repeat(r.depth) + r.item.label + where });
         }
       }
@@ -107,12 +109,16 @@ export const SiteMenuAdminView = defineView('#site-menu-tpl', () => ({
         default: return '';
       }
     },
+    // Where the item being edited will sit: the club office menu only goes to pages of the app, or opens its sub-items.
+    formPlacement() { return this.form.parentId === null ? this.form.placement : this.placementOf(this.form.parentId); },
+    inOffice() { return this.formPlacement() === 'Office'; },
     articleName(a) { return a ? (a.title || 'Untitled article ' + a.id) : null; },
     shownText(r) { return !r.item.isVisible ? 'Hidden' : r.shown ? 'Shown' : 'Hidden by its menu'; },
 
     startNew(parentId, placement) {
       if (parentId !== null) this.expanded[parentId] = true;   // open the parent, so the new sub-item shows once saved
       this.form = blank(parentId, placement);
+      if (this.inOffice()) { this.form.kind = 'Url'; this.form.url = '#/'; }
       // A new sub-item's form opens below its parent; a new menu's at the top of its table.
       this.formAt = { placement: parentId === null ? placement : this.placementOf(parentId), below: parentId };
       this.error = ''; this.preview = false; this.editing = true;

@@ -107,8 +107,10 @@ portal, public home page and online sign-up with email verification. See `README
   `load()` method runs when the view mounts. Route params arrive as props.
 - Templates are compiled in the browser, so: never put `v-if` and `v-for` on the same element; do not use self-closing custom components;
   close every tag. Check that new templates keep their tags balanced.
-- Add pages in three places: the template in `index.html`, the view in `js/views/`, the route in `js/router.js` (with `meta.roles`), plus a
-  nav link if it needs one.
+- Add pages in three places: the template in `index.html`, the view in `js/views/`, the route in `js/router.js` (with `meta.roles`).
+  The club office side panel is data, not markup: Website menus, Club office menu (`MenuPlacement.Office`, `js/officeMenu.js`), where an
+  item links to `#/path` and shows only to the route's `meta.roles`. A new office page gets a menu item there (and in the
+  `Seeder` default). A page with no item of its own sets `meta.menu` to the path whose item it highlights.
 - Dates are `yyyy-mm-dd` strings. Do not build them with `toISOString()` (time-zone shift); see `js/views/events.js` for helpers.
 - Static files are served with `Cache-Control: no-cache`, so a normal refresh picks up changes.
 - The club office User guide (`#/guide`, "User guide" in the office top bar) is plain text in `wwwroot/data/office-guide.txt`
