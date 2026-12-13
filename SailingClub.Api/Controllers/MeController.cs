@@ -230,10 +230,12 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
         var today = Today;
         var slots = await db.DutySlots.AsNoTracking().Where(s => s.ClubEvent.Date >= today.AddDays(-30))
             .OrderBy(s => s.ClubEvent.Date).ThenBy(s => s.Role)
-            .Select(s => new { s.DutySlotId, Date = s.ClubEvent.Date, EventTitle = s.ClubEvent.Title, s.Role, s.Notes, s.RequiredCount }).ToListAsync();
+            .Select(s => new { s.DutySlotId, Date = s.ClubEvent.Date, EventTitle = s.ClubEvent.Title, s.Role, s.Notes, s.RequiredCount,
+                s.QualificationId, Qualification = s.Qualification == null ? null : s.Qualification.Name }).ToListAsync();
         var ids = slots.Select(s => s.DutySlotId).ToList();
         var assignments = await db.DutyAssignments.AsNoTracking().Where(a => ids.Contains(a.DutySlotId))
             .Select(a => new { a.DutySlotId, a.MemberId, Name = a.Member.FirstName + " " + a.Member.LastName, a.Status }).ToListAsync();
+        var held = (await db.MemberQualifications.Where(x => x.MemberId == m.MemberId).Select(x => x.QualificationId).ToListAsync()).ToHashSet();
 
         var mine = new List<DutyView>();
         var open = new List<DutyView>();
@@ -242,13 +244,14 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
         {
             var here = assignments.Where(a => a.DutySlotId == s.DutySlotId).ToList();
             var me = here.FirstOrDefault(a => a.MemberId == m.MemberId);
-            var view = new DutyView(s.DutySlotId, s.Date, s.EventTitle, s.Role, s.Notes, s.RequiredCount, here.Count, me?.Status);
+            var qualified = s.QualificationId is not { } q || held.Contains(q);
+            var view = new DutyView(s.DutySlotId, s.Date, s.EventTitle, s.Role, s.Notes, s.RequiredCount, here.Count, me?.Status, s.Qualification, qualified);
             if (me is not null) mine.Add(view);
             else if (s.Date >= today)
             {
                 if (here.Count < s.RequiredCount) open.Add(view);
                 foreach (var o in here.Where(a => a.Status == DutyStatus.Offered))
-                    cover.Add(new CoverView(s.DutySlotId, s.Date, s.EventTitle, s.Role, s.Notes, o.MemberId, o.Name));
+                    cover.Add(new CoverView(s.DutySlotId, s.Date, s.EventTitle, s.Role, s.Notes, o.MemberId, o.Name, s.Qualification, qualified));
             }
         }
         return new MyDuties(mine, open, cover);
@@ -264,6 +267,7 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
         if (slot.ClubEvent.Date < Today) return Problem("That duty has already happened.", statusCode: 409);
         if (slot.Assignments.Any(a => a.MemberId == m.MemberId)) return Problem("You are already on this duty.", statusCode: 409);
         if (slot.Assignments.Count >= slot.RequiredCount) return Problem("This duty is already full.", statusCode: 409);
+        if (await NeedsQualificationAsync(slot, m) is { } problem) return problem;
         slot.Assignments.Add(new DutyAssignment { MemberId = m.MemberId, Status = DutyStatus.Assigned });
         return await SaveAsync();
     }
@@ -313,9 +317,55 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
         if (slot.Assignments.Any(a => a.MemberId == m.MemberId)) return Problem("You are already on this duty.", statusCode: 409);
         var offered = slot.Assignments.FirstOrDefault(a => a.MemberId == request.FromMemberId && a.Status == DutyStatus.Offered);
         if (offered is null) return Problem("That duty is no longer on offer.", statusCode: 409);
+        if (await NeedsQualificationAsync(slot, m) is { } problem) return problem;
         db.DutyAssignments.Remove(offered);
         slot.Assignments.Add(new DutyAssignment { MemberId = m.MemberId, Status = DutyStatus.Assigned });
         return await SaveAsync();
+    }
+
+    /// <summary>A duty that needs a qualification is only for members who hold it.</summary>
+    private async Task<ObjectResult?> NeedsQualificationAsync(DutySlot slot, Member m) =>
+        await QualificationRules.MissingAsync(db, slot.QualificationId, m.MemberId) is { } missing
+            ? Problem($"This duty needs {missing}. If {(ActingMember.IsActing(User, Request) ? "the member holds" : "you hold")} it, "
+                + "tick it under Qualifications on Account first.", statusCode: 409)
+            : null;
+
+    // ---------- Qualifications: members say which they hold
+    [HttpGet("qualifications")]
+    public async Task<ActionResult<MyQualifications>> Qualifications()
+    {
+        var m = await CurrentAsync();
+        if (m is null) return NotLinked();
+        return await BuildQualificationsAsync(m.MemberId);
+    }
+
+    /// <summary>
+    /// Replaces the member's qualifications with the ones ticked. A retired qualification can be kept but not newly added.
+    /// Duties the member is already on are not changed.
+    /// </summary>
+    [HttpPut("qualifications")]
+    public async Task<ActionResult<MyQualifications>> UpdateQualifications(MyQualificationsInput input)
+    {
+        var m = await CurrentAsync();
+        if (m is null) return NotLinked();
+        var wanted = input.QualificationIds.Distinct().ToHashSet();
+        var current = await db.MemberQualifications.Where(x => x.MemberId == m.MemberId).ToListAsync();
+        var adding = wanted.Except(current.Select(x => x.QualificationId)).ToList();
+        if (adding.Count > 0 && await db.Qualifications.CountAsync(q => adding.Contains(q.QualificationId) && q.IsActive) != adding.Count)
+            return Problem("The list of qualifications has changed. Reload the page and choose again.", statusCode: 409);
+        db.MemberQualifications.RemoveRange(current.Where(x => !wanted.Contains(x.QualificationId)));
+        db.MemberQualifications.AddRange(adding.Select(id => new MemberQualification { MemberId = m.MemberId, QualificationId = id }));
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException) { return Problem("Your qualifications changed while you were working. Reload and try again.", statusCode: 409); }
+        return await BuildQualificationsAsync(m.MemberId);
+    }
+
+    private async Task<MyQualifications> BuildQualificationsAsync(int memberId)
+    {
+        var held = await db.MemberQualifications.AsNoTracking().Where(x => x.MemberId == memberId).Select(x => x.QualificationId).ToListAsync();
+        var options = await db.Qualifications.AsNoTracking().Where(q => q.IsActive || held.Contains(q.QualificationId)).OrderBy(q => q.Name)
+            .Select(q => new QualificationOption(q.QualificationId, q.Name, q.IsActive)).ToListAsync();
+        return new MyQualifications(held, options);
     }
 
     private async Task<IActionResult> SaveAsync()

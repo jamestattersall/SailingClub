@@ -78,6 +78,20 @@ public class PaymentInput
 public class VoidInvoiceInput { [Required, StringLength(200)] public string Reason { get; set; } = ""; }
 public record ApplyDiscountRequest(int DiscountCategoryId);
 
+// ---- Qualifications
+/// <summary>A qualification on the Qualifications screen. Members: how many hold it. Duties: event types and events whose duties need it.</summary>
+public record QualificationDto(int QualificationId, string Name, bool IsActive, int Members, int Duties);
+public class QualificationInput
+{
+    [Required, StringLength(60)] public string Name { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+}
+/// <summary>A qualification to choose from: the active ones, plus any retired one already chosen.</summary>
+public record QualificationOption(int QualificationId, string Name, bool IsActive);
+/// <summary>The Qualifications section on Account. Held: the ids the member holds. Options: what can be ticked.</summary>
+public record MyQualifications(List<int> Held, List<QualificationOption> Options);
+public class MyQualificationsInput { [MaxLength(50)] public List<int> QualificationIds { get; set; } = []; }
+
 // ---- Discounts
 public record DiscountDto(int DiscountCategoryId, string Name, DiscountKind Kind, decimal Amount, bool IsActive);
 
@@ -308,8 +322,11 @@ public class ForgotPasswordRequest { [Required, EmailAddress, StringLength(256)]
 public record SignupResult(string Email, List<string> Roles, bool HasMember, int? InvoiceId, decimal? Total);
 
 // ---- Events and duties
-public record DutyAssignmentDto(int MemberId, string Name, DutyStatus Status);
-public record EventDutyDto(int DutySlotId, string Role, int RequiredCount, string? Notes, List<DutyAssignmentDto> Assignments);
+/// <summary>Someone on a duty. Qualified: false when the duty needs a qualification they do not hold (it was added after they went on).</summary>
+public record DutyAssignmentDto(int MemberId, string Name, DutyStatus Status, bool Qualified);
+/// <summary>A duty on an event. QualificationId and QualificationName: what someone needs to be on it, or null.</summary>
+public record EventDutyDto(int DutySlotId, string Role, int RequiredCount, string? Notes, int? QualificationId, string? QualificationName,
+    List<DutyAssignmentDto> Assignments);
 public record ClubEventDto(int ClubEventId, string Title, DateOnly Date, string? StartTime, string? Notes,
     int EventTypeId, string EventTypeName, List<EventDutyDto> Duties);
 
@@ -326,8 +343,10 @@ public class DefaultDutyInput
     [Required, StringLength(40)] public string Role { get; set; } = "";
     [Range(1, 20)] public int RequiredCount { get; set; } = 1;
     [StringLength(200)] public string? Notes { get; set; }
+    /// <summary>The qualification someone needs to do the duty, or null.</summary>
+    public int? QualificationId { get; set; }
 }
-public record DefaultDutyDto(string Role, int RequiredCount, string? Notes);
+public record DefaultDutyDto(string Role, int RequiredCount, string? Notes, int? QualificationId, string? QualificationName);
 public record EventTypeDto(int EventTypeId, string Name, string? Description, bool IsActive, int EventCount, List<DefaultDutyDto> Duties);
 public class EventTypeInput
 {
@@ -355,6 +374,7 @@ public class EventDutyInput
     [Required, StringLength(40)] public string Role { get; set; } = "";
     [Range(1, 20)] public int RequiredCount { get; set; } = 1;
     [StringLength(200)] public string? Notes { get; set; }
+    public int? QualificationId { get; set; }
 }
 
 public class DutySlotInput
@@ -362,6 +382,7 @@ public class DutySlotInput
     [Required, StringLength(40)] public string Role { get; set; } = "";
     [Range(1, 20)] public int RequiredCount { get; set; } = 1;
     [StringLength(200)] public string? Notes { get; set; }
+    public int? QualificationId { get; set; }
 }
 
 public record AssignRequest(int MemberId);
@@ -418,8 +439,11 @@ public class MyProfileInput
     [StringLength(1000)] public string? MedicalNotes { get; set; }
 }
 
-public record DutyView(int DutySlotId, DateOnly Date, string EventTitle, string Role, string? Notes, int Required, int Filled, DutyStatus? MyStatus);
-public record CoverView(int DutySlotId, DateOnly Date, string EventTitle, string Role, string? Notes, int FromMemberId, string FromName);
+/// <summary>A duty on the member's Duties page. Qualification: what it needs, or null. Qualified: the member holds it (or none is needed).</summary>
+public record DutyView(int DutySlotId, DateOnly Date, string EventTitle, string Role, string? Notes, int Required, int Filled, DutyStatus? MyStatus,
+    string? Qualification, bool Qualified);
+public record CoverView(int DutySlotId, DateOnly Date, string EventTitle, string Role, string? Notes, int FromMemberId, string FromName,
+    string? Qualification, bool Qualified);
 public record MyDuties(List<DutyView> Mine, List<DutyView> Open, List<CoverView> NeedCover);
 public record TakeRequest(int FromMemberId);
 

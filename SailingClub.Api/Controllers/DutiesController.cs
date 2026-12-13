@@ -19,7 +19,9 @@ public class DutiesController(ClubDbContext db) : ControllerBase
         var role = input.Role.Trim();
         if (await db.DutySlots.AnyAsync(x => x.ClubEventId == slot.ClubEventId && x.Role == role && x.DutySlotId != id))
             return Problem($"This event already has a {role} duty.", statusCode: 409);
-        slot.Role = role; slot.RequiredCount = input.RequiredCount; slot.Notes = Clean(input.Notes);
+        // People already on the duty stay on it even if they lack a newly needed qualification: the calendar flags them.
+        if (await QualificationRules.CheckChoiceAsync(db, input.QualificationId, slot.QualificationId) is { } bad) return Problem(bad, statusCode: 400);
+        slot.Role = role; slot.RequiredCount = input.RequiredCount; slot.Notes = Clean(input.Notes); slot.QualificationId = input.QualificationId;
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -45,6 +47,9 @@ public class DutiesController(ClubDbContext db) : ControllerBase
             return Problem($"{member.FirstName} {member.LastName} is already on this duty.", statusCode: 409);
         if (slot.Assignments.Count >= slot.RequiredCount)
             return Problem("This duty is full. Increase the number of people needed first.", statusCode: 409);
+        if (await QualificationRules.MissingAsync(db, slot.QualificationId, member.MemberId) is { } missing)
+            return Problem($"This duty needs {missing}, and {member.FirstName} {member.LastName} does not hold it. "
+                + "Add it on their Account page under Qualifications first.", statusCode: 409);
         slot.Assignments.Add(new DutyAssignment { MemberId = member.MemberId, Status = DutyStatus.Assigned });
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException) { return Problem("This duty just changed. Reload and try again.", statusCode: 409); }

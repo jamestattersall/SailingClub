@@ -20,6 +20,21 @@ export const MeView = defineView('#me-tpl', () => ({
       catch (e) { this.error = describeError(e); }
       try { this.keys = await api('/me/keys'); } catch { this.keys = null; }   // the page works without the keys section
       try { this.donations = await api('/me/donations'); } catch { this.donations = null; }   // and without donations
+      try { this.quals = await api('/me/qualifications'); } catch { this.quals = null; }      // and without qualifications
+    },
+
+    // ---- Qualifications
+    quals: null, editingQuals: false, qualPick: [], qualError: '',
+    heldNames() { return this.quals.options.filter(q => this.quals.held.includes(q.qualificationId)).map(q => q.name); },
+    startQuals() { this.qualPick = [...this.quals.held]; this.qualError = ''; this.editingQuals = true; },
+    async saveQuals() {
+      this.busy = true; this.qualError = '';
+      try {
+        this.quals = await api('/me/qualifications', { method: 'PUT', body: { qualificationIds: this.qualPick } });
+        this.editingQuals = false;
+        toast('Qualifications saved');
+      } catch (e) { this.qualError = describeError(e); }
+      finally { this.busy = false; }
     },
 
     // ---- Donations

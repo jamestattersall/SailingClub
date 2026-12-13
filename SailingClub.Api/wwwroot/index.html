@@ -617,6 +617,49 @@
   </section>
 </template>
 
+<template id="qualifications-tpl">
+  <header class="bar">
+    <h1>Qualifications</h1>
+    <button class="primary" @click="startNew()">Add qualification</button>
+  </header>
+  <p class="hint">Members tick the qualifications they hold on their Account page. A duty can need one: then only members who hold it
+    can be put on that duty. A qualification that members hold or duties need can't be deleted: untick "Available to choose" to retire it.</p>
+  <p class="err" v-if="error && !editing">{{ error }}</p>
+  <table>
+    <thead><tr><th>Qualification</th><th class="num">Members</th><th class="num">Duties</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      <!-- The form opens just below the qualification being edited (at the top for a new one), so it is in view. -->
+      <template v-for="r in rows()" :key="r.key">
+        <tr v-if="r.item" :class="{ sel: editing && form.qualificationId === r.item.qualificationId }">
+          <td>{{ r.item.name }}</td>
+          <td class="num">{{ r.item.members }}</td>
+          <td class="num">{{ r.item.duties }}</td>
+          <td><span class="pennant" :class="r.item.isActive ? 'active' : 'lapsed'">{{ r.item.isActive ? 'Active' : 'Retired' }}</span></td>
+          <td class="num">
+            <button class="small" @click="edit(r.item)">Edit</button>
+            <button class="small" v-if="!r.item.members && !r.item.duties" @click="remove(r.item)">Delete</button>
+          </td>
+        </tr>
+        <tr v-else class="pick-row">
+          <td colspan="5">
+            <form class="grid card" @submit.prevent="save()">
+              <h2 class="wide">{{ form.qualificationId ? 'Edit ' + form.name : 'New qualification' }}</h2>
+              <label class="wide">Name <input v-model="form.name" required maxlength="60"></label>
+              <label class="check wide"><input type="checkbox" v-model="form.isActive"> Available to choose</label>
+              <p class="err wide" v-if="error">{{ error }}</p>
+              <div class="wide actions">
+                <button class="primary" :disabled="busy">Save qualification</button>
+                <button type="button" @click="editing = false">Cancel</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+      </template>
+      <tr v-if="!items.length && !editing"><td colspan="5" class="empty">No qualifications yet.</td></tr>
+    </tbody>
+  </table>
+</template>
+
 <template id="discounts-tpl">
   <header class="bar">
     <h1>Discounts</h1>
@@ -1007,7 +1050,12 @@
       <thead><tr><th>Duty</th><th>People needed</th><th>Who</th><th></th></tr></thead>
       <tbody>
         <tr v-for="d in selected.duties" :key="d.dutySlotId">
-          <td>{{ d.role }}<br><span class="hint" v-if="d.notes">{{ d.notes }}</span></td>
+          <td>{{ d.role }}<br><span class="hint" v-if="d.notes">{{ d.notes }}</span>
+            <select @change="setQualification(d, $event.target.value)" :aria-label="'Qualification needed for ' + d.role">
+              <option value="" :selected="!d.qualificationId">No qualification needed</option>
+              <option v-for="q in qualOptions(d.qualificationId)" :key="q.qualificationId" :value="q.qualificationId" :selected="q.qualificationId === d.qualificationId">Needs {{ q.name }}</option>
+            </select>
+          </td>
           <td>
             <input type="number" class="count" min="1" max="20" :value="d.requiredCount" @change="setCount(d, $event.target.value)" :aria-label="'People needed for ' + d.role">
             <span class="pennant resigned" v-if="dutyNeeded(d) > 0">{{ dutyNeeded(d) }} needed</span>
@@ -1016,6 +1064,7 @@
             <div v-for="a in d.assignments" :key="a.memberId" class="who-row">
               {{ a.name }}
               <span class="pennant" :class="a.status.toLowerCase()">{{ statusText(a.status) }}</span>
+              <span class="pennant resigned" v-if="!a.qualified" :title="d.qualificationName + ' is needed for this duty'">No {{ d.qualificationName }}</span>
               <select :value="a.status" @change="setStatus(d, a, $event.target.value)">
                 <option value="Assigned">Assigned</option><option value="Offered">Offered for cover</option>
                 <option value="Completed">Completed</option><option value="NoShow">No show</option>
@@ -1024,7 +1073,8 @@
             </div>
             <div v-if="assigning === d.dutySlotId">
               <div class="filters">
-                <input type="search" v-model="memberSearch" @keydown.enter.prevent="findMembers()" placeholder="Search for a member">
+                <input type="search" v-model="memberSearch" @keydown.enter.prevent="findMembers()"
+                       :placeholder="d.qualificationName ? 'Search members with ' + d.qualificationName : 'Search for a member'">
                 <button @click="findMembers()">Search</button>
                 <button @click="assigning = null">Cancel</button>
               </div>
@@ -1045,6 +1095,10 @@
       <input v-model="newDuty.role" required maxlength="40" placeholder="Add a duty, e.g. Race officer" aria-label="Duty">
       <label class="inline">People <input type="number" class="count" min="1" max="20" v-model.number="newDuty.requiredCount" required></label>
       <input v-model="newDuty.notes" maxlength="200" placeholder="Notes (optional)" aria-label="Notes">
+      <select v-model="newDuty.qualificationId" aria-label="Qualification needed">
+        <option value="">No qualification needed</option>
+        <option v-for="q in qualOptions(null)" :key="q.qualificationId" :value="q.qualificationId">Needs {{ q.name }}</option>
+      </select>
       <button class="primary">Add duty</button>
     </form>
   </section>
@@ -1082,6 +1136,10 @@
                   <input v-model="d.role" required maxlength="40" placeholder="Duty" aria-label="Duty">
                   <input type="number" class="count" min="1" max="20" v-model.number="d.requiredCount" required aria-label="People needed">
                   <input v-model="d.notes" maxlength="200" placeholder="Notes (optional)" aria-label="Notes">
+                  <select v-model="d.qualificationId" aria-label="Qualification needed">
+                    <option value="">No qualification needed</option>
+                    <option v-for="q in qualOptions(d.qualificationId)" :key="q.qualificationId" :value="q.qualificationId" :selected="q.qualificationId === d.qualificationId">Needs {{ q.name }}</option>
+                  </select>
                   <button type="button" class="small" @click="removeDuty(i)">Remove</button>
                 </div>
                 <button type="button" class="small" @click="addDuty()">Add a duty</button>
@@ -1149,6 +1207,26 @@
       <table class="slim">
         <tr v-for="m in p.memberships"><td>{{ m.season }}</td><td>{{ m.type }}</td><td><span class="pennant" :class="m.status.toLowerCase()">{{ m.status === 'AwaitingBoatSpace' ? 'Waiting for a boat space' : m.status }}</span></td></tr>
       </table>
+    </section>
+
+    <section class="card" v-if="quals">
+      <h2>Qualifications</h2>
+      <template v-if="!editingQuals">
+        <p v-if="heldNames().length">{{ heldNames().join(', ') }}</p>
+        <p class="hint" v-else>{{ store.actAs ? 'This member has' : 'You have' }} no qualifications recorded.</p>
+        <p class="hint">Some duties need a qualification, such as RYA Powerboat Level 2 for safety boat driving.</p>
+        <p class="actions" v-if="quals.options.length"><button @click="startQuals()">Change qualifications</button></p>
+      </template>
+      <form v-else @submit.prevent="saveQuals()">
+        <label class="check" v-for="q in quals.options" :key="q.qualificationId">
+          <input type="checkbox" :value="q.qualificationId" v-model="qualPick"> {{ q.name }}<span class="hint" v-if="!q.isActive"> (retired: once unticked it can't be ticked again)</span>
+        </label>
+        <p class="err" v-if="qualError">{{ qualError }}</p>
+        <p class="actions row-actions">
+          <button class="primary" :disabled="busy">Save qualifications</button>
+          <button type="button" @click="editingQuals = false">Cancel</button>
+        </p>
+      </form>
     </section>
 
     <section class="card" v-if="keys">
@@ -1298,18 +1376,27 @@
     <p class="hint">Other members cannot make these duties. Taking one over makes it yours.</p>
     <table><tbody>
       <tr v-for="c in duties.needCover" :key="c.dutySlotId + '-' + c.fromMemberId">
-        <td>{{ fmtDay(c.date) }}</td><td>{{ c.eventTitle }}</td><td>{{ c.role }}</td><td>{{ c.fromName }}</td>
-        <td class="num"><button class="small" @click="take(c)">Take over</button></td>
+        <td>{{ fmtDay(c.date) }}</td><td>{{ c.eventTitle }}</td>
+        <td>{{ c.role }}<br><span class="hint" v-if="c.qualification">Needs {{ c.qualification }}</span></td><td>{{ c.fromName }}</td>
+        <td class="num">
+          <button class="small" v-if="c.qualified" @click="take(c)">Take over</button>
+          <span class="hint" v-else>Needs {{ c.qualification }}</span>
+        </td>
       </tr>
     </tbody></table>
   </div>
 
   <div class="section">
     <h2>Duties that need people</h2>
+    <p class="hint" v-if="duties.open.some(d => !d.qualified)">Some duties need a qualification. If you hold one, tick it under Qualifications on <a :href="store.actAs ? '#/as/' + store.actAs + '/me' : '#/me'">Account</a>.</p>
     <table><tbody>
       <tr v-for="d in duties.open" :key="d.dutySlotId">
-        <td>{{ fmtDay(d.date) }}</td><td>{{ d.eventTitle }}</td><td>{{ d.role }}</td><td>{{ d.filled }}/{{ d.required }}</td>
-        <td class="num"><button class="small" @click="signUp(d)">Sign up</button></td>
+        <td>{{ fmtDay(d.date) }}</td><td>{{ d.eventTitle }}</td>
+        <td>{{ d.role }}<br><span class="hint" v-if="d.qualification">Needs {{ d.qualification }}</span></td><td>{{ d.filled }}/{{ d.required }}</td>
+        <td class="num">
+          <button class="small" v-if="d.qualified" @click="signUp(d)">Sign up</button>
+          <span class="hint" v-else>Needs {{ d.qualification }}</span>
+        </td>
       </tr>
       <tr v-if="!duties.open.length"><td class="empty">Every duty is covered.</td></tr>
     </tbody></table>

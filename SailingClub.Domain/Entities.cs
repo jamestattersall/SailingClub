@@ -76,6 +76,28 @@ public class Member
     public bool IsToddbrook { get; set; }
     [Timestamp] public byte[] RowVersion { get; set; } = [];
     public List<Membership> Memberships { get; set; } = [];
+    /// <summary>The qualifications the member holds. Members keep the list themselves, on Account.</summary>
+    public List<MemberQualification> Qualifications { get; set; } = [];
+}
+
+/// <summary>
+/// A qualification a member can hold, such as RYA Powerboat Level 2 or First Aid. The Admin keeps the list. A duty may need
+/// one, and then only members who hold it can be put on that duty. A retired one (IsActive false) cannot be newly chosen.
+/// </summary>
+public class Qualification
+{
+    public int QualificationId { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>A qualification a member holds.</summary>
+public class MemberQualification
+{
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    public int QualificationId { get; set; }
+    public Qualification Qualification { get; set; } = null!;
 }
 
 public class MembershipType
@@ -278,6 +300,9 @@ public class EventTypeDuty
     public string Role { get; set; } = "";
     public int RequiredCount { get; set; } = 1;
     public string? Notes { get; set; }
+    /// <summary>The qualification needed to do this duty, if any. Copied onto events with the duty.</summary>
+    public int? QualificationId { get; set; }
+    public Qualification? Qualification { get; set; }
 }
 
 /// <summary>An event on the club calendar, on one day. Its Duties start as a copy of the event type's defaults and can then be changed freely.</summary>
@@ -303,6 +328,9 @@ public class DutySlot
     public string Role { get; set; } = "";
     public int RequiredCount { get; set; } = 1;
     public string? Notes { get; set; }
+    /// <summary>The qualification needed to be on this duty, if any. Only members who hold it can be put on it.</summary>
+    public int? QualificationId { get; set; }
+    public Qualification? Qualification { get; set; }
     public List<DutyAssignment> Assignments { get; set; } = [];
 }
 

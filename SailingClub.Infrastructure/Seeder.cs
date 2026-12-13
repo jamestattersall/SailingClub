@@ -116,6 +116,19 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
+        if (!await db.Qualifications.AnyAsync())
+        {
+            // The list the club started with. The Admin changes it on the Qualifications screen.
+            db.Qualifications.AddRange(
+                new Qualification { Name = "RYA Powerboat Level 2" },
+                new Qualification { Name = "First Aid" },
+                new Qualification { Name = "Can run races as OOD" },
+                new Qualification { Name = "Sailing Instructor" },
+                new Qualification { Name = "Paddle Sports Instructor" },
+                new Qualification { Name = "SUP Instructor" });
+            await db.SaveChangesAsync();
+        }
+
         if (demoData && !await db.StorageSpaces.AnyAsync())
         {
             for (var n = 1; n <= 12; n++) db.StorageSpaces.Add(new StorageSpace { Code = $"D{n}", Area = "Dinghy park" });
@@ -189,7 +202,8 @@ public static class Seeder
 
             db.SiteMenuItems.AddRange(
                 Group("Membership", 1,
-                    Page("Membership types", "#/membership-types", 1), Page("Members", "#/members", 2), Page("Families", "#/households", 3)),
+                    Page("Membership types", "#/membership-types", 1), Page("Members", "#/members", 2), Page("Families", "#/households", 3),
+                    Page("Qualifications", "#/qualifications", 4)),
                 Group("Site layout", 2,
                     Page("Articles", "#/website/articles", 1), Page("Website menus", "#/website", 2),
                     Page("Home page pictures", "#/website/pictures", 3), Page("Membership information", "#/website/join", 4)),

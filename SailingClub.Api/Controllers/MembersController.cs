@@ -11,12 +11,14 @@ namespace SailingClub.Api.Controllers;
 public class MembersController(ClubDbContext db, UserManager<IdentityUser> users) : ControllerBase
 {
     [HttpGet]
-    public async Task<PagedResult<MemberListItem>> List(string? search, MemberStatus? status, bool? noHousehold, int page = 1, int pageSize = 25)
+    public async Task<PagedResult<MemberListItem>> List(string? search, MemberStatus? status, bool? noHousehold, int? qualificationId,
+        int page = 1, int pageSize = 25)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
         var q = db.Members.AsNoTracking().AsQueryable();
         if (status is not null) q = q.Where(m => m.Status == status);
         if (noHousehold == true) q = q.Where(m => m.HouseholdId == null);
+        if (qualificationId is not null) q = q.Where(m => m.Qualifications.Any(x => x.QualificationId == qualificationId)); // e.g. for a duty that needs it
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();

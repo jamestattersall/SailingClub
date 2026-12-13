@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210145359_AddStorageRacks";
+    public override string LastMigrationId => "20261213112643_AddQualifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -699,6 +699,9 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
 
+                b.Property<int?>("QualificationId")
+                    .HasColumnType("int");
+
                 b.Property<int>("RequiredCount")
                     .HasColumnType("int");
 
@@ -708,6 +711,8 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(40)");
 
                 b.HasKey("DutySlotId");
+
+                b.HasIndex("QualificationId");
 
                 b.HasIndex("ClubEventId", "Role")
                     .IsUnique();
@@ -758,6 +763,9 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
 
+                b.Property<int?>("QualificationId")
+                    .HasColumnType("int");
+
                 b.Property<int>("RequiredCount")
                     .HasColumnType("int");
 
@@ -767,6 +775,8 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(40)");
 
                 b.HasKey("EventTypeDutyId");
+
+                b.HasIndex("QualificationId");
 
                 b.HasIndex("EventTypeId", "Role")
                     .IsUnique();
@@ -1111,6 +1121,21 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Members");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.MemberQualification", b =>
+            {
+                b.Property<int>("MemberId")
+                    .HasColumnType("int");
+
+                b.Property<int>("QualificationId")
+                    .HasColumnType("int");
+
+                b.HasKey("MemberId", "QualificationId");
+
+                b.HasIndex("QualificationId");
+
+                b.ToTable("MemberQualifications");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.Membership", b =>
             {
                 var membershipId = b.Property<int>("MembershipId")
@@ -1296,6 +1321,30 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("EventId");
 
                 b.ToTable("ProcessedWebhookEvents");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.Qualification", b =>
+            {
+                var qualificationId = b.Property<int>("QualificationId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(qualificationId);
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("nvarchar(60)");
+
+                b.HasKey("QualificationId");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Qualifications");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Season", b =>
@@ -1680,7 +1729,14 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("SailingClub.Domain.Qualification", "Qualification")
+                    .WithMany()
+                    .HasForeignKey("QualificationId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.Navigation("ClubEvent");
+
+                b.Navigation("Qualification");
             });
 
         modelBuilder.Entity("SailingClub.Domain.EventTypeDuty", b =>
@@ -1691,7 +1747,14 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("SailingClub.Domain.Qualification", "Qualification")
+                    .WithMany()
+                    .HasForeignKey("QualificationId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.Navigation("EventType");
+
+                b.Navigation("Qualification");
             });
 
         modelBuilder.Entity("SailingClub.Domain.GoCardlessPayment", b =>
@@ -1765,6 +1828,25 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Address");
 
                 b.Navigation("Household");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.MemberQualification", b =>
+            {
+                b.HasOne("SailingClub.Domain.Member", "Member")
+                    .WithMany("Qualifications")
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SailingClub.Domain.Qualification", "Qualification")
+                    .WithMany()
+                    .HasForeignKey("QualificationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Member");
+
+                b.Navigation("Qualification");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Membership", b =>
@@ -1926,6 +2008,8 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
             {
                 b.Navigation("Memberships");
+
+                b.Navigation("Qualifications");
             });
 
         modelBuilder.Entity("SailingClub.Domain.SiteDocument", b =>
