@@ -16,15 +16,19 @@ public class EventsController(ClubDbContext db) : ControllerBase
 
     private async Task<List<ClubEventDto>> LoadAsync(IQueryable<ClubEvent> query)
     {
-        var events = await query.AsNoTracking().Include(e => e.EventType).Include(e => e.Duties)
+        var events = await query.AsNoTracking().Include(e => e.EventType).Include(e => e.Duties).ThenInclude(d => d.Qualification)
             .OrderBy(e => e.Date).ThenBy(e => e.StartTime).ThenBy(e => e.Title).ToListAsync();
         var slotIds = events.SelectMany(e => e.Duties).Select(d => d.DutySlotId).ToList();
         var people = await db.DutyAssignments.AsNoTracking().Where(a => slotIds.Contains(a.DutySlotId))
             .Select(a => new { a.DutySlotId, a.MemberId, Name = a.Member.FirstName + " " + a.Member.LastName, a.Status }).ToListAsync();
+        var memberIds = people.Select(p => p.MemberId).Distinct().ToList();
+        var held = (await db.MemberQualifications.AsNoTracking().Where(x => memberIds.Contains(x.MemberId))
+            .Select(x => new { x.MemberId, x.QualificationId }).ToListAsync()).Select(x => (x.MemberId, x.QualificationId)).ToHashSet();
         return events.Select(e => new ClubEventDto(e.ClubEventId, e.Title, e.Date, e.StartTime, e.Notes, e.EventTypeId, e.EventType.Name,
-            e.Duties.OrderBy(d => d.Role).Select(d => new EventDutyDto(d.DutySlotId, d.Role, d.RequiredCount, d.Notes,
+            e.Duties.OrderBy(d => d.Role).Select(d => new EventDutyDto(d.DutySlotId, d.Role, d.RequiredCount, d.Notes, d.QualificationId, d.Qualification?.Name,
                 people.Where(p => p.DutySlotId == d.DutySlotId).OrderBy(p => p.Name)
-                    .Select(p => new DutyAssignmentDto(p.MemberId, p.Name, p.Status)).ToList())).ToList())).ToList();
+                    .Select(p => new DutyAssignmentDto(p.MemberId, p.Name, p.Status,
+                        d.QualificationId is not { } q || held.Contains((p.MemberId, q)))).ToList())).ToList())).ToList();
     }
 
     [HttpGet]
@@ -60,7 +64,7 @@ public class EventsController(ClubDbContext db) : ControllerBase
                 Title = input.Title.Trim(), Date = d, StartTime = Clean(input.StartTime), Notes = Clean(input.Notes), EventTypeId = type.EventTypeId,
                 // A copy: changing these later never changes the event type, and vice versa.
                 Duties = type.DefaultDuties.OrderBy(x => x.Role)
-                    .Select(x => new DutySlot { Role = x.Role, RequiredCount = x.RequiredCount, Notes = x.Notes }).ToList()
+                    .Select(x => new DutySlot { Role = x.Role, RequiredCount = x.RequiredCount, Notes = x.Notes, QualificationId = x.QualificationId }).ToList()
             };
             db.ClubEvents.Add(ev);
             created.Add(ev);
@@ -99,7 +103,8 @@ public class EventsController(ClubDbContext db) : ControllerBase
         var role = input.Role.Trim();
         if (await db.DutySlots.AnyAsync(d => d.ClubEventId == id && d.Role == role))
             return Problem($"This event already has a {role} duty.", statusCode: 409);
-        db.DutySlots.Add(new DutySlot { ClubEventId = id, Role = role, RequiredCount = input.RequiredCount, Notes = Clean(input.Notes) });
+        if (await QualificationRules.CheckChoiceAsync(db, input.QualificationId) is { } bad) return Problem(bad, statusCode: 400);
+        db.DutySlots.Add(new DutySlot { ClubEventId = id, Role = role, RequiredCount = input.RequiredCount, Notes = Clean(input.Notes), QualificationId = input.QualificationId });
         await db.SaveChangesAsync();
         return NoContent();
     }

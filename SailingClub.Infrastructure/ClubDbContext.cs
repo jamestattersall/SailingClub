@@ -20,6 +20,8 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<DutySlot> DutySlots => Set<DutySlot>();
     public DbSet<DutyAssignment> DutyAssignments => Set<DutyAssignment>();
     public DbSet<DiscountCategory> DiscountCategories => Set<DiscountCategory>();
+    public DbSet<Qualification> Qualifications => Set<Qualification>();
+    public DbSet<MemberQualification> MemberQualifications => Set<MemberQualification>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<MembershipType> MembershipTypes => Set<MembershipType>();
     public DbSet<Season> Seasons => Set<Season>();
@@ -131,6 +133,7 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.Property(x => x.Notes).HasMaxLength(200);
             e.HasIndex(x => new { x.EventTypeId, x.Role }).IsUnique();
             e.HasOne(x => x.EventType).WithMany(t => t.DefaultDuties).HasForeignKey(x => x.EventTypeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Qualification).WithMany().HasForeignKey(x => x.QualificationId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<ClubEvent>(e =>
         {
@@ -147,12 +150,26 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.Property(x => x.Notes).HasMaxLength(200);
             e.HasIndex(x => new { x.ClubEventId, x.Role }).IsUnique(); // a role appears once per event
             e.HasOne(x => x.ClubEvent).WithMany(v => v.Duties).HasForeignKey(x => x.ClubEventId).OnDelete(DeleteBehavior.Cascade);
+            // A qualification a duty needs cannot be deleted (retire it instead).
+            e.HasOne(x => x.Qualification).WithMany().HasForeignKey(x => x.QualificationId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<DutyAssignment>(e =>
         {
             e.HasKey(x => new { x.DutySlotId, x.MemberId });
             e.HasOne(x => x.Slot).WithMany(s => s.Assignments).HasForeignKey(x => x.DutySlotId);
             e.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId);
+        });
+        b.Entity<Qualification>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+        b.Entity<MemberQualification>(e =>
+        {
+            e.HasKey(x => new { x.MemberId, x.QualificationId });
+            e.HasOne(x => x.Member).WithMany(m => m.Qualifications).HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
+            // A qualification someone holds cannot be deleted (retire it instead).
+            e.HasOne(x => x.Qualification).WithMany().HasForeignKey(x => x.QualificationId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<Invoice>().HasIndex(x => new { x.MemberId, x.Status });
         b.Entity<InvoiceLine>().Property(x => x.Description).HasMaxLength(200);

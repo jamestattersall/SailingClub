@@ -7,16 +7,16 @@ const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const monthStart = d => new Date(d.getFullYear(), d.getMonth(), 1);
-const blankDuty = () => ({ role: '', requiredCount: 1, notes: '' });
+const blankDuty = () => ({ role: '', requiredCount: 1, notes: '', qualificationId: '' });
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 export const EventsView = defineView('#events-tpl', () => ({
-    month: isoOf(monthStart(new Date())), events: [], types: [], error: '', busy: false,
+    month: isoOf(monthStart(new Date())), events: [], types: [], quals: [], error: '', busy: false,
     selectedId: null, selected: null,
     showNew: false, form: { eventTypeId: '', title: '', date: isoOf(new Date()), startTime: '', notes: '', repeatUntil: '' }, titleEdited: false,
     editing: false, edit: { title: '', date: '', startTime: '', notes: '' },
     newDuty: blankDuty(),
-    assigning: null, memberSearch: '', memberResults: [],
+    assigning: null, assigningQual: null, memberSearch: '', memberResults: [],
     weekdayNames: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
 
     monthLabel() { return parse(this.month).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); },
@@ -40,6 +40,7 @@ export const EventsView = defineView('#events-tpl', () => ({
 
     async load() {
       try { this.types = (await api('/event-types')).filter(t => t.isActive); } catch (e) { this.error = describeError(e); }
+      try { this.quals = await api('/qualifications'); } catch { this.quals = []; }
       await this.loadEvents();
     },
     async loadEvents() {
@@ -104,12 +105,18 @@ export const EventsView = defineView('#events-tpl', () => ({
     addDuty() {
       const id = this.selectedId, d = this.newDuty;
       return this.act(async () => {
-        await api(`/events/${id}/duties`, { method: 'POST', body: { role: d.role, requiredCount: d.requiredCount, notes: text(d.notes) } });
+        await api(`/events/${id}/duties`, { method: 'POST', body: { role: d.role, requiredCount: d.requiredCount, notes: text(d.notes), qualificationId: d.qualificationId || null } });
         this.newDuty = blankDuty();
       }, 'Duty added to this event');
     },
     setCount(d, value) {
-      return this.act(() => api(`/duties/${d.dutySlotId}`, { method: 'PUT', body: { role: d.role, requiredCount: Number(value), notes: d.notes } }), 'Saved');
+      return this.saveDuty(d, { requiredCount: Number(value) });
+    },
+    setQualification(d, value) { return this.saveDuty(d, { qualificationId: value ? Number(value) : null }); },
+    async saveDuty(d, change) {
+      const body = { role: d.role, requiredCount: d.requiredCount, notes: d.notes, qualificationId: d.qualificationId, ...change };
+      await this.act(() => api(`/duties/${d.dutySlotId}`, { method: 'PUT', body }), 'Saved');
+      if (this.error) await this.refresh();   // put the box back to what is saved
     },
     removeDuty(d) {
       if (!confirm(`Remove ${d.role} from this event? Anyone on it is taken off.`)) return;
@@ -118,11 +125,14 @@ export const EventsView = defineView('#events-tpl', () => ({
     setStatus(d, a, status) { return this.act(() => api(`/duties/${d.dutySlotId}/assignments/${a.memberId}/status`, { method: 'PUT', body: { status } })); },
     unassign(d, a) { return this.act(() => api(`/duties/${d.dutySlotId}/assignments/${a.memberId}`, { method: 'DELETE' }), 'Removed from duty'); },
 
-    startAssign(d) { this.assigning = d.dutySlotId; this.memberSearch = ''; this.memberResults = []; },
+    // The qualifications a duty can need: the active ones, plus a retired one it already needs.
+    qualOptions(current) { return this.quals.filter(q => q.isActive || q.qualificationId === current); },
+    startAssign(d) { this.assigning = d.dutySlotId; this.assigningQual = d.qualificationId; this.memberSearch = ''; this.memberResults = []; },
     async findMembers() {
       try {
         const q = new URLSearchParams({ status: 'Active', pageSize: 6 });
         if (this.memberSearch) q.set('search', this.memberSearch);
+        if (this.assigningQual) q.set('qualificationId', this.assigningQual);   // only members who hold what the duty needs
         this.memberResults = (await api(`/members?${q}`)).items;
       } catch (e) { this.error = describeError(e); }
     },

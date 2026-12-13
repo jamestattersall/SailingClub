@@ -18,7 +18,7 @@ Sign in with your email address and password on the **Sign in** page (the **Sign
 If you have forgotten your password, choose **Forgot your password?** on the sign-in page and enter your email address. We email you a link and a six-digit code. Open the link (it works once, for 3 days), or type the code on the same page within 15 minutes, then choose a new password. Your old password keeps working until you save a new one.
 
 ## Who can do what
-- **Admin** can do everything, including the website and members' logins.
+- **Admin** can do everything, including the website, members' logins and the list of qualifications.
 - **Secretary** looks after members, families, the boat park requests and the events calendar.
 - **Treasurer** looks after invoices, payments, renewals, discounts, keys, donations, and the membership and boat fees.
 
@@ -115,6 +115,18 @@ On the family's page, press **Make lead member** beside the person who should ge
 
 ## Deleting a family
 Remove everyone from the family first, then press **Delete family** at the bottom of its page. The people stay as members.
+
+# Qualifications
+Who: Admin
+
+## The list of qualifications
+Open [Qualifications](#/qualifications) and press **Add qualification** to add one, such as *RYA Powerboat Level 2* or *First Aid*. **Edit** renames one everywhere it shows. A qualification that no member holds and no duty needs can be deleted; otherwise untick **Available to choose** to retire it: nobody can newly choose it, but members who hold it keep it.
+
+## Members' qualifications
+Members tick the qualifications they hold on their **Account** page, under **Qualifications**, with **Change qualifications**. To do it for a member, open their page from [Members](#/members) and use the same section.
+
+## Duties that need a qualification
+On [Event types](#/event-types), each default duty can be set to need a qualification; events scheduled from then on copy it. On an event on the [Events calendar](#/duties), each duty has the same choice. Only members who hold the qualification can be assigned, sign up or take the duty over.
 
 # Invoices and payments
 Who: Admin, Treasurer
@@ -297,13 +309,14 @@ The event gets a copy of its type's duties.
 Click an event on the calendar. Under **Duties for this event** you can:
 
 - **Add duty**, or **Remove duty**, or change how many people a duty needs.
+- Choose a qualification the duty needs, such as **Needs RYA Powerboat Level 2**. Only members who hold it can then be put on the duty, and **Assign** only finds them. Anyone already on the duty who does not hold it stays on, marked **No** and the qualification, so you can decide whether to move them.
 - Search for a member and **Assign** them.
 - Mark people **Completed** or **No show** afterwards.
 
 These changes apply to this event only. **Edit event** and **Delete event** are at the top. Deleting an event deletes its duties too.
 
 ## How members sign up for duties
-Members see duties under **My duties**. They can sign up for a duty with places left, drop out up to 2 days before, or offer their duty for cover, which another member can take over. On the club website's home page, coming events show members which duties still need people.
+Members see duties under **My duties**. They can sign up for a duty with places left, drop out up to 2 days before, or offer their duty for cover, which another member can take over. A duty that needs a qualification shows it, and only members who hold it can sign up or take it over. On the club website's home page, coming events show members which duties still need people.
 
 # The club website
 Who: Admin
