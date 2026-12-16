@@ -22,6 +22,8 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<DiscountCategory> DiscountCategories => Set<DiscountCategory>();
     public DbSet<Qualification> Qualifications => Set<Qualification>();
     public DbSet<MemberQualification> MemberQualifications => Set<MemberQualification>();
+    public DbSet<ClubGroup> ClubGroups => Set<ClubGroup>();
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<MembershipType> MembershipTypes => Set<MembershipType>();
     public DbSet<Season> Seasons => Set<Season>();
@@ -170,6 +172,20 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.HasOne(x => x.Member).WithMany(m => m.Qualifications).HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
             // A qualification someone holds cannot be deleted (retire it instead).
             e.HasOne(x => x.Qualification).WithMany().HasForeignKey(x => x.QualificationId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<ClubGroup>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+        b.Entity<GroupMember>(e =>
+        {
+            e.HasKey(x => new { x.ClubGroupId, x.MemberId });
+            e.Property(x => x.Position).HasMaxLength(40);
+            // Deleting a group or a member takes their group places with them.
+            e.HasOne(x => x.Group).WithMany(g => g.Members).HasForeignKey(x => x.ClubGroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Member).WithMany(m => m.Groups).HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Invoice>().HasIndex(x => new { x.MemberId, x.Status });
         b.Entity<InvoiceLine>().Property(x => x.Description).HasMaxLength(200);

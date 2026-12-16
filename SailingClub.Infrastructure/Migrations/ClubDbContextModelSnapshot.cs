@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216181125_AddStatePensionAge";
+    public override string LastMigrationId => "20261216223752_AddGroups";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -566,6 +566,31 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ClubEvents");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.ClubGroup", b =>
+            {
+                var clubGroupId = b.Property<int>("ClubGroupId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(clubGroupId);
+
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("nvarchar(60)");
+
+                b.HasKey("ClubGroupId");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("ClubGroups");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.ClubSettings", b =>
             {
                 var clubSettingsId = b.Property<int>("ClubSettingsId")
@@ -829,6 +854,25 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("InvoiceId", "Status");
 
                 b.ToTable("GoCardlessPayments");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.GroupMember", b =>
+            {
+                b.Property<int>("ClubGroupId")
+                    .HasColumnType("int");
+
+                b.Property<int>("MemberId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Position")
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.HasKey("ClubGroupId", "MemberId");
+
+                b.HasIndex("MemberId");
+
+                b.ToTable("GroupMembers");
             });
 
         modelBuilder.Entity("SailingClub.Domain.Household", b =>
@@ -1771,6 +1815,25 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Invoice");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.GroupMember", b =>
+            {
+                b.HasOne("SailingClub.Domain.ClubGroup", "Group")
+                    .WithMany("Members")
+                    .HasForeignKey("ClubGroupId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SailingClub.Domain.Member", "Member")
+                    .WithMany("Groups")
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Group");
+
+                b.Navigation("Member");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.Invoice", b =>
             {
                 b.HasOne("SailingClub.Domain.Member", "Member")
@@ -1981,6 +2044,11 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Duties");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.ClubGroup", b =>
+            {
+                b.Navigation("Members");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.DutySlot", b =>
             {
                 b.Navigation("Assignments");
@@ -2010,6 +2078,8 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("SailingClub.Domain.Member", b =>
             {
+                b.Navigation("Groups");
+
                 b.Navigation("Memberships");
 
                 b.Navigation("Qualifications");

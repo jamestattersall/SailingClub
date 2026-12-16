@@ -28,7 +28,7 @@ portal, public home page and online sign-up with email verification. See `README
 - The owner creates and applies migrations. Write the model and DbContext changes, then tell them the migration name to use and any data
   that must be cleared first. Do not run `database update` or `database drop` unless asked.
 - Front-end JS has no build, so check syntax with `node --check` on a copy named `.mjs`.
-- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddQualifications`); check there before adding one.
+- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddStatePensionAge`); check there before adding one.
 - EF Core 11 throws on synchronous I/O: keep all EF calls async.
 
 ## Domain rules to keep
@@ -65,6 +65,8 @@ portal, public home page and online sign-up with email verification. See `README
   theirs on Account (`/api/me/qualifications`). `EventTypeDuty` and `DutySlot` have an optional `QualificationId`, copied when scheduling.
   Only holders can be put on such a duty: checked (`QualificationRules.MissingAsync`) on staff assign, member sign-up and take-over. Changing
   a duty's requirement always saves; people already on it who lack it stay on, flagged (`DutyAssignmentDto.Qualified`). Retired qualifications can be kept but not newly chosen; held or needed ones are not deleted.
+- Groups (`ClubGroup`, `GroupMember` with an optional `Position`, `GroupsController`, `#/groups`, Admin and Secretary): who is in club
+  groups such as the Sailing Committee. Members see theirs read-only on Account (`/api/me/groups`). Deleting a group or a member cascades.
 - Discounts are manual categories (fixed or percent), applied to the invoice total, or in the renewals preview. A discount is one negative
   invoice line per invoice, never more than what is still owed. A renewal invoice that is fully discounted is created Paid.
   Discounts never reduce key deposits (`ClubKeys.DepositsOnAsync`) or donations (`Donations.OnInvoiceAsync`).

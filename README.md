@@ -237,6 +237,9 @@ Admin/Secretary run the club calendar at **Events calendar** (`#/duties`): a mon
 - **Qualifications** (`#/qualifications`, Admin): the list members can hold (RYA Powerboat Level 2, First Aid, Can run races as OOD,
   Sailing / Paddle Sports / SUP Instructor are seeded). Members tick theirs on Account. A duty (on an event type or an event) may need one;
   then only members who hold it can be assigned, sign up or take it over. One that is held or needed can be retired but not deleted.
+- **Groups** (`#/groups`, Admin and Secretary): club groups such as the Sailing Committee. Add members with an optional position
+  (Chair, Secretary…), remove them, and copy the group's email addresses. Members see their groups on Account. Deleting a group or a
+  member removes their places in groups.
 Members see their events' duties under My duties, and can sign up to open duties, drop out (at least 2 days ahead), or offer a duty for cover
 which another member can take over. Capacity checks on sign-up are best effort, so two people signing up at the same moment could over-fill a duty.
 In Development a set of demo race days is seeded.

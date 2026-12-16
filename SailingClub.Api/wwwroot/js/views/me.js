@@ -21,7 +21,10 @@ export const MeView = defineView('#me-tpl', () => ({
       try { this.keys = await api('/me/keys'); } catch { this.keys = null; }   // the page works without the keys section
       try { this.donations = await api('/me/donations'); } catch { this.donations = null; }   // and without donations
       try { this.quals = await api('/me/qualifications'); } catch { this.quals = null; }      // and without qualifications
+      try { this.groups = await api('/me/groups'); } catch { this.groups = null; }            // and without groups
     },
+
+    groups: null,   // the club groups the member is in (read only: staff keep them)
 
     // ---- Qualifications
     quals: null, editingQuals: false, qualPick: [], qualError: '',

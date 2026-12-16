@@ -92,6 +92,26 @@ public record QualificationOption(int QualificationId, string Name, bool IsActiv
 public record MyQualifications(List<int> Held, List<QualificationOption> Options);
 public class MyQualificationsInput { [MaxLength(50)] public List<int> QualificationIds { get; set; } = []; }
 
+// ---- Groups
+/// <summary>A group on the Groups screen. Members: how many are in it.</summary>
+public record ClubGroupDto(int ClubGroupId, string Name, string? Description, int Members);
+public class ClubGroupInput
+{
+    [Required, StringLength(60)] public string Name { get; set; } = "";
+    [StringLength(500)] public string? Description { get; set; }
+}
+/// <summary>Someone in a group. Status: their member status, so lapsed members stand out.</summary>
+public record GroupMemberDto(int MemberId, string FirstName, string LastName, string? Email, MemberStatus Status, string? Position);
+public record ClubGroupDetail(int ClubGroupId, string Name, string? Description, List<GroupMemberDto> Members);
+public class GroupMemberInput
+{
+    public int MemberId { get; set; }
+    [StringLength(40)] public string? Position { get; set; }
+}
+public class GroupPositionInput { [StringLength(40)] public string? Position { get; set; } }
+/// <summary>A group the member is in, for Account.</summary>
+public record MyGroup(string Name, string? Description, string? Position);
+
 // ---- Discounts
 public record DiscountDto(int DiscountCategoryId, string Name, DiscountKind Kind, decimal Amount, bool IsActive);
 

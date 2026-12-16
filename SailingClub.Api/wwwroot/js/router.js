@@ -18,6 +18,7 @@ import { InvoicesView } from './views/invoices.js';
 import { RenewalsView } from './views/renewals.js';
 import { DiscountsView } from './views/discounts.js';
 import { QualificationsView } from './views/qualifications.js';
+import { GroupsView } from './views/groups.js';
 import { KeysView } from './views/keys.js';
 import { DonationsView } from './views/donations.js';
 import { BoatTypesView } from './views/boatTypes.js';
@@ -86,6 +87,7 @@ const routes = [
   { path: '/members/:id(\\d+)', redirect: to => `/as/${to.params.id}/me` },
   { path: '/households', component: HouseholdsView, meta: { page: 'households', roles: staff } },
   { path: '/qualifications', component: QualificationsView, meta: { page: 'qualifications', roles: admin } },
+  { path: '/groups', component: GroupsView, meta: { page: 'groups', roles: staff } },
   { path: '/households/:id', component: HouseholdEditView, props: true, meta: { page: 'householdEdit', roles: staff, menu: '/households' } },
   { path: '/invoices', component: InvoicesView, meta: { page: 'invoices', roles: money } },
   { path: '/renewals', component: RenewalsView, meta: { page: 'renewals', roles: money } },
