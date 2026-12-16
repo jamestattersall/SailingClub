@@ -47,10 +47,12 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         if (season is null) return new(false, Joining.Closed, null, null, [], boatTypes, keyDeposit);
 
         var types = await db.MembershipTypes.AsNoTracking().Where(t => t.IsActive).OrderByDescending(t => t.AnnualFee).ToListAsync();
+        var spa = StatePensionAge.Describe(today);
         var options = types.Select(t =>
         {
             var (days, amount) = PricingRules.JoiningCharge(t.AnnualFee, today, season.EndsOn);
-            return new MembershipTypeOption(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.IsHousehold, amount, days, t.Description);
+            return new MembershipTypeOption(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.FromStatePensionAge,
+                t.FromStatePensionAge ? spa : null, t.IsHousehold, amount, days, t.Description);
         }).ToList();
         return new(true, null, season.Name, season.EndsOn, options, boatTypes, keyDeposit);
     }

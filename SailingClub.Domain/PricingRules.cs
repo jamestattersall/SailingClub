@@ -19,19 +19,19 @@ public static class PricingRules
     public static MembershipType? Resolve(Member member, MembershipType? previous,
         IReadOnlyList<MembershipType> activeTypes, DateOnly seasonStart, bool inHousehold)
     {
-        int? age = member.DateOfBirth is { } dob ? AgeOn(dob, seasonStart) : null;
+        var dob = member.DateOfBirth;
 
         bool Fits(MembershipType t) =>
             t.IsActive
             && (!t.IsHousehold || inHousehold)
-            && (age is null || ((t.MinAge is null || age >= t.MinAge) && (t.MaxAge is null || age <= t.MaxAge)));
+            && (dob is null || t.AgeFits(dob.Value, seasonStart));
 
         if (previous is not null && Fits(previous)) return previous;
 
         return activeTypes
             .Where(t => !t.IsHousehold && Fits(t))
-            .Where(t => age is not null || (t.MinAge is null && t.MaxAge is null)) // unknown age: never guess a banded type
-            .OrderByDescending(t => t.MinAge is not null || t.MaxAge is not null)
+            .Where(t => dob is not null || !t.HasAgeLimit) // unknown age: never guess a banded type
+            .OrderByDescending(t => t.HasAgeLimit)
             .ThenByDescending(t => t.AnnualFee)
             .FirstOrDefault();
     }

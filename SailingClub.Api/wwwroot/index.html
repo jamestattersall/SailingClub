@@ -1429,8 +1429,12 @@
               <h2 class="wide">{{ form.membershipTypeId ? 'Edit ' + form.name : 'New membership type' }}</h2>
               <label>Name <input v-model="form.name" required maxlength="40"></label>
               <label>Annual fee (£) <input type="number" step="0.01" min="0" max="100000" v-model.number="form.annualFee" required></label>
-              <label>Lowest age <input type="number" min="0" max="120" step="1" v-model="form.minAge" placeholder="No limit">
-                <span class="hint">Age on the day of joining, or on 1 February for renewals.</span></label>
+              <label>Lowest age <input type="number" min="0" max="120" step="1" v-model="form.minAge"
+                  :placeholder="form.fromStatePensionAge ? 'State Pension age' : 'No limit'" :disabled="form.fromStatePensionAge">
+                <span class="hint">Age on the day of joining, or on 1 February for renewals.</span>
+                <span class="check"><input type="checkbox" v-model="form.fromStatePensionAge"> From UK State Pension age, for retired people<span class="hint" v-if="form.statePensionAge">
+                  (currently {{ form.statePensionAge }})</span></span>
+                <span class="hint" v-if="form.fromStatePensionAge">Worked out from each person's date of birth, as the State Pension age rises.</span></label>
               <label>Highest age <input type="number" min="0" max="120" step="1" v-model="form.maxAge" placeholder="No limit"></label>
               <label class="wide">Explanation (optional)
                 <textarea v-model="form.description" rows="2" maxlength="300" :placeholder="madeUpWording(form)"></textarea>
@@ -1649,7 +1653,8 @@
         <p class="type-explanation wide" v-if="chosen() && chosen().description">{{ chosen().description }}</p>
         <p class="hint wide" v-if="chosen()">
           <span v-if="chosen().isHousehold">You will be the lead member of the family and pay for it. The club adds the rest of your family.</span>
-          <span v-if="chosen().minAge || chosen().maxAge"> A date of birth is needed ({{ chosen().minAge ? 'from ' + chosen().minAge : '' }} {{ chosen().maxAge ? 'up to ' + chosen().maxAge : '' }}).</span>
+          <span v-if="chosen().fromStatePensionAge"> A date of birth is needed: this is for people who have reached State Pension age (currently {{ chosen().statePensionAge }}){{ chosen().maxAge ? ', up to ' + chosen().maxAge : '' }}.</span>
+          <span v-else-if="chosen().minAge || chosen().maxAge"> A date of birth is needed ({{ chosen().minAge ? 'from ' + chosen().minAge : '' }} {{ chosen().maxAge ? 'up to ' + chosen().maxAge : '' }}).</span>
         </p>
         <p class="hint wide">Membership runs to {{ fmtDate(options.seasonEnds) }}. For the rest of this year you pay the annual cost ÷ 365 × the days remaining.</p>
         <label class="check wide"><input type="checkbox" v-model="form.orderKey"> Order a club key ({{ money(options.keyDeposit) }} deposit)

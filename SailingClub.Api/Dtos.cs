@@ -126,8 +126,12 @@ public class SeasonInput
 public record BoatTypeDto(int BoatTypeId, string Name, decimal AnnualStorageFee, bool IsActive);
 
 // ---- Membership types (Club office)
-/// <summary>A membership type as the Membership types screen shows it. Memberships: how many memberships (any season) use it.</summary>
-public record MembershipTypeDto(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge, bool IsHousehold,
+/// <summary>
+/// A membership type as the Membership types screen shows it. Memberships: how many memberships (any season) use it.
+/// FromStatePensionAge: the lower limit is UK State Pension age; StatePensionAge then says what it is today (e.g. "66 years and 4 months").
+/// </summary>
+public record MembershipTypeDto(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge,
+    bool FromStatePensionAge, string? StatePensionAge, bool IsHousehold,
     bool IsActive, int Memberships, string? Description);
 
 public class MembershipTypeInput
@@ -137,6 +141,8 @@ public class MembershipTypeInput
     [Range(0, 100000, ErrorMessage = "The annual fee must be between £0 and £100,000.")] public decimal AnnualFee { get; set; }
     [Range(0, 120, ErrorMessage = "Ages must be between 0 and 120.")] public byte? MinAge { get; set; }
     [Range(0, 120, ErrorMessage = "Ages must be between 0 and 120.")] public byte? MaxAge { get; set; }
+    /// <summary>The lower limit is UK State Pension age (for retired people); MinAge is then ignored.</summary>
+    public bool FromStatePensionAge { get; set; }
     public bool IsHousehold { get; set; }
     public bool IsActive { get; set; } = true;
     /// <summary>Optional words on who it is for. Left empty, the wording is made from the ages and family setting.</summary>
@@ -222,7 +228,7 @@ public class DeclineInput { [StringLength(300, ErrorMessage = "Keep the reason t
 
 // ---- Sign-up (public)
 /// <summary>A membership type offered on the join form. Description: the Club Office's own words on who it is for (optional).</summary>
-public record MembershipTypeOption(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge,
+public record MembershipTypeOption(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge, bool FromStatePensionAge, string? StatePensionAge,
     bool IsHousehold, decimal FeeToday, int DaysToGo, string? Description = null);
 public record SignupOptions(bool Open, string? Message, string? SeasonName, DateOnly? SeasonEnds,
     List<MembershipTypeOption> MembershipTypes, List<BoatTypeDto> BoatTypes, decimal KeyDeposit);

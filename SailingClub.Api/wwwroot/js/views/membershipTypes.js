@@ -3,8 +3,11 @@ import { api, describeError } from '../api.js';
 import { toast } from '../store.js';
 import { formRows } from '../formRows.js';
 
-const blank = () => ({ membershipTypeId: null, name: '', annualFee: 0, minAge: '', maxAge: '', isHousehold: false, isActive: true, memberships: 0, description: '' });
+const blank = () => ({ membershipTypeId: null, name: '', annualFee: 0, minAge: '', maxAge: '', fromStatePensionAge: false, statePensionAge: null, isHousehold: false, isActive: true, memberships: 0, description: '' });
 const age = v => (v === '' || v === null || v === undefined ? null : Number(v));
+// "State Pension age and over (currently 66 years and 4 months)". The current age comes from the server; a new type has none yet.
+const pensionWording = (t, max) =>
+  `State Pension age${max != null ? ` to ${max}` : ' and over'}${t.statePensionAge ? ` (currently ${t.statePensionAge})` : ''}`;
 
 // The Membership types screen (#/membership-types): names, annual fees, age limits, family and availability.
 export const MembershipTypesView = defineView('#membership-types-tpl', () => ({
@@ -17,6 +20,7 @@ export const MembershipTypesView = defineView('#membership-types-tpl', () => ({
       return this.madeUpWording(t);
     },
     madeUpWording(t) {
+      if (t.fromStatePensionAge) return [t.isHousehold ? 'A family living at one address' : '', pensionWording(t, age(t.maxAge))].filter(Boolean).join('. ');
       const min = age(t.minAge), max = age(t.maxAge);   // the form holds '' for "no limit"
       const ages = min != null && max != null ? `Ages ${min} to ${max}`
         : min != null ? `Ages ${min} and over`
@@ -33,7 +37,7 @@ export const MembershipTypesView = defineView('#membership-types-tpl', () => ({
       this.busy = true; this.error = '';
       try {
         const f = this.form;
-        const body = { name: f.name, annualFee: f.annualFee, minAge: age(f.minAge), maxAge: age(f.maxAge), isHousehold: f.isHousehold, isActive: f.isActive,
+        const body = { name: f.name, annualFee: f.annualFee, minAge: f.fromStatePensionAge ? null : age(f.minAge), maxAge: age(f.maxAge), fromStatePensionAge: f.fromStatePensionAge, isHousehold: f.isHousehold, isActive: f.isActive,
           description: f.description.trim() || null };
         if (f.membershipTypeId) await api(`/membership-types/${f.membershipTypeId}`, { method: 'PUT', body });
         else await api('/membership-types', { method: 'POST', body });

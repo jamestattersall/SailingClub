@@ -42,6 +42,9 @@ portal, public home page and online sign-up with email verification. See `README
   The sign-up season is the one covering tomorrow (`BoatCharges.SeasonOnAsync`).
 - Each boat has a boat type with an annual storage fee, charged once per boat per season (`BoatStorageCharge`). Insurance details are per boat.
   Storage allocation is only location.
+- Membership type age limits: always check with `MembershipType.AgeFits` / `HasAgeLimit`, never MinAge/MaxAge directly.
+  `FromStatePensionAge` (retired types) replaces MinAge with UK State Pension age from the date of birth (`StatePensionAge`, the
+  legal timetable; update it if Parliament changes it). Age is taken on the joining day, or on the season start for renewals.
 - Boat park: `Boat.Status` is Stored, Requested, Declined or Removed. Only Stored boats are charged (`BoatCharges.ChargeAsync` and the renewal
   run both check). Members and applicants *request* a space; Admin/Secretary allocate or decline on Boat park requests, through `BoatPark`
   (it charges, issues an applicant's invoice, and emails). Removing a Stored boat releases its spaces with no refund. Don't allocate a Requested

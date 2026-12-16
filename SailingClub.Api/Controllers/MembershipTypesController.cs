@@ -14,11 +14,15 @@ namespace SailingClub.Api.Controllers;
 public class MembershipTypesController(ClubDbContext db) : ControllerBase
 {
     [HttpGet]
-    public async Task<List<MembershipTypeDto>> List() =>
-        await db.MembershipTypes.AsNoTracking().OrderByDescending(t => t.IsActive).ThenBy(t => t.Name)
-            .Select(t => new MembershipTypeDto(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.IsHousehold, t.IsActive,
+    public async Task<List<MembershipTypeDto>> List()
+    {
+        var spa = StatePensionAge.Describe(DateOnly.FromDateTime(DateTime.Today));
+        return await db.MembershipTypes.AsNoTracking().OrderByDescending(t => t.IsActive).ThenBy(t => t.Name)
+            .Select(t => new MembershipTypeDto(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.FromStatePensionAge,
+                t.FromStatePensionAge ? spa : null, t.IsHousehold, t.IsActive,
                 db.Memberships.Count(m => m.MembershipTypeId == t.MembershipTypeId), t.Description))
             .ToListAsync();
+    }
 
     [HttpPost]
     public async Task<ActionResult<MembershipTypeDto>> Create(MembershipTypeInput input)
@@ -62,7 +66,7 @@ public class MembershipTypesController(ClubDbContext db) : ControllerBase
     private ObjectResult? Check(MembershipTypeInput input, string name)
     {
         if (name.Length == 0) return Problem("Give the membership type a name.", statusCode: 400);
-        if (input.MinAge is { } min && input.MaxAge is { } max && min > max)
+        if (!input.FromStatePensionAge && input.MinAge is { } min && input.MaxAge is { } max && min > max)
             return Problem("The lowest age must not be more than the highest age.", statusCode: 400);
         return null;
     }
@@ -71,7 +75,8 @@ public class MembershipTypesController(ClubDbContext db) : ControllerBase
     {
         t.Name = name;
         t.AnnualFee = Math.Round(input.AnnualFee, 2, MidpointRounding.AwayFromZero);
-        t.MinAge = input.MinAge;
+        t.FromStatePensionAge = input.FromStatePensionAge;
+        t.MinAge = input.FromStatePensionAge ? null : input.MinAge;   // State Pension age replaces a fixed lowest age
         t.MaxAge = input.MaxAge;
         t.IsHousehold = input.IsHousehold;
         t.IsActive = input.IsActive;
@@ -79,5 +84,6 @@ public class MembershipTypesController(ClubDbContext db) : ControllerBase
     }
 
     private static MembershipTypeDto ToDto(MembershipType t, int used) =>
-        new(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.IsHousehold, t.IsActive, used, t.Description);
+        new(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.FromStatePensionAge,
+            t.FromStatePensionAge ? StatePensionAge.Describe(DateOnly.FromDateTime(DateTime.Today)) : null, t.IsHousehold, t.IsActive, used, t.Description);
 }
