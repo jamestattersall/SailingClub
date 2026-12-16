@@ -11,7 +11,8 @@ export const JoinInfoView = defineView('#join-info-tpl', () => ({
     // and whether it covers a family.
     whoFor(t) {
       if (t.description) return t.description;
-      const ages = t.minAge && t.maxAge ? `Ages ${t.minAge} to ${t.maxAge}`
+      const ages = t.fromStatePensionAge ? `State Pension age${t.maxAge ? ` to ${t.maxAge}` : ' and over'} (currently ${t.statePensionAge})`
+        : t.minAge && t.maxAge ? `Ages ${t.minAge} to ${t.maxAge}`
         : t.minAge ? `Ages ${t.minAge} and over`
         : t.maxAge ? `Ages ${t.maxAge} and under` : '';
       const family = t.isHousehold ? 'A family living at one address' : '';

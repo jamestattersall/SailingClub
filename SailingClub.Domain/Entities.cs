@@ -107,8 +107,25 @@ public class MembershipType
     public decimal AnnualFee { get; set; }
     public byte? MinAge { get; set; }
     public byte? MaxAge { get; set; }
+    /// <summary>
+    /// For retired people: the lower age limit is reaching UK State Pension age (see <see cref="StatePensionAge"/>), which
+    /// depends on the date of birth. MinAge is then not used (and kept null).
+    /// </summary>
+    public bool FromStatePensionAge { get; set; }
     public bool IsHousehold { get; set; }
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Whether the type has any age limit, so needs a date of birth.</summary>
+    public bool HasAgeLimit => MinAge is not null || MaxAge is not null || FromStatePensionAge;
+
+    /// <summary>Whether someone born on <paramref name="dateOfBirth"/> fits the type's age limits on <paramref name="on"/>.</summary>
+    public bool AgeFits(DateOnly dateOfBirth, DateOnly on)
+    {
+        var age = PricingRules.AgeOn(dateOfBirth, on);
+        if (FromStatePensionAge ? !StatePensionAge.HasReached(dateOfBirth, on) : MinAge is not null && age < MinAge) return false;
+        return MaxAge is null || age <= MaxAge;
+    }
+
     /// <summary>
     /// Optional words on who the type is for, set on the Membership types screen. Shown on the membership information page
     /// (instead of the wording made from the ages and family setting) and as a tooltip on the join form's list of types.

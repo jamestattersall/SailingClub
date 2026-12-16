@@ -210,6 +210,8 @@ Who: Admin, Treasurer
 ## Membership types
 [Membership types](#/membership-types) sets each type's name, annual fee, lowest and highest age, and whether it covers a family living at one address. The optional explanation is shown to people joining.
 
+For retired types, tick **From UK State Pension age** instead of giving a lowest age. The app works out from each person's date of birth whether they have reached State Pension age (on the day they join, or on 1 February for renewals), so it keeps up as the age rises from 66 to 67 between 2026 and 2028. The screen and the join pages show what it is today, for example *66 years and 4 months*.
+
 A changed fee applies to invoices raised from then on, not to ones already sent. Types are never deleted, because memberships use them: untick **Available** to stop offering one on the join form and in the renewals. Whether a type covers a family cannot change once anyone has it: add a new type instead.
 
 ## Boat types and storage fees

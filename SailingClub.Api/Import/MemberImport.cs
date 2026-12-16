@@ -303,8 +303,7 @@ public static class MemberImport
             }
             if (type is not null && season is not null && dob is DateOnly d)
             {
-                var age = AgeOn(d, season.StartsOn);
-                if ((type.MinAge is byte min && age < min) || (type.MaxAge is byte max && age > max))
+                if (!type.AgeFits(d, season.StartsOn))
                     plan.Flag($"Age on {season.StartsOn:d MMM yyyy} outside the type's age limits", r.Row, id);
             }
             if (r["Membership Category"] == "Junior" && dob is DateOnly jd && AgeOn(jd, today) >= 18) plan.Flag("Category Junior but aged 18 or over", r.Row, id);

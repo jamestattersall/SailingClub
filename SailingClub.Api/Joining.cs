@@ -27,12 +27,13 @@ public static class Joining
 
         var type = await db.MembershipTypes.FirstOrDefaultAsync(t => t.MembershipTypeId == input.MembershipTypeId && t.IsActive);
         if (type is null) return ("Choose a membership type.", 400, null, null);
-        if (type.MinAge is not null || type.MaxAge is not null)
+        if (type.HasAgeLimit)
         {
             if (input.DateOfBirth is not { } dob) return ($"A date of birth is needed for {type.Name} membership.", 400, null, null);
-            var age = PricingRules.AgeOn(dob, today);
-            if ((type.MinAge is not null && age < type.MinAge) || (type.MaxAge is not null && age > type.MaxAge))
-                return ($"{type.Name} membership does not fit that date of birth. Choose another type.", 400, null, null);
+            if (!type.AgeFits(dob, today))
+                return (type.FromStatePensionAge && type.MaxAge is null
+                    ? $"{type.Name} membership is for people who have reached State Pension age. Choose another type."
+                    : $"{type.Name} membership does not fit that date of birth. Choose another type.", 400, null, null);
         }
         if (input.DateOfBirth is { } d && (d > today || d < today.AddYears(-120))) return ("Check the date of birth.", 400, null, null);
         return (null, 200, season, type);
