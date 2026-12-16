@@ -128,6 +128,19 @@ Members tick the qualifications they hold on their **Account** page, under **Qua
 ## Duties that need a qualification
 On [Event types](#/event-types), each default duty can be set to need a qualification; events scheduled from then on copy it. On an event on the [Events calendar](#/duties), each duty has the same choice. Only members who hold the qualification can be assigned, sign up or take the duty over.
 
+# Groups
+Who: Admin, Secretary
+
+## Making a group
+Open [Groups](#/groups) and press **Add group**, for example *Sailing Committee*, with an optional line about what it does. **Edit** renames it. **Delete** removes the group and takes everyone out of it; the members themselves are not changed.
+
+## Who is in a group
+Press **Members** on a group's row. To add someone, type part of their name, email or postcode under **Add a member**, optionally a position such as *Chair*, press **Find**, then **Add to group** beside the right person. Change a position in its box (it saves when you leave the box); clear it for no position. **Remove** takes someone out of the group. Members with a position are listed first. A lapsed or resigned member stays in a group until you remove them, and is marked.
+
+**Copy email addresses** copies everyone's email, ready to paste into the To line of an email to the group.
+
+Members see the groups they are in, with their position, on their **Account** page.
+
 # Invoices and payments
 Who: Admin, Treasurer
 

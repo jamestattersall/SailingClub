@@ -660,6 +660,82 @@
   </table>
 </template>
 
+<template id="groups-tpl">
+  <header class="bar">
+    <h1>Groups</h1>
+    <button class="primary" @click="startNew()">Add group</button>
+  </header>
+  <p class="hint">Groups such as the Sailing Committee. Choose Members to see who is in a group, add people and give them a position
+    such as Chair. Members see the groups they are in on their Account page.</p>
+  <p class="err" v-if="error && !editing">{{ error }}</p>
+  <table>
+    <thead><tr><th>Group</th><th>About</th><th class="num">Members</th><th></th></tr></thead>
+    <tbody>
+      <!-- The form opens just below the group being edited (at the top for a new one), so it is in view. -->
+      <template v-for="r in rows()" :key="r.key">
+        <tr v-if="r.item" :class="{ sel: (editing && form.clubGroupId === r.item.clubGroupId) || (open && open.clubGroupId === r.item.clubGroupId) }">
+          <td>{{ r.item.name }}</td>
+          <td>{{ r.item.description }}</td>
+          <td class="num">{{ r.item.members }}</td>
+          <td class="num">
+            <button class="small" @click="show(r.item.clubGroupId)">Members</button>
+            <button class="small" @click="edit(r.item)">Edit</button>
+            <button class="small" @click="remove(r.item)">Delete</button>
+          </td>
+        </tr>
+        <tr v-else class="pick-row">
+          <td colspan="4">
+            <form class="grid card" @submit.prevent="save()">
+              <h2 class="wide">{{ form.clubGroupId ? 'Edit ' + form.name : 'New group' }}</h2>
+              <label class="wide">Name <input v-model="form.name" required maxlength="60" placeholder="e.g. Sailing Committee"></label>
+              <label class="wide">About the group (optional) <textarea v-model="form.description" maxlength="500" rows="2"></textarea></label>
+              <p class="err wide" v-if="error">{{ error }}</p>
+              <div class="wide actions">
+                <button class="primary" :disabled="busy">Save group</button>
+                <button type="button" @click="editing = false">Cancel</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+      </template>
+      <tr v-if="!items.length && !editing"><td colspan="4" class="empty">No groups yet. Choose Add group to make one.</td></tr>
+    </tbody>
+  </table>
+
+  <section class="card section" v-if="open">
+    <h2>{{ open.name }}: members</h2>
+    <table v-if="open.members.length">
+      <thead><tr><th>Name</th><th>Email</th><th>Position</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="m in open.members" :key="m.memberId">
+          <td>{{ m.lastName }}, {{ m.firstName }}
+            <span class="pennant" :class="m.status.toLowerCase()" v-if="m.status !== 'Active'">{{ m.status }}</span></td>
+          <td>{{ m.email }}</td>
+          <td><input v-model="m.pos" maxlength="40" placeholder="e.g. Chair" @change="savePosition(m)"></td>
+          <td class="num"><button class="small" @click="removeMember(m)">Remove</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="empty" v-else>Nobody is in this group yet.</p>
+    <p class="actions" v-if="emails()"><button @click="copyEmails()">Copy email addresses</button>
+      <span class="hint">Paste them into the To line of an email to the whole group.</span></p>
+
+    <h3>Add a member</h3>
+    <form class="row-actions" @submit.prevent="findMembers()">
+      <input v-model="memberSearch" placeholder="Name, email or postcode">
+      <input v-model="newPosition" maxlength="40" placeholder="Position (optional)">
+      <button>Find</button>
+    </form>
+    <table v-if="memberResults.length"><tbody>
+      <tr v-for="m in memberResults" :key="m.memberId">
+        <td>{{ m.lastName }}, {{ m.firstName }}</td><td>{{ m.email }}</td>
+        <td class="num"><button class="small" @click="add(m)">Add to group</button></td>
+      </tr>
+    </tbody></table>
+    <p class="actions"><button type="button" @click="open = null">Close</button></p>
+  </section>
+</template>
+
 <template id="discounts-tpl">
   <header class="bar">
     <h1>Discounts</h1>
@@ -1227,6 +1303,13 @@
           <button type="button" @click="editingQuals = false">Cancel</button>
         </p>
       </form>
+    </section>
+
+    <section class="card" v-if="groups && groups.length">
+      <h2>Groups</h2>
+      <table class="slim">
+        <tr v-for="g in groups" :key="g.name"><td>{{ g.name }}<span class="hint" v-if="g.description"> – {{ g.description }}</span></td><td>{{ g.position }}</td></tr>
+      </table>
     </section>
 
     <section class="card" v-if="keys">

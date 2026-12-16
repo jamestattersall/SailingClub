@@ -368,6 +368,16 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
         return new MyQualifications(held, options);
     }
 
+    // ---------- Groups: the club groups the member is in (staff keep them on the Groups screen)
+    [HttpGet("groups")]
+    public async Task<ActionResult<List<MyGroup>>> Groups()
+    {
+        var m = await CurrentAsync();
+        if (m is null) return NotLinked();
+        return await db.GroupMembers.AsNoTracking().Where(x => x.MemberId == m.MemberId).OrderBy(x => x.Group.Name)
+            .Select(x => new MyGroup(x.Group.Name, x.Group.Description, x.Position)).ToListAsync();
+    }
+
     private async Task<IActionResult> SaveAsync()
     {
         try { await db.SaveChangesAsync(); return NoContent(); }

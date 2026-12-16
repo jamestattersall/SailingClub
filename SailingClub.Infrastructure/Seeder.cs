@@ -203,7 +203,7 @@ public static class Seeder
             db.SiteMenuItems.AddRange(
                 Group("Membership", 1,
                     Page("Membership types", "#/membership-types", 1), Page("Members", "#/members", 2), Page("Families", "#/households", 3),
-                    Page("Qualifications", "#/qualifications", 4)),
+                    Page("Qualifications", "#/qualifications", 4), Page("Groups", "#/groups", 5)),
                 Group("Site layout", 2,
                     Page("Articles", "#/website/articles", 1), Page("Website menus", "#/website", 2),
                     Page("Home page pictures", "#/website/pictures", 3), Page("Membership information", "#/website/join", 4)),

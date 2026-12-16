@@ -78,6 +78,8 @@ public class Member
     public List<Membership> Memberships { get; set; } = [];
     /// <summary>The qualifications the member holds. Members keep the list themselves, on Account.</summary>
     public List<MemberQualification> Qualifications { get; set; } = [];
+    /// <summary>The club groups the member belongs to, such as the Sailing Committee. Staff keep them on the Groups screen.</summary>
+    public List<GroupMember> Groups { get; set; } = [];
 }
 
 /// <summary>
@@ -98,6 +100,28 @@ public class MemberQualification
     public Member Member { get; set; } = null!;
     public int QualificationId { get; set; }
     public Qualification Qualification { get; set; } = null!;
+}
+
+/// <summary>
+/// A group of members, such as the Sailing Committee or the Social Committee. Admin and Secretary keep the groups and who is in
+/// them on the Groups screen; members see theirs on Account.
+/// </summary>
+public class ClubGroup
+{
+    public int ClubGroupId { get; set; }
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public List<GroupMember> Members { get; set; } = [];
+}
+
+/// <summary>A member in a group. Position: their role in it, such as Chair or Treasurer, or null.</summary>
+public class GroupMember
+{
+    public int ClubGroupId { get; set; }
+    public ClubGroup Group { get; set; } = null!;
+    public int MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+    public string? Position { get; set; }
 }
 
 public class MembershipType
