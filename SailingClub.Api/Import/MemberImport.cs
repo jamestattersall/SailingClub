@@ -303,8 +303,8 @@ public static class MemberImport
             }
             if (type is not null && season is not null && dob is DateOnly d)
             {
-                if (!type.AgeFits(d, season.StartsOn))
-                    plan.Flag($"Age on {season.StartsOn:d MMM yyyy} outside the type's age limits", r.Row, id);
+                if (!type.AgeFits(d, season.StartsOn, season.StartsOn))
+                    plan.Flag($"Age on {MembershipType.AgeDay(season.StartsOn):d MMM yyyy} outside the type's age limits", r.Row, id);
             }
             if (r["Membership Category"] == "Junior" && dob is DateOnly jd && AgeOn(jd, today) >= 18) plan.Flag("Category Junior but aged 18 or over", r.Row, id);
             if (r["Membership Category"] is "Junior" or "Student" && dob is null) plan.Flag("Junior or student with no date of birth", r.Row, id);

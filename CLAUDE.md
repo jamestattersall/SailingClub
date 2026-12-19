@@ -28,7 +28,7 @@ portal, public home page and online sign-up with email verification. See `README
 - The owner creates and applies migrations. Write the model and DbContext changes, then tell them the migration name to use and any data
   that must be cleared first. Do not run `database update` or `database drop` unless asked.
 - Front-end JS has no build, so check syntax with `node --check` on a copy named `.mjs`.
-- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddStatePensionAge`); check there before adding one.
+- Migrations live in `SailingClub.Infrastructure/Migrations` (the latest is `AddJuniorStudents`); check there before adding one.
 - EF Core 11 throws on synchronous I/O: keep all EF calls async.
 
 ## Domain rules to keep
@@ -44,7 +44,8 @@ portal, public home page and online sign-up with email verification. See `README
   Storage allocation is only location.
 - Membership type age limits: always check with `MembershipType.AgeFits` / `HasAgeLimit`, never MinAge/MaxAge directly.
   `FromStatePensionAge` (retired types) replaces MinAge with UK State Pension age from the date of birth (`StatePensionAge`, the
-  legal timetable; update it if Parliament changes it). Age is taken on the joining day, or on the season start for renewals.
+  legal timetable; update it if Parliament changes it). MinAge/MaxAge count on 1 January of the year the season starts (`MembershipType.AgeDay`, the constitution's rule); State Pension age on
+  the joining day, or the season start for renewals. `AllowsStudents` (Junior) lifts MaxAge for a member with `InFullTimeEducation`.
 - Boat park: `Boat.Status` is Stored, Requested, Declined or Removed. Only Stored boats are charged (`BoatCharges.ChargeAsync` and the renewal
   run both check). Members and applicants *request* a space; Admin/Secretary allocate or decline on Boat park requests, through `BoatPark`
   (it charges, issues an applicant's invoice, and emails). Removing a Stored boat releases its spaces with no refund. Don't allocate a Requested

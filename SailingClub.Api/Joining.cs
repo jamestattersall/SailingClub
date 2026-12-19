@@ -30,10 +30,12 @@ public static class Joining
         if (type.HasAgeLimit)
         {
             if (input.DateOfBirth is not { } dob) return ($"A date of birth is needed for {type.Name} membership.", 400, null, null);
-            if (!type.AgeFits(dob, today))
+            if (!type.AgeFits(dob, season.StartsOn, today, input.InFullTimeEducation))
                 return (type.FromStatePensionAge && type.MaxAge is null
                     ? $"{type.Name} membership is for people who have reached State Pension age. Choose another type."
-                    : $"{type.Name} membership does not fit that date of birth. Choose another type.", 400, null, null);
+                    : type.AllowsStudents && type.MaxAge is { } top
+                        ? $"{type.Name} membership is for people aged {top} or under on {MembershipType.AgeDay(season.StartsOn):d MMMM yyyy}, or in full-time education. Tick \"In full-time education\" if that applies, or choose another type."
+                        : $"{type.Name} membership does not fit that date of birth (ages count on {MembershipType.AgeDay(season.StartsOn):d MMMM yyyy}). Choose another type.", 400, null, null);
         }
         if (input.DateOfBirth is { } d && (d > today || d < today.AddYears(-120))) return ("Check the date of birth.", 400, null, null);
         return (null, 200, season, type);
@@ -65,6 +67,7 @@ public static class Joining
         {
             FirstName = input.FirstName.Trim(), LastName = input.LastName.Trim(), Email = email, Phone = Clean(input.Phone),
             DateOfBirth = input.DateOfBirth, Gender = input.Gender, JoinedOn = today, Status = MemberStatus.Active, IdentityUserId = userId,
+            InFullTimeEducation = input.InFullTimeEducation && type.AllowsStudents,
             EmergencyContactName = Clean(input.EmergencyContactName), EmergencyContactPhone = Clean(input.EmergencyContactPhone),
             Address = new Address
             {

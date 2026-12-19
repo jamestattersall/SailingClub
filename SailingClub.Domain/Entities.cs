@@ -74,6 +74,11 @@ public class Member
     /// lead member who is billed. Boat storage is always charged. Only an Admin may change it.
     /// </summary>
     public bool IsToddbrook { get; set; }
+    /// <summary>
+    /// In full-time education: may stay on a type that allows students (Junior) past its top age. Ticked on the join form or by
+    /// staff on the member's record; staff untick it when the member leaves education.
+    /// </summary>
+    public bool InFullTimeEducation { get; set; }
     [Timestamp] public byte[] RowVersion { get; set; } = [];
     public List<Membership> Memberships { get; set; } = [];
     /// <summary>The qualifications the member holds. Members keep the list themselves, on Account.</summary>
@@ -136,18 +141,33 @@ public class MembershipType
     /// depends on the date of birth. MinAge is then not used (and kept null).
     /// </summary>
     public bool FromStatePensionAge { get; set; }
+    /// <summary>
+    /// Older members in full-time education may have it too (the constitution's Junior: "under 18, or in full-time education"):
+    /// MaxAge is then not checked for a member with <see cref="Member.InFullTimeEducation"/>.
+    /// </summary>
+    public bool AllowsStudents { get; set; }
     public bool IsHousehold { get; set; }
     public bool IsActive { get; set; } = true;
 
     /// <summary>Whether the type has any age limit, so needs a date of birth.</summary>
     public bool HasAgeLimit => MinAge is not null || MaxAge is not null || FromStatePensionAge;
 
-    /// <summary>Whether someone born on <paramref name="dateOfBirth"/> fits the type's age limits on <paramref name="on"/>.</summary>
-    public bool AgeFits(DateOnly dateOfBirth, DateOnly on)
+    /// <summary>
+    /// The day ages are counted on for a membership year: 1 January of the year it starts in, as the constitution's membership
+    /// categories say ("over 18 on 1 January"), so a member keeps their category for the whole year.
+    /// </summary>
+    public static DateOnly AgeDay(DateOnly seasonStart) => new(seasonStart.Year, 1, 1);
+
+    /// <summary>
+    /// Whether someone born on <paramref name="dateOfBirth"/> fits the type's age limits for the membership year starting
+    /// <paramref name="seasonStart"/>. MinAge and MaxAge are checked on <see cref="AgeDay"/>; State Pension age (a bye-law, not a
+    /// category) on <paramref name="on"/>, the joining day or the start of the year. A student is not held to MaxAge if the type allows it.
+    /// </summary>
+    public bool AgeFits(DateOnly dateOfBirth, DateOnly seasonStart, DateOnly on, bool student = false)
     {
-        var age = PricingRules.AgeOn(dateOfBirth, on);
+        var age = PricingRules.AgeOn(dateOfBirth, AgeDay(seasonStart));
         if (FromStatePensionAge ? !StatePensionAge.HasReached(dateOfBirth, on) : MinAge is not null && age < MinAge) return false;
-        return MaxAge is null || age <= MaxAge;
+        return MaxAge is null || age <= MaxAge || (student && AllowsStudents);
     }
 
     /// <summary>

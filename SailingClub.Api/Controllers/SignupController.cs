@@ -52,7 +52,7 @@ public class SignupController(ClubDbContext db, UserManager<IdentityUser> users,
         {
             var (days, amount) = PricingRules.JoiningCharge(t.AnnualFee, today, season.EndsOn);
             return new MembershipTypeOption(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.FromStatePensionAge,
-                t.FromStatePensionAge ? spa : null, t.IsHousehold, amount, days, t.Description);
+                t.FromStatePensionAge ? spa : null, t.AllowsStudents, t.IsHousehold, amount, days, t.Description);
         }).ToList();
         return new(true, null, season.Name, season.EndsOn, options, boatTypes, keyDeposit);
     }
