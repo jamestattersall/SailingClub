@@ -28,7 +28,7 @@ public record MemberListItem(int MemberId, string FirstName, string LastName, st
 public record MemberDetail(int MemberId, string FirstName, string LastName, string? Email, string? Phone,
     DateOnly? DateOfBirth, DateOnly JoinedOn, MemberStatus Status, string? EmergencyContactName,
     string? EmergencyContactPhone, string? MedicalNotes, string RowVersion, int? HouseholdId, string? HouseholdName,
-    AddressDto? Address, bool HasLogin, Gender? Gender, bool IsHonorary, bool IsToddbrook);
+    AddressDto? Address, bool HasLogin, Gender? Gender, bool IsHonorary, bool IsToddbrook, bool InFullTimeEducation);
 
 public class MemberInput
 {
@@ -44,6 +44,8 @@ public class MemberInput
     [StringLength(100)] public string? EmergencyContactName { get; set; }
     [StringLength(30)] public string? EmergencyContactPhone { get; set; }
     [StringLength(1000)] public string? MedicalNotes { get; set; }
+    /// <summary>In full-time education: may stay on a type that allows students (Junior) past its top age.</summary>
+    public bool InFullTimeEducation { get; set; }
     /// <summary>Honorary and Toddbrook (free membership renewal): only an Admin may change them. Null leaves them as they are.</summary>
     public bool? IsHonorary { get; set; }
     public bool? IsToddbrook { get; set; }
@@ -151,7 +153,7 @@ public record BoatTypeDto(int BoatTypeId, string Name, decimal AnnualStorageFee,
 /// FromStatePensionAge: the lower limit is UK State Pension age; StatePensionAge then says what it is today (e.g. "66 years and 4 months").
 /// </summary>
 public record MembershipTypeDto(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge,
-    bool FromStatePensionAge, string? StatePensionAge, bool IsHousehold,
+    bool FromStatePensionAge, string? StatePensionAge, bool AllowsStudents, bool IsHousehold,
     bool IsActive, int Memberships, string? Description);
 
 public class MembershipTypeInput
@@ -163,6 +165,8 @@ public class MembershipTypeInput
     [Range(0, 120, ErrorMessage = "Ages must be between 0 and 120.")] public byte? MaxAge { get; set; }
     /// <summary>The lower limit is UK State Pension age (for retired people); MinAge is then ignored.</summary>
     public bool FromStatePensionAge { get; set; }
+    /// <summary>Older members in full-time education may have it too (MaxAge is not checked for them).</summary>
+    public bool AllowsStudents { get; set; }
     public bool IsHousehold { get; set; }
     public bool IsActive { get; set; } = true;
     /// <summary>Optional words on who it is for. Left empty, the wording is made from the ages and family setting.</summary>
@@ -249,6 +253,7 @@ public class DeclineInput { [StringLength(300, ErrorMessage = "Keep the reason t
 // ---- Sign-up (public)
 /// <summary>A membership type offered on the join form. Description: the Club Office's own words on who it is for (optional).</summary>
 public record MembershipTypeOption(int MembershipTypeId, string Name, decimal AnnualFee, byte? MinAge, byte? MaxAge, bool FromStatePensionAge, string? StatePensionAge,
+    bool AllowsStudents,
     bool IsHousehold, decimal FeeToday, int DaysToGo, string? Description = null);
 public record SignupOptions(bool Open, string? Message, string? SeasonName, DateOnly? SeasonEnds,
     List<MembershipTypeOption> MembershipTypes, List<BoatTypeDto> BoatTypes, decimal KeyDeposit);
@@ -270,6 +275,8 @@ public class JoinDetails
     [Required, StringLength(80)] public string LastName { get; set; } = "";
     [Required, StringLength(30)] public string Phone { get; set; } = "";
     public DateOnly? DateOfBirth { get; set; }
+    /// <summary>In full-time education: lets an older student join a type that allows students (Junior).</summary>
+    public bool InFullTimeEducation { get; set; }
     [Required(ErrorMessage = "Choose a gender, or Prefer not to say.")] public Gender? Gender { get; set; }
     [Required, StringLength(150)] public string AddressLine1 { get; set; } = "";
     [StringLength(150)] public string? AddressLine2 { get; set; }

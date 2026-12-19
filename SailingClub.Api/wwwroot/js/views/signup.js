@@ -7,7 +7,7 @@ import { giftAidDeclaration, giftAidOn } from '../giftAid.js';
 const text = v => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 const blankForm = () => ({
-  firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null, gender: null,
+  firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null, gender: null, inFullTimeEducation: false,
   addressLine1: '', addressLine2: '', city: '', postcode: '',
   emergencyContactName: '', emergencyContactPhone: '',
   membershipTypeId: '', boats: [], orderKey: false, donation: null, giftAid: false
@@ -60,7 +60,8 @@ export const SignupView = defineView('#signup-tpl', (office, withBoats) => ({
         firstName: f.firstName, lastName: f.lastName, phone: f.phone, dateOfBirth: f.dateOfBirth || null, gender: f.gender,
         addressLine1: f.addressLine1, addressLine2: text(f.addressLine2), city: f.city, postcode: f.postcode,
         emergencyContactName: text(f.emergencyContactName), emergencyContactPhone: text(f.emergencyContactPhone),
-        membershipTypeId: Number(f.membershipTypeId), orderKey: !!f.orderKey
+        membershipTypeId: Number(f.membershipTypeId), orderKey: !!f.orderKey,
+        inFullTimeEducation: !!(this.chosen()?.allowsStudents && f.inFullTimeEducation)
       };
       this.busy = true;
       try {

@@ -188,6 +188,7 @@
     <label class="wide">Medical notes <textarea v-model="form.medicalNotes" rows="3" maxlength="1000"></textarea></label>
     <label class="check wide"><input type="checkbox" v-model="form.isHonorary" :disabled="!can('Admin')"> Honorary member: renews their own membership free (not a family membership; boat storage is still charged)</label>
     <label class="check wide"><input type="checkbox" v-model="form.isToddbrook" :disabled="!can('Admin')"> Toddbrook member: renews free, and so does their family when they are its lead (boat storage is still charged)</label>
+    <label class="check wide"><input type="checkbox" v-model="form.inFullTimeEducation"> In full-time education: may stay on a Junior type past its top age. Untick it when they leave education.</label>
     <p class="hint wide" v-if="!can('Admin')">Only an Admin can change Honorary and Toddbrook.</p>
     <fieldset class="wide addr">
       <legend>Address</legend>
@@ -1514,11 +1515,13 @@
               <label>Annual fee (£) <input type="number" step="0.01" min="0" max="100000" v-model.number="form.annualFee" required></label>
               <label>Lowest age <input type="number" min="0" max="120" step="1" v-model="form.minAge"
                   :placeholder="form.fromStatePensionAge ? 'State Pension age' : 'No limit'" :disabled="form.fromStatePensionAge">
-                <span class="hint">Age on the day of joining, or on 1 February for renewals.</span>
+                <span class="hint">Ages count on 1 January of the membership year, as the constitution says. State Pension age is checked on the day of joining, or on 1 February for renewals.</span>
                 <span class="check"><input type="checkbox" v-model="form.fromStatePensionAge"> From UK State Pension age, for retired people<span class="hint" v-if="form.statePensionAge">
                   (currently {{ form.statePensionAge }})</span></span>
                 <span class="hint" v-if="form.fromStatePensionAge">Worked out from each person's date of birth, as the State Pension age rises.</span></label>
-              <label>Highest age <input type="number" min="0" max="120" step="1" v-model="form.maxAge" placeholder="No limit"></label>
+              <label>Highest age <input type="number" min="0" max="120" step="1" v-model="form.maxAge" placeholder="No limit">
+                <span class="check"><input type="checkbox" v-model="form.allowsStudents" :disabled="form.maxAge === '' || form.maxAge === null"> Older members in full-time education may have it too</span>
+                <span class="hint" v-if="form.allowsStudents">For Junior: "under 18, or in full-time education". The join form asks, and staff tick it on the member's record.</span></label>
               <label class="wide">Explanation (optional)
                 <textarea v-model="form.description" rows="2" maxlength="300" :placeholder="madeUpWording(form)"></textarea>
                 <span class="hint">Who it is for, in your own words. Shown on the membership information page and as a tooltip on the join
@@ -1737,8 +1740,10 @@
         <p class="hint wide" v-if="chosen()">
           <span v-if="chosen().isHousehold">You will be the lead member of the family and pay for it. The club adds the rest of your family.</span>
           <span v-if="chosen().fromStatePensionAge"> A date of birth is needed: this is for people who have reached State Pension age (currently {{ chosen().statePensionAge }}){{ chosen().maxAge ? ', up to ' + chosen().maxAge : '' }}.</span>
-          <span v-else-if="chosen().minAge || chosen().maxAge"> A date of birth is needed ({{ chosen().minAge ? 'from ' + chosen().minAge : '' }} {{ chosen().maxAge ? 'up to ' + chosen().maxAge : '' }}).</span>
+          <span v-else-if="chosen().minAge || chosen().maxAge"> A date of birth is needed ({{ chosen().minAge ? 'from ' + chosen().minAge : '' }} {{ chosen().maxAge ? 'up to ' + chosen().maxAge : '' }} on 1 January{{ chosen().allowsStudents ? ', or in full-time education' : '' }}).</span>
         </p>
+        <label class="check wide" v-if="chosen() && chosen().allowsStudents"><input type="checkbox" v-model="form.inFullTimeEducation">
+          {{ office ? 'They are' : 'I am' }} in full-time education <span class="hint">(needed if {{ office ? 'they are' : 'you are' }} over {{ chosen().maxAge }} on 1 January)</span></label>
         <p class="hint wide">Membership runs to {{ fmtDate(options.seasonEnds) }}. For the rest of this year you pay the annual cost ÷ 365 × the days remaining.</p>
         <label class="check wide"><input type="checkbox" v-model="form.orderKey"> Order a club key ({{ money(options.keyDeposit) }} deposit)
           <span class="hint">The deposit goes on {{ office ? 'their' : 'your' }} joining invoice. The key is handed over once it is paid, and the deposit is refunded when the key comes back.</span></label>

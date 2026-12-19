@@ -24,7 +24,7 @@ public static class PricingRules
         bool Fits(MembershipType t) =>
             t.IsActive
             && (!t.IsHousehold || inHousehold)
-            && (dob is null || t.AgeFits(dob.Value, seasonStart));
+            && (dob is null || t.AgeFits(dob.Value, seasonStart, seasonStart, member.InFullTimeEducation));
 
         if (previous is not null && Fits(previous)) return previous;
 
