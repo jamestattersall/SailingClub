@@ -1515,7 +1515,7 @@
               <label>Annual fee (£) <input type="number" step="0.01" min="0" max="100000" v-model.number="form.annualFee" required></label>
               <label>Lowest age <input type="number" min="0" max="120" step="1" v-model="form.minAge"
                   :placeholder="form.fromStatePensionAge ? 'State Pension age' : 'No limit'" :disabled="form.fromStatePensionAge">
-                <span class="hint">Ages count on 1 January of the membership year, as the constitution says. State Pension age is checked on the day of joining, or on 1 February for renewals.</span>
+                <span class="hint">Ages count on 1 January of the membership year, as the constitution says. State Pension age is checked on the day of joining, or on 1 January for renewals.</span>
                 <span class="check"><input type="checkbox" v-model="form.fromStatePensionAge"> From UK State Pension age, for retired people<span class="hint" v-if="form.statePensionAge">
                   (currently {{ form.statePensionAge }})</span></span>
                 <span class="hint" v-if="form.fromStatePensionAge">Worked out from each person's date of birth, as the State Pension age rises.</span></label>
@@ -2588,7 +2588,11 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
         </button>
         <h1>Welcome {{ welcome.firstName }} {{ welcome.lastName }}</h1>
-        <template v-if="welcome.standing === 'Active'">
+        <template v-if="welcome.standing === 'Active' && inGrace()">
+          <p>Your <strong>{{ welcome.membershipType }}</strong> membership for {{ welcome.season }} ended on <strong>{{ fmtDate(welcome.endsOn) }}</strong>.
+            Please pay your renewal by 31 January: until then you are still a member.</p>
+        </template>
+        <template v-else-if="welcome.standing === 'Active'">
           <p>Your <strong>{{ welcome.membershipType }}</strong> membership is active, and your renewal date is <strong>{{ fmtDate(welcome.endsOn) }}</strong>.</p>
           <p v-if="welcome.renewalAwaitingPayment">Your renewal for next season is waiting for payment.</p>
         </template>

@@ -55,7 +55,9 @@ public class RenewalService(ClubDbContext db)
         var chosen = await LoadPicksAsync(picks, ct);
 
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var due = season.StartsOn > today ? season.StartsOn : today.AddDays(30);
+        // Due by 31 January (in arrears after that, as the constitution says); a late run gives 30 days.
+        var payBy = MembershipYear.PayBy(season.StartsOn);
+        var due = payBy >= today ? payBy : today.AddDays(30);
         var total = 0m;
 
         foreach (var d in drafts)

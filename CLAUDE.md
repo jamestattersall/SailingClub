@@ -35,7 +35,9 @@ portal, public home page and online sign-up with email verification. See `README
 - A family is a `Household`; its lead is the `Member` with `IsBillingContact`. One invoice per family, billed to the lead.
 - Addresses belong to members and are shared rows. A family always lives at one address, so moving one family member moves them all.
   Call `AddressQueries.PruneAsync` after anything that can leave an address with nobody living there.
-- Membership seasons run 1 Feb – 31 Jan (creating a season requires `EndsOn` = 31 Jan). A membership is Pending until its invoice is Paid.
+- Membership seasons run 1 Jan – 31 Dec, as the constitution says (creating a season requires `EndsOn` = 31 Dec; `MembershipYear`). Renewal
+  invoices are due 31 Jan (`MembershipYear.PayBy`), and "is a current member" checks use `Season.EndsOn >= MembershipYear.CurrentFrom(today)`
+  so last year's membership counts through January (the grace month). A membership is Pending until its invoice is Paid.
   After changing an invoice's lines or payments, call `InvoiceRules.Refresh` (sets the status) and then `InvoiceRules.ActivateIfPaidAsync`.
 - Only unpaid invoices can be voided. Voiding removes their Pending memberships and storage charges, and cancels keys ordered on it.
 - Joining part-way through a season is pro-rata: `PricingRules.JoiningCharge` = annual × days remaining ÷ 365, 2 dp, capped at the annual fee.

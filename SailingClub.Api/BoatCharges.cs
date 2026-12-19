@@ -51,7 +51,7 @@ public static class BoatCharges
                 invoice = new Invoice
                 {
                     MemberId = payer.MemberId, SeasonId = season.SeasonId, IssuedOn = today,
-                    DueOn = season.StartsOn > today ? season.StartsOn : today.AddDays(30), Status = InvoiceStatus.Issued
+                    DueOn = MembershipYear.PayBy(season.StartsOn) >= today ? MembershipYear.PayBy(season.StartsOn) : today.AddDays(30), Status = InvoiceStatus.Issued
                 };
                 db.Invoices.Add(invoice);
             }

@@ -59,7 +59,8 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
         }
 
         var current = await db.Memberships.AsNoTracking()
-            .Where(x => x.MemberId == m.MemberId && x.Season.EndsOn >= today
+            // Last year's membership still counts in January (the grace month), with this year's renewal awaiting payment.
+            .Where(x => x.MemberId == m.MemberId && x.Season.EndsOn >= MembershipYear.CurrentFrom(today)
                 && (x.Status == MembershipStatus.Active || x.Status == MembershipStatus.Pending))
             .OrderBy(x => x.Season.StartsOn)
             .Select(x => new { x.Status, Type = x.MembershipType.Name, Season = x.Season.Name, x.Season.StartsOn, x.Season.EndsOn })
@@ -91,7 +92,7 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
             .Select(b => new { b.BoatId, b.Name, b.SailNumber, b.BoatClass, b.InsuranceExpiresOn, b.Status, b.DeclineReason }).ToListAsync();
         if (boats.Count == 0) return [];
 
-        // Spaces are given out for the season covering tomorrow, so an applicant's new space shows on 31 January too.
+        // Spaces are given out for the season covering tomorrow, so an applicant's new space shows on 31 December too.
         var season = await BoatCharges.SeasonOnAsync(db, today) ?? await Joining.SeasonAsync(db);
         var ids = boats.Select(b => b.BoatId).ToList();
         var spaces = season is null ? [] : (await db.StorageAllocations.AsNoTracking()

@@ -287,13 +287,15 @@ public static class MemberImport
             if (type is null) plan.Flag($"Membership \"{mojoType}\" not mapped to a type in the app (no membership)", r.Row, id);
             bool honorary = map?.Honorary == true, toddbrook = map?.Toddbrook == true;
 
-            // The season the membership is for: membermojo's expiry date is the end of a season (31 January).
+            // The season the membership is for: membermojo's expiry date is the end of a season. Membermojo uses 31 January (the end
+            // of the grace month), which is the year that ended on 31 December before it.
             Season? season = null;
             var expires = Date(r["Expires on"]);
             if (expires is null) plan.Flag("No expiry date (no membership created)", r.Row, id);
             else
             {
-                season = seasons.FirstOrDefault(x => x.EndsOn == expires);
+                season = seasons.FirstOrDefault(x => x.EndsOn == expires)
+                    ?? (expires.Value is { Month: 1, Day: 31 } ? seasons.FirstOrDefault(x => x.EndsOn == expires.Value.AddMonths(-1)) : null);
                 if (season is null && current is not null && expires > current.EndsOn)
                 {
                     season = current;

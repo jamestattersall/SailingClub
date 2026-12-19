@@ -34,14 +34,9 @@ public static class Seeder
                 new MembershipType { Name = "Social", AnnualFee = 80m });
         if (!await db.Seasons.AnyAsync())
         {
-            // Membership years run 1 February to 31 January. Seed the one we are in now.
-            var t = DateOnly.FromDateTime(DateTime.Today);
-            var start = t >= new DateOnly(t.Year, 2, 1) ? new DateOnly(t.Year, 2, 1) : new DateOnly(t.Year - 1, 2, 1);
-            db.Seasons.Add(new Season
-            {
-                Name = $"{start.Year}/{(start.Year + 1) % 100:00}", StartsOn = start,
-                EndsOn = start.AddYears(1).AddDays(-1), RenewalOpensOn = start.AddMonths(-3)
-            });
+            // Membership years run 1 January to 31 December (the constitution). Seed the one we are in now.
+            var (startsOn, endsOn, name) = MembershipYear.For(DateTime.Today.Year);
+            db.Seasons.Add(new Season { Name = name, StartsOn = startsOn, EndsOn = endsOn, RenewalOpensOn = startsOn.AddMonths(-2) });
         }
         // Placeholder fees: the treasurer sets the real ones on the Boat types screen.
         if (!await db.BoatTypes.AnyAsync())

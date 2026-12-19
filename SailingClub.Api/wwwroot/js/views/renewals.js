@@ -29,17 +29,13 @@ export const RenewalsView = defineView('#renewals-tpl', () => ({
         this.suggest();
       } catch (e) { this.error = describeError(e); }
     },
-    // Default the "new season" form. Membership years run 1 February to 31 January: suggest the year after the latest
-    // one that ends on 31 January, or, if there is none yet, the year we are in now.
+    // Default the "new season" form. Membership years run 1 January to 31 December (the constitution): suggest the year
+    // after the latest one that ends on 31 December, or, if there is none yet, the year we are in now.
     suggest() {
-      const jan = this.seasons.filter(s => s.endsOn.slice(5) === '01-31');
-      const last = jan[jan.length - 1];
-      const now = new Date();
-      const y = last ? Number(last.endsOn.slice(0, 4)) : (now.getMonth() >= 1 ? now.getFullYear() : now.getFullYear() - 1);
-      this.form = {
-        name: `${y}/${String((y + 1) % 100).padStart(2, '0')}`,
-        startsOn: `${y}-02-01`, endsOn: `${y + 1}-01-31`, renewalOpensOn: `${y - 1}-11-01`
-      };
+      const dec = this.seasons.filter(s => s.endsOn.slice(5) === '12-31');
+      const last = dec[dec.length - 1];
+      const y = last ? Number(last.endsOn.slice(0, 4)) + 1 : new Date().getFullYear();
+      this.form = { name: String(y), startsOn: `${y}-01-01`, endsOn: `${y}-12-31`, renewalOpensOn: `${y - 1}-11-01` };
     },
     async preview(keepPicks = false) {
       this.loading = true; this.error = ''; this.result = null;

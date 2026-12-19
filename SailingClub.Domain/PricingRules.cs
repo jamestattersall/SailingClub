@@ -38,7 +38,7 @@ public static class PricingRules
 
     /// <summary>
     /// Fee for someone joining part-way through a membership year: annual fee / 365 x days left until the season ends
-    /// (seasons end on 31 January). A full year or more is simply the annual fee.
+    /// (seasons end on 31 December). A full year or more is simply the annual fee.
     /// </summary>
     public static (int Days, decimal Amount) JoiningCharge(decimal annualFee, DateOnly joinedOn, DateOnly seasonEnd)
     {

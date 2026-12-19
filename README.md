@@ -128,8 +128,9 @@ Invoices > select > Void, with a reason. Only unpaid invoices can be voided. Pen
 and keys ordered on it are cancelled.
 
 ## Membership years
-A membership year (season) runs 1 February to 31 January, e.g. "2026/27". The Renewals screen only lets you create seasons that end on
-31 January. Fresh databases are seeded with the year we are in; an existing database needs the current year added there (Renewals >
+A membership year (season) runs 1 January to 31 December (the constitution), e.g. "2027". The Renewals screen only lets you create seasons that end on
+31 December. Renewal invoices are due by 31 January, and last year's Active members still count as current until then (the grace month,
+`MembershipYear.CurrentFrom`). Fresh databases are seeded with the year we are in; an existing database needs the current year added there (Renewals >
 New season), otherwise online sign-up reports that it is closed.
 
 **Membership types** (`#/membership-types`, Admin/Treasurer) sets each type's name, annual fee, optional lowest and highest age (counted on
@@ -188,7 +189,7 @@ Space is limited, so members and people joining **ask** for a space. A boat has 
 
 A login with no application yet goes to `#/join` (its home page welcome says "Continue joining"). A family membership also creates the family
 with the new member as lead. People waiting for a boat space are left out of the renewal run.
-For the year of joining the membership line is **annual fee / 365 x days remaining until the season ends on 31 January** (rounded to the
+For the year of joining the membership line is **annual fee / 365 x days remaining until the season ends on 31 December** (rounded to the
 penny, never more than the annual fee); the line text shows the working. Boat storage fees are not pro-rated. Discounts are not offered at
 sign-up; the treasurer can apply one on the invoice afterwards. The membership becomes Active when the invoice is paid in full.
 ### Email verification
