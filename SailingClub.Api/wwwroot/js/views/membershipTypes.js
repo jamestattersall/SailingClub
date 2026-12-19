@@ -3,7 +3,7 @@ import { api, describeError } from '../api.js';
 import { toast } from '../store.js';
 import { formRows } from '../formRows.js';
 
-const blank = () => ({ membershipTypeId: null, name: '', annualFee: 0, minAge: '', maxAge: '', fromStatePensionAge: false, statePensionAge: null, isHousehold: false, isActive: true, memberships: 0, description: '' });
+const blank = () => ({ membershipTypeId: null, name: '', annualFee: 0, minAge: '', maxAge: '', fromStatePensionAge: false, statePensionAge: null, allowsStudents: false, isHousehold: false, isActive: true, memberships: 0, description: '' });
 const age = v => (v === '' || v === null || v === undefined ? null : Number(v));
 // "State Pension age and over (currently 66 years and 4 months)". The current age comes from the server; a new type has none yet.
 const pensionWording = (t, max) =>
@@ -25,7 +25,8 @@ export const MembershipTypesView = defineView('#membership-types-tpl', () => ({
       const ages = min != null && max != null ? `Ages ${min} to ${max}`
         : min != null ? `Ages ${min} and over`
         : max != null ? `Ages ${max} and under` : '';
-      return [t.isHousehold ? 'A family living at one address' : '', ages].filter(Boolean).join('. ') || 'Anyone';
+      const student = t.allowsStudents && max != null ? ', or in full-time education' : '';
+      return [t.isHousehold ? 'A family living at one address' : '', ages ? ages + ' on 1 January' + student : ''].filter(Boolean).join('. ') || 'Anyone';
     },
 
     async load() { try { this.items = await api('/membership-types'); } catch (e) { this.error = describeError(e); } },
@@ -37,7 +38,8 @@ export const MembershipTypesView = defineView('#membership-types-tpl', () => ({
       this.busy = true; this.error = '';
       try {
         const f = this.form;
-        const body = { name: f.name, annualFee: f.annualFee, minAge: f.fromStatePensionAge ? null : age(f.minAge), maxAge: age(f.maxAge), fromStatePensionAge: f.fromStatePensionAge, isHousehold: f.isHousehold, isActive: f.isActive,
+        const body = { name: f.name, annualFee: f.annualFee, minAge: f.fromStatePensionAge ? null : age(f.minAge), maxAge: age(f.maxAge), fromStatePensionAge: f.fromStatePensionAge,
+          allowsStudents: age(f.maxAge) != null && f.allowsStudents, isHousehold: f.isHousehold, isActive: f.isActive,
           description: f.description.trim() || null };
         if (f.membershipTypeId) await api(`/membership-types/${f.membershipTypeId}`, { method: 'PUT', body });
         else await api('/membership-types', { method: 'POST', body });

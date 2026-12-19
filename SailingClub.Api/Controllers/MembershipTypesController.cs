@@ -19,7 +19,7 @@ public class MembershipTypesController(ClubDbContext db) : ControllerBase
         var spa = StatePensionAge.Describe(DateOnly.FromDateTime(DateTime.Today));
         return await db.MembershipTypes.AsNoTracking().OrderByDescending(t => t.IsActive).ThenBy(t => t.Name)
             .Select(t => new MembershipTypeDto(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.FromStatePensionAge,
-                t.FromStatePensionAge ? spa : null, t.IsHousehold, t.IsActive,
+                t.FromStatePensionAge ? spa : null, t.AllowsStudents, t.IsHousehold, t.IsActive,
                 db.Memberships.Count(m => m.MembershipTypeId == t.MembershipTypeId), t.Description))
             .ToListAsync();
     }
@@ -78,6 +78,7 @@ public class MembershipTypesController(ClubDbContext db) : ControllerBase
         t.FromStatePensionAge = input.FromStatePensionAge;
         t.MinAge = input.FromStatePensionAge ? null : input.MinAge;   // State Pension age replaces a fixed lowest age
         t.MaxAge = input.MaxAge;
+        t.AllowsStudents = input.MaxAge is not null && input.AllowsStudents;   // only means something with a top age
         t.IsHousehold = input.IsHousehold;
         t.IsActive = input.IsActive;
         t.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
@@ -85,5 +86,5 @@ public class MembershipTypesController(ClubDbContext db) : ControllerBase
 
     private static MembershipTypeDto ToDto(MembershipType t, int used) =>
         new(t.MembershipTypeId, t.Name, t.AnnualFee, t.MinAge, t.MaxAge, t.FromStatePensionAge,
-            t.FromStatePensionAge ? StatePensionAge.Describe(DateOnly.FromDateTime(DateTime.Today)) : null, t.IsHousehold, t.IsActive, used, t.Description);
+            t.FromStatePensionAge ? StatePensionAge.Describe(DateOnly.FromDateTime(DateTime.Today)) : null, t.AllowsStudents, t.IsHousehold, t.IsActive, used, t.Description);
 }

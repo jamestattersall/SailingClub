@@ -167,10 +167,11 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
         m.Status = i.Status;
         m.EmergencyContactName = i.EmergencyContactName; m.EmergencyContactPhone = i.EmergencyContactPhone;
         m.MedicalNotes = i.MedicalNotes;
+        m.InFullTimeEducation = i.InFullTimeEducation;
     }
 
     private static MemberDetail ToDetail(Member m, AddressDto? address) => new(m.MemberId, m.FirstName, m.LastName, m.Email, m.Phone,
         m.DateOfBirth, m.JoinedOn, m.Status, m.EmergencyContactName, m.EmergencyContactPhone, m.MedicalNotes,
         Convert.ToBase64String(m.RowVersion), m.HouseholdId, m.Household?.Name, address, m.IdentityUserId != null, m.Gender,
-        m.IsHonorary, m.IsToddbrook);
+        m.IsHonorary, m.IsToddbrook, m.InFullTimeEducation);
 }
