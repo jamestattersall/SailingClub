@@ -183,10 +183,10 @@ Someone joining part way through a membership year pays for the days left in it:
 Who: Admin, Treasurer
 
 ## Membership years
-A membership year runs from 1 February to 31 January, for example "2026/27". Each year is a **season** on the [Renewals](#/renewals) screen. Online joining only works while there is a season covering the coming days, so create next year's season in good time.
+A membership year runs from 1 January to 31 December, as the constitution says, for example "2027". Subscriptions are due on 1 January. Renewal invoices are due by 31 January, and until then last year's members still count as members (members-only pages, keys) while their renewal is unpaid. Each year is a **season** on the [Renewals](#/renewals) screen. Online joining only works while there is a season covering the coming days, so create next year's season in good time.
 
 ## Creating a new season
-On [Renewals](#/renewals), press **New season**. Enter the name (such as 2027/28), the date renewals open, the start date (1 February) and the end date (31 January), and press **Create season**.
+On [Renewals](#/renewals), press **New season**. Enter the name (such as 2028), the date renewals open (such as 1 November), the start date (1 January) and the end date (31 December), and press **Create season**.
 
 ## Running the renewals
 1. On [Renewals](#/renewals), choose the season in **Renew into**. A preview shows every invoice it would create: who, who it is billed to, the membership type, the people, the fee, boat storage, any discount and the amount to pay.
@@ -205,7 +205,7 @@ An Admin marks a member as honorary or Toddbrook on their page. At renewal:
 Their membership line shows £0.00 and says why, for example "(honorary: no fee)". Boat storage is still charged. If there is nothing else to pay, the invoice is created Paid and the membership starts Active straight away.
 
 ## How renewal chooses each person's membership type
-Everyone keeps last year's membership type if it still fits their age. If not, they are moved to the best-fitting type, so a junior turning 18 becomes a full member. Ages are taken on 1 February. Anyone with no date of birth is never moved into an age-based type.
+Everyone keeps last year's membership type if it still fits their age. If not, they are moved to the best-fitting type, so a junior who is 18 on 1 January becomes a full member. Ages are taken on 1 January. Anyone with no date of birth is never moved into an age-based type.
 
 Only boats kept at the club (Stored) are charged storage. People still waiting for a boat space are left out.
 
@@ -225,7 +225,7 @@ Who: Admin, Treasurer
 
 Ages count on **1 January** of the membership year, as the constitution says ("over 18 on 1 January"), so someone who is 17 on 1 January can be a Junior for the whole year even after their birthday. For a Junior type, tick **Older members in full-time education may have it too**, so that a student over the top age can still have it. The join form asks "In full-time education"; staff tick or untick it on the member's record. Untick it when they leave education, or the renewal run keeps them on Junior.
 
-For retired types, tick **From UK State Pension age** instead of giving a lowest age. The app works out from each person's date of birth whether they have reached State Pension age (on the day they join, or on 1 February for renewals), so it keeps up as the age rises from 66 to 67 between 2026 and 2028. The screen and the join pages show what it is today, for example *66 years and 4 months*.
+For retired types, tick **From UK State Pension age** instead of giving a lowest age. The app works out from each person's date of birth whether they have reached State Pension age (on the day they join, or on 1 January for renewals), so it keeps up as the age rises from 66 to 67 between 2026 and 2028. The screen and the join pages show what it is today, for example *66 years and 4 months*.
 
 A changed fee applies to invoices raised from then on, not to ones already sent. Types are never deleted, because memberships use them: untick **Available** to stop offering one on the join form and in the renewals. Whether a type covers a family cannot change once anyone has it: add a new type instead.
 

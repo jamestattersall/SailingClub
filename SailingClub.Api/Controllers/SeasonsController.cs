@@ -19,8 +19,8 @@ public class SeasonsController(ClubDbContext db, RenewalService renewals) : Cont
     public async Task<ActionResult<SeasonItem>> Create(SeasonInput input)
     {
         if (input.EndsOn <= input.StartsOn) return Problem("The season must end after it starts.", statusCode: 400);
-        if (input.EndsOn.Month != 1 || input.EndsOn.Day != 31)
-            return Problem("Membership years end on 31 January. Set the season to end on 31 January.", statusCode: 400);
+        if (!MembershipYear.IsYearEnd(input.EndsOn))
+            return Problem("Membership years run 1 January to 31 December, as the constitution says. Set the season to end on 31 December.", statusCode: 400);
         var name = input.Name.Trim();
         if (await db.Seasons.AnyAsync(s => s.Name == name)) return Problem($"A season called {name} already exists.", statusCode: 409);
         var s = new Season { Name = name, StartsOn = input.StartsOn, EndsOn = input.EndsOn, RenewalOpensOn = input.RenewalOpensOn };

@@ -46,6 +46,11 @@ export const HomeView = defineView('#home-tpl', (id, asArticle) => ({
     // and for staff logins that are not linked to a member record.
     welcome: null,
     personal() { return this.store.user && this.welcome ? this.welcome : null; },   // goes as soon as they sign out
+    // In January, last year's membership still counts until the renewal is paid (the grace month): its end date has passed.
+    inGrace() {
+      const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return !!this.welcome?.endsOn && this.welcome.endsOn < today;
+    },
     welcomeHidden() { return !this.pageId && !this.showWelcome && (!!this.site.home || !!this.personal()); },
 
     // An applicant the boat park had no space for chooses: join without a space (the invoice is issued now), or cancel.

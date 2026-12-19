@@ -165,6 +165,6 @@ public class SiteController(ClubDbContext db) : ControllerBase
         if (userId is null) return false;
         var today = DateOnly.FromDateTime(DateTime.Today);
         return await db.Memberships.AnyAsync(x => x.Member.IdentityUserId == userId
-            && x.Status == MembershipStatus.Active && x.Season.EndsOn >= today);
+            && x.Status == MembershipStatus.Active && x.Season.EndsOn >= MembershipYear.CurrentFrom(today));   // last year's still counts in January
     }
 }

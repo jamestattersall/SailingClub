@@ -14,7 +14,7 @@ public static class Joining
 
     public const string Closed = "Online sign-up is not open at the moment. Please contact the club.";
 
-    /// <summary>Someone joining on 31 January belongs to the year that starts the next day; otherwise the year they are in.</summary>
+    /// <summary>Someone joining on 31 December belongs to the year that starts the next day; otherwise the year they are in.</summary>
     public static Task<Season?> SeasonAsync(ClubDbContext db) => BoatCharges.SeasonOnAsync(db, Today.AddDays(1));
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

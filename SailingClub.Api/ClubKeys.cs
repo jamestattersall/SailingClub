@@ -73,5 +73,6 @@ public static class ClubKeys
     /// New members order theirs on the join form.
     /// </summary>
     public static Task<bool> CanOrderAsync(ClubDbContext db, Member member, DateOnly today) =>
-        db.Memberships.AnyAsync(x => x.MemberId == member.MemberId && x.Status == MembershipStatus.Active && x.Season.EndsOn >= today);
+        db.Memberships.AnyAsync(x => x.MemberId == member.MemberId && x.Status == MembershipStatus.Active
+            && x.Season.EndsOn >= MembershipYear.CurrentFrom(today));   // last year's still counts in January
 }
