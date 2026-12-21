@@ -80,6 +80,8 @@ export const HomeView = defineView('#home-tpl', (id, asArticle) => ({
     loadWind() { return api('/weather/wind').then(r => { this.wind = r; }).catch(() => { this.wind = null; }); },
     calm() { return this.wind && this.wind.speed < 0.5; },
     windFrom() { return COMPASS_WORDS[this.wind.compass] ?? this.wind.compass; },
+    // The direction as an adjective: "westerly", "south-westerly", "north-north-easterly".
+    windly() { const w = COMPASS_WORDS[this.wind.compass]; return w ? w + 'erly' : this.wind.compass; },
     windLabel() {
       const w = this.wind;
       if (this.calm()) return 'Wind at Combs: calm';
@@ -89,7 +91,7 @@ export const HomeView = defineView('#home-tpl', (id, asArticle) => ({
     windTime() {
       const at = new Date(this.wind.observedAt), old = Date.now() - at > 30 * 60 * 1000;
       const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      return old ? `Last reading ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}` : `Reading at ${time}`;
+      return old ? `Updated ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}` : `Updated ${time}`;
     },
 
     async load() {

@@ -227,6 +227,11 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .wind-dial .speed{fill:var(--ink);font-size:20px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .wind-dial .unit{fill:var(--ink);font-size:9px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
 .wind-text p{margin:.15rem 0}
+/* The parts sit in a row and move to the next line whole; one breaks inside only if it is too wide for a line on its own.
+   Vue drops the spaces between them, so the gap does the spacing. */
+.wind-text{min-width:0}
+.wind-line{display:flex;flex-wrap:wrap;column-gap:.4em}
+.wind-line span{min-width:0;margin:0}
 .wind-from{font-weight:700}
 .event-list{list-style:none;margin:0;padding:0}
 .event-list li{padding:.6rem 0;border-top:1px solid var(--line)}
