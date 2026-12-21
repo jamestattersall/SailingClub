@@ -2674,8 +2674,7 @@
       </button>
       <!-- The wind at Combs now (home page only), from the club's Ecowitt station. The pointer sits on the ring at the
            direction the wind comes from and points into the dial; the speed is in the middle. -->
-      <section class="wind" v-if="!pageId && wind" aria-labelledby="wind-title">
-        <h2 id="wind-title">Wind at Combs</h2>
+      <section class="wind" v-if="!pageId && wind" aria-label="Wind at Combs">
         <div class="wind-body">
           <svg class="wind-dial" viewBox="0 0 120 120" role="img" :aria-label="windLabel()">
             <defs><clipPath id="wind-face"><circle cx="60" cy="60" r="41"></circle></clipPath></defs>
@@ -2693,7 +2692,7 @@
             <text class="unit" x="60" y="80" text-anchor="middle" v-if="!calm()">knots</text>
           </svg>
           <div class="wind-text">
-            <p class="wind-from" v-if="!calm()">From the {{ windFrom() }} <span class="hint">({{ wind.direction }}°)</span></p>
+            <p class="wind-from" v-if="!calm()">Wind from the {{ windFrom() }} <span class="hint">({{ wind.direction }}°)</span></p>
             <p v-if="wind.gust != null && !calm()">Gusts {{ wind.gust }} knots</p>
             <p class="hint">{{ windTime() }}</p>
           </div>
