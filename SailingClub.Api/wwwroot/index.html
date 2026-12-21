@@ -2692,9 +2692,12 @@
             <text class="unit" x="60" y="80" text-anchor="middle" v-if="!calm()">knots</text>
           </svg>
           <div class="wind-text">
-            <p class="wind-from" v-if="!calm()">Wind from the {{ windFrom() }} <span class="hint">({{ wind.direction }}°)</span></p>
-            <p v-if="wind.gust != null && !calm()">Gusts {{ wind.gust }} knots</p>
-            <p class="hint">{{ windTime() }}</p>
+            <!-- One short line, e.g. "Wind westerly (265°) Gusts 12.8kts Updated 16:12"; parts wrap whole where they fit (app.css). -->
+            <p class="wind-line">
+              <span class="wind-from" v-if="!calm()">Wind {{ windly() }} ({{ wind.direction }}°)</span>
+              <span v-if="wind.gust != null && !calm()">Gusts {{ wind.gust }}kts</span>
+              <span class="hint">{{ windTime() }}</span>
+            </p>
           </div>
         </div>
       </section>
