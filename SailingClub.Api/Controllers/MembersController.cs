@@ -113,7 +113,7 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
 
     /// <summary>
     /// Deletes a member added by mistake, with their login, memberships, duties, qualifications, group places, removed or
-    /// declined boats, cancelled keys and void invoices. Refused while there is anything the club must keep or settle first
+    /// declined boats, cancelled keys, and void or £0.00 invoices. Refused while there is anything the club must keep or settle first
     /// (other invoices, online payments, boats at the club or waiting for a space, keys): someone who has left is marked Resigned instead. The database would cascade to invoices and
     /// their payments, so these checks are what protects the accounts.
     /// </summary>
@@ -129,7 +129,7 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
                 if (m is null) return NotFound();
                 if (await WhyNotDeleteAsync(m) is { } reason) return Problem(reason, statusCode: 409);
 
-                // Only void invoices are left. Other people's records may still point at them (a family's cancelled keys).
+                // Only void invoices, and £0.00 ones covering nobody else, are left. Other people's records may still point at them (a family's cancelled keys).
                 var invoices = await db.Invoices.Include(i => i.Lines).Where(i => i.MemberId == id).ToListAsync();
                 var invoiceIds = invoices.Select(i => i.InvoiceId).ToList();
                 var lineIds = invoices.SelectMany(i => i.Lines).Select(l => l.InvoiceLineId).ToList();
@@ -181,8 +181,15 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
         if (await db.Payments.AnyAsync(p => db.Invoices.Any(i => i.InvoiceId == p.InvoiceId && i.MemberId == id))
             || await db.GoCardlessPayments.AnyAsync(p => p.Invoice.MemberId == id))
             return $"This member has payments on record, which the club must keep. {resign}";
-        if (await db.Invoices.AnyAsync(i => i.MemberId == id && i.Status != InvoiceStatus.Void))
+        // An invoice that came to £0.00 (a free renewal, or fully discounted) never had money on it, so it goes with the member.
+        var live = db.Invoices.Where(i => i.MemberId == id && i.Status != InvoiceStatus.Void);
+        if (await live.AnyAsync(i => i.Lines.Sum(l => l.Amount) != 0))
             return $"This member has invoices. If they were added by mistake, void the invoices on their Invoices page first. {resign}";
+        // Unless it is also somebody else's record: a family's memberships, boat storage or keys.
+        if (await live.AnyAsync(i => db.Memberships.Any(x => x.InvoiceId == i.InvoiceId && x.MemberId != id)
+                || i.Lines.Any(l => db.BoatStorageCharges.Any(c => c.InvoiceLineId == l.InvoiceLineId && c.Boat.OwnerMemberId != id)
+                    || db.KeyRequests.Any(k => k.InvoiceLineId == l.InvoiceLineId && k.MemberId != id))))
+            return $"This member has a £0.00 invoice that also covers other people, such as their family, so the club must keep it. {resign}";
         if (await db.Boats.AnyAsync(b => b.OwnerMemberId == id && (b.Status == BoatStatus.Stored || b.Status == BoatStatus.Requested)))
             return $"This member has a boat at the club or waiting for a space. Remove it on their Boats page, or give it to another owner on the Boats screen, first. {resign}";
         if (await db.KeyRequests.AnyAsync(k => k.MemberId == id && k.Status != KeyStatus.Cancelled))
