@@ -90,6 +90,8 @@ portal, public home page and online sign-up with email verification. See `README
 - Roles: Admin, Treasurer, Secretary, Member. Admin and Secretary may act as a member through the `X-Act-As-Member` header (`ActingMember`);
   invoices viewed that way are Admin only. `js/api.js` adds the header only to `/me` and `/me/*` calls (while `store.actAs` is set), so
   a portal feature that should work while acting for a member must live under `/api/me`.
+  An Admin sets a member's staff roles on their page (`MembersController.SetRoles`), never removing their own Admin role. Logins are
+  re-checked every minute (`SecurityStampValidatorOptions`), so anything that changes the user's own security stamp must call `RefreshSignInAsync`.
 - Events: an `EventType` has default duties (`EventTypeDuty`). Scheduling a `ClubEvent` *copies* them to `DutySlot`s. Editing an event's duties
   never changes the type, and editing the type never changes existing events.
 - Joining online: create a login (parked in `PendingSignup`, emailed link plus a 6-digit code typed on the page, 15 min, 5 tries; verifying creates only the login, name kept as claims), then the

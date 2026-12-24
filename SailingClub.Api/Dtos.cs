@@ -57,6 +57,9 @@ public class MemberInput
 }
 
 public record LoginCreated(string Email, string TemporaryPassword);
+/// <summary>The club office roles a member's login has: Admin, Secretary, Treasurer. IsMe: it is the signed-in user's own login.</summary>
+public record StaffRolesDto(List<string> Roles, bool IsMe);
+public class StaffRolesInput { [Required] public List<string> Roles { get; set; } = []; }
 
 // ---- Invoices
 /// <summary>An invoice in a list. OnlinePaymentPending: a GoCardless payment is in flight (only the member's own list fills it in).</summary>

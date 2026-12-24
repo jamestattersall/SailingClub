@@ -8,7 +8,7 @@ using SailingClub.Infrastructure;
 namespace SailingClub.Api.Controllers;
 
 [ApiController, Route("api/members"), Authorize(Roles = "Admin,Secretary")]
-public class MembersController(ClubDbContext db, UserManager<IdentityUser> users) : ControllerBase
+public class MembersController(ClubDbContext db, UserManager<IdentityUser> users, ILogger<MembersController> log) : ControllerBase
 {
     [HttpGet]
     public async Task<PagedResult<MemberListItem>> List(string? search, MemberStatus? status, bool? noHousehold, int? qualificationId,
@@ -191,6 +191,58 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
             return "This member is the lead of a family. Make someone else the lead member on the family's page first.";
         return null;
     }
+
+    private static readonly string[] StaffRoles = ["Admin", "Secretary", "Treasurer"];
+    private const string NoLogin = "This member has no login yet. Create one before giving them a club office role.";
+
+    /// <summary>The club office roles the member's login has.</summary>
+    [HttpGet("{id:int}/roles"), Authorize(Roles = "Admin")]
+    public async Task<ActionResult<StaffRolesDto>> GetRoles(int id)
+    {
+        var m = await db.Members.AsNoTracking().FirstOrDefaultAsync(x => x.MemberId == id);
+        if (m is null) return NotFound();
+        var user = m.IdentityUserId is null ? null : await users.FindByIdAsync(m.IdentityUserId);
+        if (user is null) return Problem(NoLogin, statusCode: 409);
+        return await RolesOfAsync(user);
+    }
+
+    /// <summary>
+    /// Sets the member's club office roles; they keep the Member role whatever is chosen. Admins cannot take the Admin role
+    /// from themselves, so there is always one left. Someone signed in gets the change within a minute (see Program.cs).
+    /// </summary>
+    [HttpPut("{id:int}/roles"), Authorize(Roles = "Admin")]
+    public async Task<ActionResult<StaffRolesDto>> SetRoles(int id, StaffRolesInput input)
+    {
+        var wanted = input.Roles.Distinct().ToList();
+        if (wanted.Except(StaffRoles).Any()) return Problem("Choose from Admin, Secretary and Treasurer.", statusCode: 400);
+
+        return await Transactions.RunAsync<ActionResult<StaffRolesDto>>(db, async tx =>
+        {
+            var m = await db.Members.FirstOrDefaultAsync(x => x.MemberId == id);
+            if (m is null) return NotFound();
+            var user = m.IdentityUserId is null ? null : await users.FindByIdAsync(m.IdentityUserId);
+            if (user is null) return Problem(NoLogin, statusCode: 409);
+            if (user.Id == users.GetUserId(User) && !wanted.Contains("Admin"))
+                return Problem("You cannot take the Admin role from yourself. Ask another Admin to do it.", statusCode: 409);
+
+            var held = await users.GetRolesAsync(user);
+            var add = wanted.Append("Member").Except(held).ToList();
+            var remove = held.Intersect(StaffRoles).Except(wanted).ToList();
+            foreach (var change in new[] { (Roles: add, Adding: true), (Roles: remove, Adding: false) })
+            {
+                if (change.Roles.Count == 0) continue;
+                var result = change.Adding ? await users.AddToRolesAsync(user, change.Roles) : await users.RemoveFromRolesAsync(user, change.Roles);
+                if (!result.Succeeded) return Problem(string.Join(" ", result.Errors.Select(e => e.Description)), statusCode: 409);
+            }
+            await tx.CommitAsync();
+            log.LogInformation("Login {AdminId} changed the roles of member {MemberId}: added [{Added}], removed [{Removed}]",
+                users.GetUserId(User), id, string.Join(", ", add), string.Join(", ", remove));
+            return await RolesOfAsync(user);
+        });
+    }
+
+    private async Task<StaffRolesDto> RolesOfAsync(IdentityUser user) =>
+        new((await users.GetRolesAsync(user)).Intersect(StaffRoles).Order().ToList(), user.Id == users.GetUserId(User));
 
     private static string TemporaryPassword()
     {

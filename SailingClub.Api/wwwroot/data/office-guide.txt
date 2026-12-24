@@ -24,6 +24,8 @@ If you have forgotten your password, choose **Forgot your password?** on the sig
 
 Boats, Storage and the Boat park map are open to all three.
 
+An Admin gives and takes away these roles on the member's page (see *Giving someone a club office role*).
+
 ## Finding things in a list
 Most lists have a search box at the top. Type part of a name, email, postcode, boat name or sail number and press Enter. Long lists come in pages: use **Previous** and **Next** at the bottom.
 
@@ -102,6 +104,13 @@ Every member signs in with their own email address and password. Staff never kno
 If a member cannot get in, ask them to use **Forgot your password?** on the sign-in page first. If that does not work, an Admin can open the member's page and, under **Member login**, press **Reset password** (or **Create login** if they have none). A temporary password is shown once: pass it on securely. The member can change it under **My details**.
 
 A member needs an email address on their record before they can have a login.
+
+## Giving someone a club office role
+Only an Admin can do this. Open the member's page and, under **Member login**, tick **Admin**, **Secretary** or **Treasurer**, then press **Save roles**. Someone can have more than one. Untick a role to take it away; with none ticked they are an ordinary member. The member needs a login first.
+
+If they are signed in, the change takes effect within about a minute, and they refresh the page to see their new menus.
+
+You cannot take the Admin role from yourself, so there is always an Admin left: ask another Admin to do it. Being in a group, such as a committee, does not give anyone a role here.
 
 # Families
 Who: Admin, Secretary
