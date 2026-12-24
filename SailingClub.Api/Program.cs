@@ -43,6 +43,10 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
 });
 
+// Checks a signed-in login against the database every minute (the default is 30), so a changed role, a password reset or a
+// deleted login takes effect soon without the person signing out.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+
 // Secure by default: every endpoint needs a signed-in user unless marked [AllowAnonymous].
 builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

@@ -245,6 +245,16 @@
         <p class="hint">This is shown once. Pass it on securely; the member can change it under My details.</p>
       </div>
       <p class="actions" v-if="form.email"><button type="button" class="small" @click="makeLogin()">{{ form.hasLogin ? 'Reset password' : 'Create login' }}</button></p>
+      <div v-if="roles">
+        <p>Club office roles</p>
+        <label class="check"><input type="checkbox" value="Admin" v-model="rolePick" :disabled="roles.isMe"> Admin: everything, including the website, logins and roles</label>
+        <label class="check"><input type="checkbox" value="Secretary" v-model="rolePick"> Secretary: members, families, boat park requests and events</label>
+        <label class="check"><input type="checkbox" value="Treasurer" v-model="rolePick"> Treasurer: invoices, payments, renewals, keys, donations and fees</label>
+        <p class="hint">Leave all three unticked for an ordinary member. If they are signed in, a change takes effect within about a minute; they refresh the page to see their new menus.</p>
+        <p class="hint" v-if="roles.isMe">This is you: only another Admin can take away your Admin role.</p>
+        <p class="actions"><button type="button" class="small" :disabled="savingRoles || !rolesChanged()" @click="saveRoles()">Save roles</button></p>
+      </div>
+      <p class="err" v-if="roleError">{{ roleError }}</p>
     </fieldset>
     <p class="err wide" v-if="error">{{ error }}</p>
     <div class="wide actions">

@@ -1,6 +1,6 @@
 import { defineView } from '../defineView.js';
 import { api, describeError } from '../api.js';
-import { store, toast } from '../store.js';
+import { store, toast, roleHas } from '../store.js';
 
 const blank = () => ({ firstName: '', lastName: '', email: '', phone: '', dateOfBirth: null, gender: null, status: 'Active',
   emergencyContactName: '', emergencyContactPhone: '', medicalNotes: '', isHonorary: false, isToddbrook: false, inFullTimeEducation: false, rowVersion: null,
@@ -36,7 +36,27 @@ export const MemberEditView = defineView('#member-edit-tpl', (id) => ({
       if (!confirm(`${verb}? A temporary password is shown once.`)) return;
       this.error = '';
       try { this.login = await api(`/members/${id}/login`, { method: 'POST' }); this.form.hasLogin = true; }
-      catch (e) { this.error = describeError(e); }
+      catch (e) { this.error = describeError(e); return; }
+      if (!this.roles) await this.loadRoles();
+    },
+    // ---- Club office roles (Admin only). roles: { roles, isMe } as saved; rolePick: the ticks.
+    roles: null, rolePick: [], roleError: '', savingRoles: false,
+    applyRoles(r) { this.roles = r; this.rolePick = [...r.roles]; },
+    rolesChanged() { return [...this.rolePick].sort().join() !== [...this.roles.roles].sort().join(); },
+    async loadRoles() {
+      this.roleError = '';
+      try { this.applyRoles(await api(`/members/${id}/roles`)); } catch (e) { this.roleError = describeError(e); }
+    },
+    async saveRoles() {
+      const name = `${this.form.firstName} ${this.form.lastName}`;
+      if (this.rolePick.includes('Admin') && !this.roles.roles.includes('Admin')
+        && !confirm(`Make ${name} an Admin? They will be able to do everything in the club office, including changing other people's roles.`)) return;
+      this.savingRoles = true; this.roleError = '';
+      try {
+        this.applyRoles(await api(`/members/${id}/roles`, { method: 'PUT', body: { roles: this.rolePick } }));
+        toast('Roles saved');
+      } catch (e) { this.roleError = describeError(e); }
+      finally { this.savingRoles = false; }
     },
     // Admin only. The server refuses, and says why, when there are records the club must keep.
     async remove() {
@@ -52,7 +72,8 @@ export const MemberEditView = defineView('#member-edit-tpl', (id) => ({
       finally { this.busy = false; }
     },
     async load() {
-      try { this.form = await api(`/members/${id}`); } catch (e) { this.error = describeError(e); }
+      try { this.form = await api(`/members/${id}`); } catch (e) { this.error = describeError(e); return; }
+      if (this.form.hasLogin && roleHas(store.user, 'Admin')) await this.loadRoles();
     },
     async save() {
       this.busy = true; this.error = '';
