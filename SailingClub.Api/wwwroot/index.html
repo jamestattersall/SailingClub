@@ -1424,7 +1424,18 @@
               </p>
               <p class="hint" v-if="detail.onlinePaymentPending">An online payment for this invoice is being processed. It will show here once the money arrives.</p>
               <p class="hint" v-if="detail.balance > 0 && detail.status !== 'Void' && !store.actAs && !detail.canPayOnline && !detail.onlinePaymentPending">To pay, please contact the club treasurer. Payments are recorded here once received.</p>
-              <p class="hint" v-if="store.actAs">Payments, discounts and voiding are on the Invoices screen.</p>
+              <p class="err" v-if="store.actAs && detail.status === 'Void'">Void{{ detail.voidReason ? ': ' + detail.voidReason : '' }}</p>
+              <div v-if="canVoid()">
+                <p class="actions" v-if="!voiding"><button type="button" class="small" @click="voiding = true">Void this invoice</button></p>
+                <form class="pay" v-else @submit.prevent="voidInvoice()">
+                  <input v-model="voidReason" placeholder="Reason for voiding" maxlength="200" required>
+                  <button class="primary" :disabled="busy">Void invoice</button>
+                  <button type="button" @click="voiding = false">Cancel</button>
+                </form>
+                <p class="hint" v-if="voiding">This invoice is billed to {{ detail.memberName }}. Voiding it removes the pending membership of everyone it covers, such as the rest of a family, and any boat storage charges, and cancels keys ordered on it. Nothing has been paid on it.</p>
+                <p class="err" v-if="error">{{ error }}</p>
+              </div>
+              <p class="hint" v-if="store.actAs">Payments and discounts are on the <a href="#/invoices">Invoices</a> screen.</p>
             </section>
           </td>
         </tr>

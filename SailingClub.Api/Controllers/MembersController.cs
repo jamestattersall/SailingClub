@@ -182,7 +182,7 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
             || await db.GoCardlessPayments.AnyAsync(p => p.Invoice.MemberId == id))
             return $"This member has payments on record, which the club must keep. {resign}";
         if (await db.Invoices.AnyAsync(i => i.MemberId == id && i.Status != InvoiceStatus.Void))
-            return $"This member has invoices. If they were added by mistake, void the invoices on the Invoices screen first. {resign}";
+            return $"This member has invoices. If they were added by mistake, void the invoices on their Invoices page first. {resign}";
         if (await db.Boats.AnyAsync(b => b.OwnerMemberId == id && (b.Status == BoatStatus.Stored || b.Status == BoatStatus.Requested)))
             return $"This member has a boat at the club or waiting for a space. Remove it on their Boats page, or give it to another owner on the Boats screen, first. {resign}";
         if (await db.KeyRequests.AnyAsync(k => k.MemberId == id && k.Status != KeyStatus.Cancelled))

@@ -75,7 +75,7 @@ Only an Admin can delete a member: open their page and press **Delete member**, 
 A member cannot be deleted while they have:
 
 - **payments on record**, including online payments that were started: the club must keep these, so use Resigned.
-- **invoices that are not void**: void them on [Invoices](#/invoices) first, if they were a mistake.
+- **invoices that are not void**: void them on the member's **Invoices** page first, if they were a mistake.
 - **a boat at the club or waiting for a space**: remove it on the member's **Boats** page, or change its owner on [Boats](#/boats), first.
 - **club keys**: unless the order was cancelled on [Keys](#/keys).
 - **a family they lead** with other people in it: make someone else the lead member first.
@@ -187,7 +187,7 @@ An invoice can have one discount. It never takes off more than is still owed, an
 ## Voiding an invoice
 Voiding cancels an invoice that was raised by mistake. Only an invoice with nothing paid on it can be voided.
 
-Open the invoice, press **Void this invoice**, give a reason and press **Void invoice**. This also removes the Pending memberships and boat storage charges on it, and cancels any keys ordered on it.
+Open the invoice on [Invoices](#/invoices), or (Admin only) on the member's own **Invoices** page from the yellow bar. Press **Void this invoice**, give a reason and press **Void invoice**. This also removes the Pending memberships and boat storage charges on it, and cancels any keys ordered on it.
 
 ## What joining part way through the year costs
 Someone joining part way through a membership year pays for the days left in it: the annual fee divided by 365, times the days remaining, never more than the annual fee. The invoice line shows the working. Boat storage fees are not reduced.
