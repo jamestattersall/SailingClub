@@ -111,6 +111,87 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
         return new LoginCreated(user.Email ?? m.Email, password);
     }
 
+    /// <summary>
+    /// Deletes a member added by mistake, with their login, memberships, duties, qualifications, group places, removed or
+    /// declined boats, cancelled keys and void invoices. Refused while there is anything the club must keep or settle first
+    /// (other invoices, online payments, boats at the club or waiting for a space, keys): someone who has left is marked Resigned instead. The database would cascade to invoices and
+    /// their payments, so these checks are what protects the accounts.
+    /// </summary>
+    [HttpDelete("{id:int}"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        try
+        {
+            // The member and their login go together, or not at all. Identity uses this same DbContext.
+            return await Transactions.RunAsync<IActionResult>(db, async tx =>
+            {
+                var m = await db.Members.Include(x => x.Memberships).FirstOrDefaultAsync(x => x.MemberId == id);
+                if (m is null) return NotFound();
+                if (await WhyNotDeleteAsync(m) is { } reason) return Problem(reason, statusCode: 409);
+
+                // Only void invoices are left. Other people's records may still point at them (a family's cancelled keys).
+                var invoices = await db.Invoices.Include(i => i.Lines).Where(i => i.MemberId == id).ToListAsync();
+                var invoiceIds = invoices.Select(i => i.InvoiceId).ToList();
+                var lineIds = invoices.SelectMany(i => i.Lines).Select(l => l.InvoiceLineId).ToList();
+                foreach (var x in await db.Memberships.Where(x => x.MemberId != id && x.InvoiceId != null && invoiceIds.Contains(x.InvoiceId.Value)).ToListAsync())
+                    x.InvoiceId = null;
+                foreach (var k in await db.KeyRequests.Where(k => k.MemberId != id && k.Status == KeyStatus.Cancelled
+                             && k.InvoiceLineId != null && lineIds.Contains(k.InvoiceLineId.Value)).ToListAsync())
+                    k.InvoiceLineId = null;
+
+                // Only removed and declined boats are left. A storage charge may be on the family lead's invoice: that invoice and
+                // its line (which names the boat) stay as they are; only the "already billed" marker goes with the boat.
+                db.BoatStorageCharges.RemoveRange(await db.BoatStorageCharges.Where(c => c.Boat.OwnerMemberId == id).ToListAsync());
+                db.Boats.RemoveRange(await db.Boats.Where(b => b.OwnerMemberId == id).ToListAsync());
+                db.KeyRequests.RemoveRange(await db.KeyRequests.Where(k => k.MemberId == id).ToListAsync());
+                db.Donations.RemoveRange(await db.Donations.Where(d => d.MemberId == id).ToListAsync());
+                db.Invoices.RemoveRange(invoices);
+                db.Members.Remove(m);
+                await db.SaveChangesAsync();
+
+                // A family with nobody left in it goes too.
+                if (m.HouseholdId is int familyId)
+                    await db.Households.Where(h => h.HouseholdId == familyId && !h.Members.Any()).ExecuteDeleteAsync();
+                await AddressQueries.PruneAsync(db);
+
+                if (m.IdentityUserId is not null && await users.FindByIdAsync(m.IdentityUserId) is { } login)
+                {
+                    // A staff login stays, as staff who are not members; anyone else's login is deleted.
+                    var isStaff = (await users.GetRolesAsync(login)).Any(r => r != "Member");
+                    var result = !isStaff ? await users.DeleteAsync(login)
+                        : await users.IsInRoleAsync(login, "Member") ? await users.RemoveFromRoleAsync(login, "Member")
+                        : IdentityResult.Success;
+                    if (!result.Succeeded) return Problem(string.Join(" ", result.Errors.Select(e => e.Description)), statusCode: 409);
+                }
+                await tx.CommitAsync();
+                return NoContent();
+            });
+        }
+        catch (DbUpdateException) // includes a concurrent edit; nothing was deleted
+        { return Problem("This member's records changed or are still in use, so nothing was deleted. Reload the page and try again.", statusCode: 409); }
+    }
+
+    /// <summary>Why a member cannot be deleted, in words staff can act on, or null when they can.</summary>
+    private async Task<string?> WhyNotDeleteAsync(Member m)
+    {
+        const string resign = "If they have left the club, set their status to Resigned instead.";
+        var id = m.MemberId;
+        if (m.IdentityUserId is not null && m.IdentityUserId == users.GetUserId(User))
+            return "You cannot delete your own member record.";
+        if (await db.Payments.AnyAsync(p => db.Invoices.Any(i => i.InvoiceId == p.InvoiceId && i.MemberId == id))
+            || await db.GoCardlessPayments.AnyAsync(p => p.Invoice.MemberId == id))
+            return $"This member has payments on record, which the club must keep. {resign}";
+        if (await db.Invoices.AnyAsync(i => i.MemberId == id && i.Status != InvoiceStatus.Void))
+            return $"This member has invoices. If they were added by mistake, void the invoices on the Invoices screen first. {resign}";
+        if (await db.Boats.AnyAsync(b => b.OwnerMemberId == id && (b.Status == BoatStatus.Stored || b.Status == BoatStatus.Requested)))
+            return $"This member has a boat at the club or waiting for a space. Remove it on their Boats page, or give it to another owner on the Boats screen, first. {resign}";
+        if (await db.KeyRequests.AnyAsync(k => k.MemberId == id && k.Status != KeyStatus.Cancelled))
+            return $"This member has a club key on record, which the club must keep unless the order is cancelled on the Keys screen. {resign}";
+        if (m.HouseholdId is int familyId && m.IsBillingContact && await db.Members.AnyAsync(x => x.HouseholdId == familyId && x.MemberId != id))
+            return "This member is the lead of a family. Make someone else the lead member on the family's page first.";
+        return null;
+    }
+
     private static string TemporaryPassword()
     {
         const string lower = "abcdefghijkmnpqrstuvwxyz", upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", digits = "23456789", symbols = "!@#$%*?";

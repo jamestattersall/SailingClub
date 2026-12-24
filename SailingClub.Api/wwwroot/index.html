@@ -249,6 +249,7 @@
     <p class="err wide" v-if="error">{{ error }}</p>
     <div class="wide actions">
       <button class="primary" :disabled="busy">Save changes</button>
+      <button type="button" v-if="can('Admin') && form.memberId" @click="remove()" :disabled="busy">Delete member</button>
     </div>
   </form>
 </template>
