@@ -72,12 +72,12 @@ Set it on the member's page and press **Save changes**. Status is separate from 
 ## Deleting a member
 Deleting is for someone added by mistake, such as a duplicate. If a member has left the club, set their status to **Resigned** instead, so their history is kept.
 
-Only an Admin can delete a member: open their page and press **Delete member**, beside **Save changes**. Their login, memberships, duties, qualifications, places in groups, removed or declined boats and any void invoices are deleted too. This cannot be undone. Someone who also has a staff login keeps it.
+Only an Admin can delete a member: open their page and press **Delete member**, beside **Save changes**. Their login, memberships, duties, qualifications, places in groups, removed or declined boats and any void or £0.00 invoices are deleted too. This cannot be undone. Someone who also has a staff login keeps it.
 
 A member cannot be deleted while they have:
 
 - **payments on record**, including online payments that were started: the club must keep these, so use Resigned.
-- **invoices that are not void**: void them on the member's **Invoices** page first, if they were a mistake.
+- **invoices that are not void**: void them on the member's **Invoices** page first, if they were a mistake. One that came to £0.00, such as a free renewal, does not need voiding, unless it also covers other people, such as their family: then use Resigned.
 - **a boat at the club or waiting for a space**: remove it on the member's **Boats** page, or change its owner on [Boats](#/boats), first.
 - **club keys**: unless the order was cancelled on [Keys](#/keys).
 - **a family they lead** with other people in it: make someone else the lead member first.
