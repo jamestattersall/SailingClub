@@ -33,6 +33,9 @@ portal, public home page and online sign-up with email verification. See `README
 
 ## Domain rules to keep
 - A family is a `Household`; its lead is the `Member` with `IsBillingContact`. One invoice per family, billed to the lead.
+- Deleting a member (`MembersController.Delete`, Admin) is only for mistakes; leavers are set to Resigned. The database cascades from Member to
+  invoices and payments, so `WhyNotDeleteAsync` must refuse anyone with payments, non-void invoices, Stored or Requested boats, or live keys (Removed and Declined boats go with the member). Anything new that
+  belongs to a member needs a decision there. A login with a staff role is kept; any other is deleted with the member.
 - Addresses belong to members and are shared rows. A family always lives at one address, so moving one family member moves them all.
   Call `AddressQueries.PruneAsync` after anything that can leave an address with nobody living there.
 - Membership seasons run 1 Jan – 31 Dec, as the constitution says (creating a season requires `EndsOn` = 31 Dec; `MembershipYear`). Renewal

@@ -67,6 +67,19 @@ Status says whether someone is still part of the club:
 
 Set it on the member's page and press **Save changes**. Status is separate from a membership year: whether this year is paid shows under **Memberships** on their page (Pending until the invoice is paid, then Active).
 
+## Deleting a member
+Deleting is for someone added by mistake, such as a duplicate. If a member has left the club, set their status to **Resigned** instead, so their history is kept.
+
+Only an Admin can delete a member: open their page and press **Delete member**, beside **Save changes**. Their login, memberships, duties, qualifications, places in groups, removed or declined boats and any void invoices are deleted too. This cannot be undone. Someone who also has a staff login keeps it.
+
+A member cannot be deleted while they have:
+
+- **payments on record**, including online payments that were started: the club must keep these, so use Resigned.
+- **invoices that are not void**: void them on [Invoices](#/invoices) first, if they were a mistake.
+- **a boat at the club or waiting for a space**: remove it on the member's **Boats** page, or change its owner on [Boats](#/boats), first.
+- **club keys**: unless the order was cancelled on [Keys](#/keys).
+- **a family they lead** with other people in it: make someone else the lead member first.
+
 ## Changing a member's address
 On the member's page, under **Address**, choose one of:
 

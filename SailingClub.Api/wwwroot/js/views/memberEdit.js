@@ -38,6 +38,19 @@ export const MemberEditView = defineView('#member-edit-tpl', (id) => ({
       try { this.login = await api(`/members/${id}/login`, { method: 'POST' }); this.form.hasLogin = true; }
       catch (e) { this.error = describeError(e); }
     },
+    // Admin only. The server refuses, and says why, when there are records the club must keep.
+    async remove() {
+      const name = `${this.form.firstName} ${this.form.lastName}`;
+      if (!confirm(`Delete ${name}? This also deletes their login, memberships, duties, removed boats and any void invoices, and cannot be undone. `
+        + 'If they have left the club, set their status to Resigned instead.')) return;
+      this.busy = true; this.error = '';
+      try {
+        await api(`/members/${id}`, { method: 'DELETE' });
+        toast(`${name} deleted`);
+        location.hash = '#/members';
+      } catch (e) { this.error = describeError(e); }
+      finally { this.busy = false; }
+    },
     async load() {
       try { this.form = await api(`/members/${id}`); } catch (e) { this.error = describeError(e); }
     },
