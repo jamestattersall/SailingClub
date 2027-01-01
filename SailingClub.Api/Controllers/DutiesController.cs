@@ -72,6 +72,9 @@ public class DutiesController(ClubDbContext db) : ControllerBase
         var a = await db.DutyAssignments.FindAsync(id, memberId);
         if (a is null) return NotFound();
         a.Status = request.Status;
+        // No longer up for a swap: forget who had accepted.
+        if (a.Status != DutyStatus.Offered)
+            db.DutySwapOffers.RemoveRange(await db.DutySwapOffers.Where(x => x.DutySlotId == id && x.MemberId == memberId).ToListAsync());
         await db.SaveChangesAsync();
         return NoContent();
     }

@@ -69,8 +69,13 @@ portal, public home page and online sign-up with email verification. See `README
   may change either flag (`MembersController.Update`). Joining fees are unaffected (the flags are set after someone joins).
 - Qualifications (`Qualification`, `MemberQualification`, `QualificationsController`, `#/qualifications`): Admin keeps the list; members tick
   theirs on Account (`/api/me/qualifications`). `EventTypeDuty` and `DutySlot` have an optional `QualificationId`, copied when scheduling.
-  Only holders can be put on such a duty: checked (`QualificationRules.MissingAsync`) on staff assign, member sign-up and take-over. Changing
+  Only holders can be put on such a duty: checked (`QualificationRules.MissingAsync`) on staff assign, member sign-up and swaps. Changing
   a duty's requirement always saves; people already on it who lack it stay on, flagged (`DutyAssignmentDto.Qualified`). Retired qualifications can be kept but not newly chosen; held or needed ones are not deleted.
+- Duty swaps (`DutySwapOffer`, `/api/me/duties/{slot}/swap...`): a member requests a swap (status `Offered`, shown as "Swap requested"; the duty
+  stays theirs), others accept (an offer row; nothing moves), and the requester chooses one of an accepting member's duties: both move in one
+  save. `MeController.SwappableDuties` is the one rule for what can be exchanged. Offers are cleared when a duty stops being `Offered`; those a
+  member made are removed in code when the member is deleted. Members cannot drop out; staff remove them on the event.
+  `DutySwapMail` emails the requester when someone accepts, and both members when the duties are swapped.
 - Groups (`ClubGroup`, `GroupMember` with an optional `Position`, `GroupsController`, `#/groups`, Admin and Secretary): who is in club
   groups such as the Sailing Committee. Members see theirs read-only on Account (`/api/me/groups`). Deleting a group or a member cascades.
 - Discounts are manual categories (fixed or percent), applied to the invoice total, or in the renewals preview. A discount is one negative

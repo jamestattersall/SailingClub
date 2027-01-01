@@ -242,8 +242,10 @@ Admin/Secretary run the club calendar at **Events calendar** (`#/duties`): a mon
 - **Groups** (`#/groups`, Admin and Secretary): club groups such as the Sailing Committee. Add members with an optional position
   (Chair, Secretary…), remove them, and copy the group's email addresses. Members see their groups on Account. Deleting a group or a
   member removes their places in groups.
-Members see their events' duties under My duties, and can sign up to open duties, drop out (at least 2 days ahead), or offer a duty for cover
-which another member can take over. Capacity checks on sign-up are best effort, so two people signing up at the same moment could over-fill a duty.
+Members see their events' duties under My duties, and can sign up to open duties. **Request swap** offers one of their duties to other members as a
+swap; it stays theirs meanwhile. Members who accept (they need a coming duty to give in exchange) are listed under the duty, and the member who
+asked picks one of their duties: the two then change hands together.
+The member who asked is emailed when someone accepts, and both are emailed when the duties are swapped (`DutySwapMail`). Members cannot drop out themselves; Admin/Secretary can take them off the event. Capacity checks on sign-up are best effort, so two people signing up at the same moment could over-fill a duty.
 In Development a set of demo race days is seeded.
 
 ## A member's page (office view)

@@ -485,13 +485,25 @@ public class MyProfileInput
     [StringLength(1000)] public string? MedicalNotes { get; set; }
 }
 
-/// <summary>A duty on the member's Duties page. Qualification: what it needs, or null. Qualified: the member holds it (or none is needed).</summary>
+/// <summary>
+/// A duty on the member's Duties page. Qualification: what it needs, or null. Qualified: the member holds it (or none is needed).
+/// SwapOffers: for their own duty with a swap requested, who has accepted.
+/// </summary>
 public record DutyView(int DutySlotId, DateOnly Date, string EventTitle, string Role, string? Notes, int Required, int Filled, DutyStatus? MyStatus,
-    string? Qualification, bool Qualified);
-public record CoverView(int DutySlotId, DateOnly Date, string EventTitle, string Role, string? Notes, int FromMemberId, string FromName,
-    string? Qualification, bool Qualified);
-public record MyDuties(List<DutyView> Mine, List<DutyView> Open, List<CoverView> NeedCover);
-public record TakeRequest(int FromMemberId);
+    string? Qualification, bool Qualified, List<SwapOfferView> SwapOffers);
+/// <summary>A member who has accepted a swap, and which of their duties can be taken in exchange.</summary>
+public record SwapOfferView(int MemberId, string Name, List<SwapChoice> Duties);
+public record SwapChoice(int DutySlotId, DateOnly Date, string EventTitle, string Role, string? Notes);
+/// <summary>
+/// Another member's duty with a swap requested. Accepted: this member has accepted and is waiting for the other to choose.
+/// HasDutyToSwap: this member has a duty the other could take in exchange.
+/// </summary>
+public record SwapWantedView(int DutySlotId, DateOnly Date, string EventTitle, string Role, string? Notes, int FromMemberId, string FromName,
+    string? Qualification, bool Qualified, bool Accepted, bool HasDutyToSwap);
+public record MyDuties(List<DutyView> Mine, List<DutyView> Open, List<SwapWantedView> SwapsWanted);
+public record SwapRequest(int FromMemberId);
+/// <summary>The duty to take in exchange: one of WithMemberId's.</summary>
+public record ChooseSwapRequest(int WithMemberId, int TheirDutySlotId);
 
 // ---- Family (lead member adds the rest of the family)
 public record FamilyMemberView(int MemberId, string Name, bool IsLead, DateOnly? DateOfBirth, MembershipStatus? Status);

@@ -145,6 +145,7 @@ public class MembersController(ClubDbContext db, UserManager<IdentityUser> users
                 db.Boats.RemoveRange(await db.Boats.Where(b => b.OwnerMemberId == id).ToListAsync());
                 db.KeyRequests.RemoveRange(await db.KeyRequests.Where(k => k.MemberId == id).ToListAsync());
                 db.Donations.RemoveRange(await db.Donations.Where(d => d.MemberId == id).ToListAsync());
+                db.DutySwapOffers.RemoveRange(await db.DutySwapOffers.Where(x => x.OfferedByMemberId == id).ToListAsync());
                 db.Invoices.RemoveRange(invoices);
                 db.Members.Remove(m);
                 await db.SaveChangesAsync();

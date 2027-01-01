@@ -19,6 +19,7 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
     public DbSet<ClubEvent> ClubEvents => Set<ClubEvent>();
     public DbSet<DutySlot> DutySlots => Set<DutySlot>();
     public DbSet<DutyAssignment> DutyAssignments => Set<DutyAssignment>();
+    public DbSet<DutySwapOffer> DutySwapOffers => Set<DutySwapOffer>();
     public DbSet<DiscountCategory> DiscountCategories => Set<DiscountCategory>();
     public DbSet<Qualification> Qualifications => Set<Qualification>();
     public DbSet<MemberQualification> MemberQualifications => Set<MemberQualification>();
@@ -160,6 +161,14 @@ public class ClubDbContext(DbContextOptions<ClubDbContext> options) : IdentityDb
             e.HasKey(x => new { x.DutySlotId, x.MemberId });
             e.HasOne(x => x.Slot).WithMany(s => s.Assignments).HasForeignKey(x => x.DutySlotId);
             e.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId);
+        });
+        b.Entity<DutySwapOffer>(e =>
+        {
+            e.HasKey(x => new { x.DutySlotId, x.MemberId, x.OfferedByMemberId });
+            // The offers go with the duty they answer.
+            e.HasOne(x => x.Assignment).WithMany(a => a.SwapOffers).HasForeignKey(x => new { x.DutySlotId, x.MemberId }).OnDelete(DeleteBehavior.Cascade);
+            // SQL Server allows only one cascade path from Member, so deleting a member removes the offers they made in code.
+            e.HasOne(x => x.OfferedBy).WithMany().HasForeignKey(x => x.OfferedByMemberId).OnDelete(DeleteBehavior.NoAction);
         });
         b.Entity<Qualification>(e =>
         {
