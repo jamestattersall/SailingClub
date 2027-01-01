@@ -186,6 +186,19 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
+        if (!await db.SiteMenuItems.AnyAsync(i => i.Placement != MenuPlacement.Office && i.Url == "#/forecast"))
+        {
+            // The forecast page's menu item, at the bottom of the left toolbar; also added to sites set up before the page existed.
+            // (If it is deleted, it comes back on the next start: hide it instead on the Website menus screen.)
+            var lastOrder = await db.SiteMenuItems.Where(i => i.ParentId == null && i.Placement == MenuPlacement.Left)
+                .MaxAsync(i => (int?)i.SortOrder) ?? 0;
+            db.SiteMenuItems.Add(new SiteMenuItem
+            {
+                Label = "7-day forecast", Placement = MenuPlacement.Left, SortOrder = lastOrder + 1, Kind = MenuItemKind.Url, Url = "#/forecast"
+            });
+            await db.SaveChangesAsync();
+        }
+
         if (!await db.SiteMenuItems.AnyAsync(i => i.ParentId == null && i.Placement == MenuPlacement.Office))
         {
             // The club office side panel menu, grouped. Admins change it on the Website menus screen (Club office menu).

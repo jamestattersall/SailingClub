@@ -245,6 +245,19 @@ fieldset.addr>div{display:grid;gap:.5rem}
   .home-left{max-width:none;margin-top:1rem}
 }
 
+/* 7-day forecast (#/forecast): days, each opening to its hours. Scrolls sideways on a narrow screen. */
+.home-page .forecast{background:rgba(255,255,255,.95)}
+.forecast-scroll{overflow-x:auto}
+.forecast td,.forecast th{white-space:nowrap}
+.forecast-toggle{background:none;border:0;padding:.25rem 0;color:var(--mooring);font-weight:700;font-size:1rem}
+.forecast-toggle::before{content:"\25B8";display:inline-block;width:1.1em}
+.forecast-toggle[aria-expanded=true]::before{content:"\25BE"}
+.forecast-name{color:var(--ink);font-size:1rem}
+.forecast-hour,.forecast-panel{background:#eaf1f6}
+.forecast-panel td{padding-top:.25rem;padding-bottom:.25rem}
+.forecast-hour th{padding-left:2rem}
+.wind-arrow{width:1.3em;height:1.3em;vertical-align:-.3em;fill:none;stroke:var(--mooring);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+
 /* Website menus screen */
 .menu-what{overflow-wrap:anywhere;max-width:22rem}
 .menu-actions{justify-content:flex-end}

@@ -2527,6 +2527,70 @@
   </ul>
 </template>
 
+<!-- The 7-day forecast, beside the same left toolbar as the home page. -->
+<template id="forecast-tpl">
+  <div class="home-page">
+  <div class="home-frame">
+  <div class="home-grid no-events" :class="{ 'has-left': site.left.length > 0 }">
+    <nav class="home-left" v-if="site.left.length" aria-label="Club information">
+      <menu-items :items="site.left" mode="tree"></menu-items>
+    </nav>
+    <div class="home-main">
+      <article class="site-content forecast">
+        <h1>7-day forecast for Combs</h1>
+        <p class="hint" v-if="loading">Loading...</p>
+        <p class="err" v-if="error" role="alert">{{ error }}</p>
+        <template v-if="forecast">
+          <p class="hint">Each day covers the daylight hours. Winds are in knots, and the arrow shows the way the wind is blowing.
+            Open Hour by hour under the first two days for every hour to come, or choose a later day for its daylight hours.</p>
+          <div class="forecast-scroll" tabindex="0" role="region" aria-label="Forecast table">
+            <table>
+              <thead><tr><th>Day</th><th>Wind (knots)</th><th>Strongest gust</th><th>Wind from</th><th>Temperature</th><th>Lowest visibility</th><th>Sunset</th><th>Dusk</th></tr></thead>
+              <tbody>
+                <template v-for="(d, n) in forecast.days" :key="d.date">
+                  <tr class="forecast-day">
+                    <th scope="row">
+                      <span class="forecast-name" v-if="hasPanel(n)">{{ fmtDay(d.date) }}</span>
+                      <button type="button" class="forecast-toggle" v-else :aria-expanded="String(!!open[d.date])" @click="toggle(d.date)">{{ fmtDay(d.date) }}</button>
+                    </th>
+                    <td><strong>{{ range(d.lowSpeed, d.highSpeed) }}</strong></td>
+                    <td>{{ d.maxGust }}</td>
+                    <td><svg class="wind-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V3M6 9l6-6 6 6" :transform="'rotate(' + (d.direction + 180) + ' 12 12)'"></path></svg> {{ d.compass }}</td>
+                    <td>{{ range(d.lowTemperature, d.highTemperature) }}°C</td>
+                    <td>{{ visibility(d.lowestVisibility) }}</td>
+                    <td>{{ d.sunset }}</td>
+                    <td>{{ d.dusk }}</td>
+                  </tr>
+                  <tr class="forecast-panel" v-if="hasPanel(n)">
+                    <td colspan="8"><button type="button" class="forecast-toggle" :aria-expanded="String(!!open[d.date])" @click="toggle(d.date)"
+                      :aria-label="'Hour by hour, ' + fmtDay(d.date)">Hour by hour</button></td>
+                  </tr>
+                  <template v-if="open[d.date]">
+                    <tr class="forecast-hour" v-for="h in d.hours" :key="h.time">
+                      <th scope="row">{{ h.time }}</th>
+                      <td>{{ h.speed }}</td>
+                      <td>{{ h.gust }}</td>
+                      <td><svg class="wind-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V3M6 9l6-6 6 6" :transform="'rotate(' + (h.direction + 180) + ' 12 12)'"></path></svg> {{ h.compass }}</td>
+                      <td>{{ h.temperature }}°C</td>
+                      <td>{{ visibility(h.visibility) }}</td>
+                      <td colspan="2"></td>
+                    </tr>
+                  </template>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <!-- Open-Meteo's licence (CC BY 4.0) asks for this credit and link. -->
+          <p class="hint">Updated {{ updated() }}. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>.
+            A forecast is only a guide: check the conditions at the reservoir before you go out.</p>
+        </template>
+      </article>
+    </div>
+  </div>
+  </div>
+  </div>
+</template>
+
 <template id="home-tpl">
   <!-- home-page fills the window with the club blue; home-frame is as tall as the pictures, or the content when that is taller. -->
   <div class="home-page" :class="{ 'has-pictures': site.pictures.length > 0 }" :style="pictureRatio ? { '--picture-ratio': pictureRatio } : null">
