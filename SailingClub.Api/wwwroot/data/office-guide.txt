@@ -373,6 +373,8 @@ When clicked, an item can:
 
 Use the arrows to reorder. Untick **Show on the website** to hide an item without deleting it. **Members only** shows it only to signed-in members with a paid membership, and to staff.
 
+The **7-day forecast** item in the left toolbar opens the weather forecast page. To take it off the website, hide it rather than deleting it: a deleted one comes back when the site restarts.
+
 ## The club office menu
 The menu down the left of the club office is edited on [Website menus](#/website) too, under **Club office menu**. Its items either go to a page of the club office or just open their sub-items. To add one, open the page first and copy the end of its address from the # (for example #/members), then choose **Go to a page of the club office** and paste it in.
 

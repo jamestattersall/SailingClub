@@ -114,7 +114,8 @@ portal, public home page and online sign-up with email verification. See `README
 - Public endpoints that create things (sign-up, verify, resend, login) are rate limited by the "signup" and "login" policies.
 - Seeded admin and demo logins are for Development only. Secrets (SMTP password, GoCardless, Ecowitt keys) go in user-secrets, never in the repo.
 - Outside services are called from the server, never the browser (the CSP allows this site only): e.g. the home page wind,
-  `EcowittWind` (Ecowitt's public v3 API, cached two minutes) behind the anonymous `GET /api/weather/wind`.
+  `EcowittWind` (Ecowitt's public v3 API, cached two minutes) behind the anonymous `GET /api/weather/wind`, and the 7-day forecast (`#/forecast`),
+  `OpenMeteoForecast` (Open-Meteo, no key, cached five minutes, must be credited on the page) behind `GET /api/weather/forecast`.
 - `SecurityHeaders.cs` adds nosniff, no framing and a Content-Security-Policy on the page: scripts, styles, pictures and
   data from this site only. No inline scripts (the import map is allowed by a hash worked out at start-up) and no CDNs;
   `'unsafe-eval'` is there only because Vue compiles the templates in the browser.

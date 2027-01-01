@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router';
 import { store, roleHas, homeFor, stillJoining, canBecomeMember } from './store.js';
 import { api } from './api.js';
 import { HomeView } from './views/home.js';
+import { ForecastView } from './views/forecast.js';
 import { LoginView } from './views/login.js';
 import { SignupView } from './views/signup.js';
 import { CreateAccountView } from './views/createAccount.js';
@@ -58,6 +59,8 @@ const routes = [
   { path: '/page/:id(\\d+)', component: HomeView, props: true, meta: { page: 'home', public: true } },
   // An article (sections, optionally FAQ style) from a public menu, by the menu item's id, in the same layout.
   { path: '/article/:id(\\d+)', component: HomeView, props: r => ({ id: r.params.id, asArticle: true }), meta: { page: 'home', public: true } },
+  // The 7-day weather forecast, from the left toolbar on the home page.
+  { path: '/forecast', component: ForecastView, meta: { page: 'forecast', public: true } },
   { path: '/login', component: LoginView, meta: { page: 'login', public: true } },
   { path: '/verify', component: VerifyView, props: r => ({ token: String(r.query.token ?? '') }), meta: { page: 'verify', public: true } },
   // Joining online. The Join links open the membership information page; its Apply to join button opens the form that

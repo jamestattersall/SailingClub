@@ -6,6 +6,7 @@
     <PackageReference Include="MailKit" Version="5.1.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" PrivateAssets="all" />
     <PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
+    <PackageReference Include="SunCalcSharp" Version="1.0.5" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SailingClub.Domain\SailingClub.Domain.csproj" />

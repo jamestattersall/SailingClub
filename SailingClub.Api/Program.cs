@@ -85,6 +85,9 @@ builder.Services.AddScoped<GoCardlessService>();
 builder.Services.Configure<EcowittOptions>(builder.Configuration.GetSection("Ecowitt"));
 builder.Services.AddHttpClient("Ecowitt");
 builder.Services.AddSingleton<EcowittWind>();
+// The 7-day forecast page. Open-Meteo needs no key.
+builder.Services.AddHttpClient("OpenMeteo");
+builder.Services.AddSingleton<OpenMeteoForecast>();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers(o => o.Filters.Add<AntiforgeryFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

@@ -313,6 +313,15 @@ an Application Key and an API Key; the station's MAC address is on its device pa
 `dotnet user-secrets set "Ecowitt:Mac" "..." --project SailingClub.Api`
 The "Weather at Combs" menu item is separate: it links to the station's public share page on ecowitt.net.
 
+## 7-day forecast
+`#/forecast` (public) shows the next seven days at Combs Reservoir: wind strength, gusts, direction, temperature, visibility, sunset
+and dusk. Each day sums up its daylight hours. Today and tomorrow have an Hour by hour panel with every hour still to come; a
+later day opens to its daylight hours. Dusk is when civil twilight ends (the sun 6 degrees below the horizon), worked out with the SunCalcSharp package. It comes live from Open-Meteo (`OpenMeteoForecast`,
+`GET /api/weather/forecast`, anonymous), which needs no key and is free for non-commercial use as long as the page credits them.
+The server keeps a forecast for five minutes, and through an outage shows the last one for up to three hours.
+Its "7-day forecast" item in the left toolbar is added when the app starts if no public menu links to the page. To remove it, hide it on
+Website menus; a deleted one comes back on the next start.
+
 ## Club keys
 A key is lent on a deposit (£40 to start with; an Admin changes it at the top of the **Keys** page, and each key keeps the deposit it
 was charged). It can be ordered:

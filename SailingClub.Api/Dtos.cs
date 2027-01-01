@@ -222,6 +222,16 @@ public record BoatSpaceResult(string? Space);
 /// </summary>
 public record WindReading(decimal Speed, decimal? Gust, int Direction, string Compass, string Unit, DateTimeOffset ObservedAt);
 
+/// <summary>The 7-day forecast (see OpenMeteoForecast). FetchedAt: when Open-Meteo was last asked.</summary>
+public record WeatherForecast(DateTimeOffset FetchedAt, List<ForecastDay> Days);
+/// <summary>
+/// One day, summed up over its daylight hours. Winds in knots, temperatures in °C, LowestVisibility in metres, Sunset and
+/// Dusk "HH:mm" UK time. Hours: every hour still to come for today and tomorrow, the daylight hours for later days. Direction: degrees the wind mainly comes from, Compass its 16-point name.
+/// </summary>
+public record ForecastDay(DateOnly Date, string Sunset, string? Dusk, int LowSpeed, int HighSpeed, int MaxGust, int Direction, string Compass,
+    int LowTemperature, int HighTemperature, int? LowestVisibility, List<ForecastHour> Hours);
+public record ForecastHour(string Time, int Speed, int Gust, int Direction, string Compass, int Temperature, int? Visibility);
+
 // ---- The boat park map (see BoatParkMap)
 /// <summary>Missing: codes on the plan with no storage space. Extra: spaces not on the plan. Changed: spaces whose area differs or that are inactive.</summary>
 public record MapCheck(List<string> Missing, List<MapCheckExtra> Extra, int Changed);
