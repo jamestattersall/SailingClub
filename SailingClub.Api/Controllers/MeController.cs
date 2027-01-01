@@ -240,22 +240,33 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
 
         var mine = new List<DutyView>();
         var open = new List<DutyView>();
-        var cover = new List<CoverView>();
+        var swaps = new List<SwapWantedView>();
+        var offers = await db.DutySwapOffers.AsNoTracking().Where(x => x.MemberId == m.MemberId || x.OfferedByMemberId == m.MemberId)
+            .OrderBy(x => x.OfferedBy.LastName).ThenBy(x => x.OfferedBy.FirstName)
+            .Select(x => new { x.DutySlotId, x.MemberId, x.OfferedByMemberId, Name = x.OfferedBy.FirstName + " " + x.OfferedBy.LastName }).ToListAsync();
         foreach (var s in slots)
         {
             var here = assignments.Where(a => a.DutySlotId == s.DutySlotId).ToList();
             var me = here.FirstOrDefault(a => a.MemberId == m.MemberId);
             var qualified = s.QualificationId is not { } q || held.Contains(q);
-            var view = new DutyView(s.DutySlotId, s.Date, s.EventTitle, s.Role, s.Notes, s.RequiredCount, here.Count, me?.Status, s.Qualification, qualified);
+            var accepted = new List<SwapOfferView>();
+            if (me?.Status == DutyStatus.Offered && s.Date >= today)
+                foreach (var o in offers.Where(x => x.DutySlotId == s.DutySlotId && x.MemberId == m.MemberId))
+                    accepted.Add(new SwapOfferView(o.OfferedByMemberId, o.Name, await SwappableDuties(o.OfferedByMemberId, m.MemberId)
+                        .OrderBy(x => x.ClubEvent.Date).ThenBy(x => x.Role)
+                        .Select(x => new SwapChoice(x.DutySlotId, x.ClubEvent.Date, x.ClubEvent.Title, x.Role, x.Notes)).ToListAsync()));
+            var view = new DutyView(s.DutySlotId, s.Date, s.EventTitle, s.Role, s.Notes, s.RequiredCount, here.Count, me?.Status, s.Qualification, qualified, accepted);
             if (me is not null) mine.Add(view);
             else if (s.Date >= today)
             {
                 if (here.Count < s.RequiredCount) open.Add(view);
                 foreach (var o in here.Where(a => a.Status == DutyStatus.Offered))
-                    cover.Add(new CoverView(s.DutySlotId, s.Date, s.EventTitle, s.Role, s.Notes, o.MemberId, o.Name, s.Qualification, qualified));
+                    swaps.Add(new SwapWantedView(s.DutySlotId, s.Date, s.EventTitle, s.Role, s.Notes, o.MemberId, o.Name, s.Qualification, qualified,
+                        offers.Any(x => x.DutySlotId == s.DutySlotId && x.MemberId == o.MemberId && x.OfferedByMemberId == m.MemberId),
+                        await SwappableDuties(m.MemberId, o.MemberId).AnyAsync()));
             }
         }
-        return new MyDuties(mine, open, cover);
+        return new MyDuties(mine, open, swaps);
     }
 
     [HttpPost("duties/{slotId:int}/signup")]
@@ -273,55 +284,114 @@ public class MeController(ClubDbContext db, UserManager<IdentityUser> users) : C
         return await SaveAsync();
     }
 
-    /// <summary>Drop out of a duty. Only possible two or more days ahead; closer than that, offer it for cover instead.</summary>
-    [HttpPost("duties/{slotId:int}/withdraw")]
-    public async Task<IActionResult> Withdraw(int slotId)
+    // Swapping a duty: the member asks (the duty becomes Offered, and stays theirs), others accept (a DutySwapOffer), and the member who
+    // asked chooses one of an accepting member's duties. Only then do the two duties change hands.
+
+    /// <summary>The coming duties of one member that another could take from them in a swap.</summary>
+    private IQueryable<DutySlot> SwappableDuties(int fromMemberId, int toMemberId)
     {
-        var m = await CurrentAsync();
-        if (m is null) return NotLinked();
-        var a = await db.DutyAssignments.Include(x => x.Slot).ThenInclude(x => x.ClubEvent).FirstOrDefaultAsync(x => x.DutySlotId == slotId && x.MemberId == m.MemberId);
-        if (a is null) return NotFound();
-        if (a.Slot.ClubEvent.Date < Today.AddDays(2))
-            return Problem("It is too close to the date to drop out. Offer the duty for cover, or ask the secretary.", statusCode: 409);
-        db.DutyAssignments.Remove(a);
-        return await SaveAsync();
+        var today = Today;
+        return db.DutySlots.AsNoTracking().Where(s => s.ClubEvent.Date >= today
+            && s.Assignments.Any(a => a.MemberId == fromMemberId && (a.Status == DutyStatus.Assigned || a.Status == DutyStatus.Offered))
+            && !s.Assignments.Any(a => a.MemberId == toMemberId)
+            && (s.QualificationId == null || db.MemberQualifications.Any(q => q.MemberId == toMemberId && q.QualificationId == s.QualificationId)));
     }
 
-    /// <summary>Put your duty up for another member to take over. You stay on it until someone does.</summary>
-    [HttpPost("duties/{slotId:int}/offer")]
-    public Task<IActionResult> Offer(int slotId) => ChangeMyStatusAsync(slotId, DutyStatus.Assigned, DutyStatus.Offered);
+    /// <summary>Ask other members to swap this duty. It stays yours unless a swap is agreed.</summary>
+    [HttpPost("duties/{slotId:int}/swap")]
+    public Task<IActionResult> RequestSwap(int slotId) => ChangeMyStatusAsync(slotId, DutyStatus.Assigned, DutyStatus.Offered);
 
-    [HttpPost("duties/{slotId:int}/offer/cancel")]
-    public Task<IActionResult> CancelOffer(int slotId) => ChangeMyStatusAsync(slotId, DutyStatus.Offered, DutyStatus.Assigned);
+    [HttpPost("duties/{slotId:int}/swap/cancel")]
+    public Task<IActionResult> CancelSwap(int slotId) => ChangeMyStatusAsync(slotId, DutyStatus.Offered, DutyStatus.Assigned);
 
     private async Task<IActionResult> ChangeMyStatusAsync(int slotId, DutyStatus from, DutyStatus to)
     {
         var m = await CurrentAsync();
         if (m is null) return NotLinked();
-        var a = await db.DutyAssignments.Include(x => x.Slot).ThenInclude(x => x.ClubEvent).FirstOrDefaultAsync(x => x.DutySlotId == slotId && x.MemberId == m.MemberId);
+        var a = await db.DutyAssignments.Include(x => x.Slot).ThenInclude(x => x.ClubEvent).Include(x => x.SwapOffers)
+            .FirstOrDefaultAsync(x => x.DutySlotId == slotId && x.MemberId == m.MemberId);
         if (a is null) return NotFound();
         if (a.Slot.ClubEvent.Date < Today) return Problem("That duty has already happened.", statusCode: 409);
-        if (a.Status != from) return Problem($"This duty is {a.Status}, so that is not possible.", statusCode: 409);
+        if (a.Status != from) return Problem("That duty changed while you were working. Reload and try again.", statusCode: 409);
         a.Status = to;
+        db.DutySwapOffers.RemoveRange(a.SwapOffers);   // a request starts afresh, and a cancelled one forgets who accepted
         return await SaveAsync();
     }
 
-    /// <summary>Take over a duty someone else has offered: it moves from them to you.</summary>
-    [HttpPost("duties/{slotId:int}/take")]
-    public async Task<IActionResult> Take(int slotId, TakeRequest request)
+    /// <summary>Accept someone's swap request. They then choose which of your duties to take, so nothing moves yet.</summary>
+    [HttpPost("duties/{slotId:int}/swap/accept")]
+    public async Task<IActionResult> AcceptSwap(int slotId, SwapRequest request, [FromServices] DutySwapMail mail)
     {
         var m = await CurrentAsync();
         if (m is null) return NotLinked();
-        var slot = await db.DutySlots.Include(s => s.ClubEvent).Include(s => s.Assignments).FirstOrDefaultAsync(s => s.DutySlotId == slotId);
-        if (slot is null) return NotFound();
-        if (slot.ClubEvent.Date < Today) return Problem("That duty has already happened.", statusCode: 409);
-        if (slot.Assignments.Any(a => a.MemberId == m.MemberId)) return Problem("You are already on this duty.", statusCode: 409);
-        var offered = slot.Assignments.FirstOrDefault(a => a.MemberId == request.FromMemberId && a.Status == DutyStatus.Offered);
-        if (offered is null) return Problem("That duty is no longer on offer.", statusCode: 409);
-        if (await NeedsQualificationAsync(slot, m) is { } problem) return problem;
-        db.DutyAssignments.Remove(offered);
-        slot.Assignments.Add(new DutyAssignment { MemberId = m.MemberId, Status = DutyStatus.Assigned });
+        var (asked, problem) = await LoadSwapAsync(slotId, request.FromMemberId, m);
+        if (asked is null) return problem!;
+        if (asked.SwapOffers.Any(x => x.OfferedByMemberId == m.MemberId)) return NoContent();   // accepted already
+        if (!await SwappableDuties(m.MemberId, request.FromMemberId).AnyAsync())
+            return Problem("There is no duty to give in exchange: a swap needs a coming duty that the other member can do.", statusCode: 409);
+        asked.SwapOffers.Add(new DutySwapOffer { OfferedByMemberId = m.MemberId });
+        var result = await SaveAsync();
+        if (result is NoContentResult && await db.Members.FindAsync(request.FromMemberId) is { } requester)
+            await mail.AcceptedAsync(requester, m, DutySwapMail.Describe(asked.Slot), Request);
+        return result;
+    }
+
+    /// <summary>Change your mind about accepting, before the other member has chosen.</summary>
+    [HttpPost("duties/{slotId:int}/swap/withdraw")]
+    public async Task<IActionResult> WithdrawSwap(int slotId, SwapRequest request)
+    {
+        var m = await CurrentAsync();
+        if (m is null) return NotLinked();
+        var offer = await db.DutySwapOffers.FindAsync(slotId, request.FromMemberId, m.MemberId);
+        if (offer is null) return Problem("That swap is no longer waiting. Reload to see your duties.", statusCode: 409);
+        db.DutySwapOffers.Remove(offer);
         return await SaveAsync();
+    }
+
+    /// <summary>Choose which of the accepting member's duties to take. The two duties change hands together.</summary>
+    [HttpPost("duties/{slotId:int}/swap/choose")]
+    public async Task<IActionResult> ChooseSwap(int slotId, ChooseSwapRequest request, [FromServices] DutySwapMail mail)
+    {
+        var m = await CurrentAsync();
+        if (m is null) return NotLinked();
+        var other = await db.Members.FindAsync(request.WithMemberId);
+        if (other is null) return NotFound();
+        var (mine, problem) = await LoadSwapAsync(slotId, m.MemberId, other);
+        if (mine is null) return problem!;
+        var offer = mine.SwapOffers.FirstOrDefault(x => x.OfferedByMemberId == other.MemberId);
+        if (offer is null) return Problem($"{other.FirstName} {other.LastName} is no longer offering to swap. Reload and choose again.", statusCode: 409);
+        if (!await SwappableDuties(other.MemberId, m.MemberId).AnyAsync(s => s.DutySlotId == request.TheirDutySlotId))
+            return Problem("That duty can no longer be swapped. Reload and choose again.", statusCode: 409);
+        var theirs = await db.DutyAssignments.Include(a => a.SwapOffers).Include(a => a.Slot).ThenInclude(s => s.ClubEvent)
+            .FirstOrDefaultAsync(a => a.DutySlotId == request.TheirDutySlotId && a.MemberId == other.MemberId);
+        if (theirs is null) return Problem("That duty can no longer be swapped. Reload and choose again.", statusCode: 409);
+
+        // In words now: once saved, the old assignments no longer point at their duties.
+        var (myOld, theirOld) = (DutySwapMail.Describe(mine.Slot), DutySwapMail.Describe(theirs.Slot));
+        // One save, so both duties move or neither does. It fails if either duty, or the offer, has gone in the meantime.
+        db.DutyAssignments.RemoveRange(mine, theirs);
+        db.DutyAssignments.AddRange(
+            new DutyAssignment { DutySlotId = theirs.DutySlotId, MemberId = m.MemberId, Status = DutyStatus.Assigned },
+            new DutyAssignment { DutySlotId = mine.DutySlotId, MemberId = other.MemberId, Status = DutyStatus.Assigned });
+        var result = await SaveAsync();
+        if (result is NoContentResult) await mail.SwappedAsync(m, theirOld, other, myOld, Request);
+        return result;
+    }
+
+    /// <summary>A duty someone has asked to swap, checked that <paramref name="taker"/> could go on it; or what is wrong.</summary>
+    private async Task<(DutyAssignment? Asked, IActionResult? Problem)> LoadSwapAsync(int slotId, int fromMemberId, Member taker)
+    {
+        var slot = await db.DutySlots.Include(s => s.ClubEvent).Include(s => s.Assignments).ThenInclude(a => a.SwapOffers)
+            .FirstOrDefaultAsync(s => s.DutySlotId == slotId);
+        if (slot is null) return (null, NotFound());
+        if (slot.ClubEvent.Date < Today) return (null, Problem("That duty has already happened.", statusCode: 409));
+        var asked = slot.Assignments.FirstOrDefault(a => a.MemberId == fromMemberId && a.Status == DutyStatus.Offered);
+        if (asked is null) return (null, Problem("That swap is no longer wanted. Reload to see your duties.", statusCode: 409));
+        if (slot.Assignments.Any(a => a.MemberId == taker.MemberId))
+            return (null, Problem($"{taker.FirstName} {taker.LastName} is already on this duty.", statusCode: 409));
+        if (await QualificationRules.MissingAsync(db, slot.QualificationId, taker.MemberId) is { } missing)
+            return (null, Problem($"This duty needs {missing}, which {taker.FirstName} {taker.LastName} does not hold.", statusCode: 409));
+        return (asked, null);
     }
 
     /// <summary>A duty that needs a qualification is only for members who hold it.</summary>

@@ -180,6 +180,7 @@ public class JoinController(ClubDbContext db, UserManager<IdentityUser> users, S
         var hadRequests = boats.Any(b => b.Status is BoatStatus.Requested or BoatStatus.Stored);
         db.StorageAllocations.RemoveRange(await db.StorageAllocations.Where(a => ids.Contains(a.BoatId)).ToListAsync());
         db.Boats.RemoveRange(boats);
+        db.DutySwapOffers.RemoveRange(await db.DutySwapOffers.Where(x => x.OfferedByMemberId == member.MemberId).ToListAsync());
         db.DutyAssignments.RemoveRange(await db.DutyAssignments.Where(a => a.MemberId == member.MemberId).ToListAsync());
         db.Memberships.RemoveRange(await db.Memberships.Where(x => x.MemberId == member.MemberId).ToListAsync());
         db.KeyRequests.RemoveRange(await db.KeyRequests.Where(k => k.MemberId == member.MemberId).ToListAsync());   // not invoiced yet

@@ -16,7 +16,7 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219173620_AddJuniorStudents";
+    public override string LastMigrationId => "20270101233439_AddDutySwaps";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -743,6 +743,24 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("DutySlots");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.DutySwapOffer", b =>
+            {
+                b.Property<int>("DutySlotId")
+                    .HasColumnType("int");
+
+                b.Property<int>("MemberId")
+                    .HasColumnType("int");
+
+                b.Property<int>("OfferedByMemberId")
+                    .HasColumnType("int");
+
+                b.HasKey("DutySlotId", "MemberId", "OfferedByMemberId");
+
+                b.HasIndex("OfferedByMemberId");
+
+                b.ToTable("DutySwapOffers");
             });
 
         modelBuilder.Entity("SailingClub.Domain.EventType", b =>
@@ -1792,6 +1810,25 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Qualification");
             });
 
+        modelBuilder.Entity("SailingClub.Domain.DutySwapOffer", b =>
+            {
+                b.HasOne("SailingClub.Domain.Member", "OfferedBy")
+                    .WithMany()
+                    .HasForeignKey("OfferedByMemberId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("SailingClub.Domain.DutyAssignment", "Assignment")
+                    .WithMany("SwapOffers")
+                    .HasForeignKey("DutySlotId", "MemberId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Assignment");
+
+                b.Navigation("OfferedBy");
+            });
+
         modelBuilder.Entity("SailingClub.Domain.EventTypeDuty", b =>
             {
                 b.HasOne("SailingClub.Domain.EventType", "EventType")
@@ -2053,6 +2090,11 @@ partial class ClubDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("SailingClub.Domain.ClubGroup", b =>
             {
                 b.Navigation("Members");
+            });
+
+        modelBuilder.Entity("SailingClub.Domain.DutyAssignment", b =>
+            {
+                b.Navigation("SwapOffers");
             });
 
         modelBuilder.Entity("SailingClub.Domain.DutySlot", b =>

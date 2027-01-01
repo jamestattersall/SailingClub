@@ -1154,7 +1154,7 @@
               <span class="pennant" :class="a.status.toLowerCase()">{{ statusText(a.status) }}</span>
               <span class="pennant resigned" v-if="!a.qualified" :title="d.qualificationName + ' is needed for this duty'">No {{ d.qualificationName }}</span>
               <select :value="a.status" @change="setStatus(d, a, $event.target.value)">
-                <option value="Assigned">Assigned</option><option value="Offered">Offered for cover</option>
+                <option value="Assigned">Assigned</option><option value="Offered">Swap requested</option>
                 <option value="Completed">Completed</option><option value="NoShow">No show</option>
               </select>
               <button class="small" @click="unassign(d, a)">Remove</button>
@@ -1462,31 +1462,53 @@
   <h2>My duties</h2>
   <table>
     <tbody>
-      <tr v-for="d in duties.mine" :key="d.dutySlotId">
+      <template v-for="d in duties.mine" :key="d.dutySlotId">
+      <tr>
         <td>{{ fmtDay(d.date) }}</td>
         <td>{{ d.eventTitle }}</td>
         <td>{{ d.role }}<br><span class="hint" v-if="d.notes">{{ d.notes }}</span></td>
         <td><span class="pennant" :class="(d.myStatus || '').toLowerCase()">{{ statusText(d.myStatus) }}</span></td>
         <td class="num">
-          <button class="small" v-if="future(d) && d.myStatus === 'Assigned'" @click="offer(d)">Can't make it: offer</button>
-          <button class="small" v-if="future(d) && d.myStatus === 'Offered'" @click="takeBack(d)">Keep this duty</button>
-          <button class="small" v-if="future(d) && d.myStatus === 'Assigned'" @click="withdraw(d)">Drop out</button>
+          <button class="small" v-if="future(d) && d.myStatus === 'Assigned'" :disabled="busy" @click="requestSwap(d)">Request swap</button>
+          <button class="small" v-if="future(d) && d.myStatus === 'Offered'" :disabled="busy" @click="cancelSwap(d)">Cancel request</button>
         </td>
       </tr>
+      <!-- A swap has been requested: who has accepted, and which of their duties to take in exchange. -->
+      <tr class="pick-row" v-if="future(d) && d.myStatus === 'Offered'">
+        <td colspan="5">
+          <p class="hint swap-wait" v-if="!d.swapOffers.length">Nobody has accepted yet. The duty stays yours until a swap is agreed.</p>
+          <div class="swap-offer" v-for="o in d.swapOffers" :key="o.memberId">
+            <template v-if="o.duties.length">
+              <label><strong>{{ o.name }}</strong> will swap. Take their
+                <select v-model="picked[d.dutySlotId + '-' + o.memberId]">
+                  <option :value="undefined" disabled>Choose a duty</option>
+                  <option v-for="c in o.duties" :key="c.dutySlotId" :value="c.dutySlotId">{{ choiceText(c) }}</option>
+                </select></label>
+              <button class="small primary" :disabled="busy || !picked[d.dutySlotId + '-' + o.memberId]" @click="choose(d, o)">Swap</button>
+            </template>
+            <span class="hint" v-else>{{ o.name }} accepted, but no longer has a duty you can take in exchange.</span>
+          </div>
+        </td>
+      </tr>
+      </template>
       <tr v-if="!duties.mine.length"><td class="empty">You have no duties coming up.</td></tr>
     </tbody>
   </table>
 
-  <div class="section" v-if="duties.needCover.length">
-    <h2>Cover wanted</h2>
-    <p class="hint">Other members cannot make these duties. Taking one over makes it yours.</p>
+  <div class="section" v-if="duties.swapsWanted.length">
+    <h2>Swaps wanted</h2>
+    <p class="hint">Other members would like to swap these duties. If you accept, they choose one of your coming duties to take in exchange.
+      Nothing changes until they have chosen.</p>
     <table><tbody>
-      <tr v-for="c in duties.needCover" :key="c.dutySlotId + '-' + c.fromMemberId">
+      <tr v-for="c in duties.swapsWanted" :key="c.dutySlotId + '-' + c.fromMemberId">
         <td>{{ fmtDay(c.date) }}</td><td>{{ c.eventTitle }}</td>
         <td>{{ c.role }}<br><span class="hint" v-if="c.qualification">Needs {{ c.qualification }}</span></td><td>{{ c.fromName }}</td>
         <td class="num">
-          <button class="small" v-if="c.qualified" @click="take(c)">Take over</button>
-          <span class="hint" v-else>Needs {{ c.qualification }}</span>
+          <template v-if="c.accepted"><span class="hint">Accepted: waiting for {{ c.fromName }} to choose</span>
+            <button class="small" :disabled="busy" @click="withdraw(c)">Withdraw</button></template>
+          <span class="hint" v-else-if="!c.qualified">Needs {{ c.qualification }}</span>
+          <span class="hint" v-else-if="!c.hasDutyToSwap">You have no duty they can take in exchange</span>
+          <button class="small" v-else :disabled="busy" @click="accept(c)">Accept swap</button>
         </td>
       </tr>
     </tbody></table>

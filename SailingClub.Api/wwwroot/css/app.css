@@ -258,6 +258,12 @@ fieldset.addr>div{display:grid;gap:.5rem}
 .forecast-hour th{padding-left:2rem}
 .wind-arrow{width:1.3em;height:1.3em;vertical-align:-.3em;fill:none;stroke:var(--mooring);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 
+/* Duties: who has accepted a swap, under the duty */
+.swap-wait{margin:0}
+.swap-offer{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.swap-offer+.swap-offer{margin-top:.5rem}
+.swap-offer select{max-width:100%}
+
 /* Website menus screen */
 .menu-what{overflow-wrap:anywhere;max-width:22rem}
 .menu-actions{justify-content:flex-end}

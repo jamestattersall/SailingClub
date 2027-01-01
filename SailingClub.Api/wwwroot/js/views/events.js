@@ -35,7 +35,7 @@ export const EventsView = defineView('#events-tpl', () => ({
     },
     needed(e) { return e.duties.reduce((n, d) => n + Math.max(0, d.requiredCount - d.assignments.length), 0); },
     dutyNeeded(d) { return d.requiredCount - d.assignments.length; },
-    statusText(s) { return s === 'NoShow' ? 'No show' : s; },
+    statusText(s) { return { NoShow: 'No show', Offered: 'Swap requested' }[s] ?? s; },
     typeDuties() { return this.types.find(t => t.eventTypeId === Number(this.form.eventTypeId))?.duties ?? []; },
 
     async load() {

@@ -402,6 +402,21 @@ public class DutyAssignment
     public int MemberId { get; set; }
     public Member Member { get; set; } = null!;
     public DutyStatus Status { get; set; } = DutyStatus.Assigned;
+    /// <summary>Members willing to swap one of their duties for this one, while it is Offered (a swap has been requested).</summary>
+    public List<DutySwapOffer> SwapOffers { get; set; } = [];
+}
+
+/// <summary>
+/// A member who has accepted a swap request (DutySlotId and MemberId: the duty and who asked). Nothing moves until the member
+/// who asked chooses one of OfferedBy's duties in exchange.
+/// </summary>
+public class DutySwapOffer
+{
+    public int DutySlotId { get; set; }
+    public int MemberId { get; set; }
+    public DutyAssignment Assignment { get; set; } = null!;
+    public int OfferedByMemberId { get; set; }
+    public Member OfferedBy { get; set; } = null!;
 }
 
 /// <summary>A sign-up waiting for its email address to be confirmed. Nothing else is created until the link is used.</summary>

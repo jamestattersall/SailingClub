@@ -148,7 +148,7 @@ Open [Qualifications](#/qualifications) and press **Add qualification** to add o
 Members tick the qualifications they hold on their **Account** page, under **Qualifications**, with **Change qualifications**. To do it for a member, open their page from [Members](#/members) and use the same section.
 
 ## Duties that need a qualification
-On [Event types](#/event-types), each default duty can be set to need a qualification; events scheduled from then on copy it. On an event on the [Events calendar](#/duties), each duty has the same choice. Only members who hold the qualification can be assigned, sign up or take the duty over.
+On [Event types](#/event-types), each default duty can be set to need a qualification; events scheduled from then on copy it. On an event on the [Events calendar](#/duties), each duty has the same choice. Only members who hold the qualification can be assigned, sign up or take the duty in a swap.
 
 # Groups
 Who: Admin, Secretary
@@ -355,7 +355,13 @@ Click an event on the calendar. Under **Duties for this event** you can:
 These changes apply to this event only. **Edit event** and **Delete event** are at the top. Deleting an event deletes its duties too.
 
 ## How members sign up for duties
-Members see duties under **My duties**. They can sign up for a duty with places left, drop out up to 2 days before, or offer their duty for cover, which another member can take over. A duty that needs a qualification shows it, and only members who hold it can sign up or take it over. On the club website's home page, coming events show members which duties still need people.
+Members see duties under **My duties**. They can sign up for a duty with places left.
+
+If they cannot do one of their duties they press **Request swap**. The duty stays theirs, and other members see it under **Swaps wanted**. A member who has a duty to give in exchange can press **Accept swap**. The member who asked then chooses one of that member's duties and presses **Swap**, and the two duties change hands. The member who asked gets an email when someone accepts, and both get one when the swap is done. On the events calendar the duty shows **Swap requested** until then.
+
+Members cannot drop out of a duty themselves. If no swap can be found, open the event on the [Events calendar](#/duties) and press **Remove** beside their name.
+
+A duty that needs a qualification shows it, and only members who hold it can sign up or take it in a swap. On the club website's home page, coming events show members which duties still need people.
 
 # The club website
 Who: Admin

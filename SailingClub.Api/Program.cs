@@ -74,6 +74,7 @@ builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email
 builder.Services.AddScoped<Mailer>();
 builder.Services.AddScoped<RenewalService>();
 builder.Services.AddScoped<BoatPark>();
+builder.Services.AddScoped<DutySwapMail>();
 builder.Services.AddScoped<LoginInvites>();
 // "Choose your password" links (LoginInvites) carry a password-reset token; give people a few days to use them.
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = LoginInvites.LinkLife);
